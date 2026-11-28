@@ -22,6 +22,13 @@ npm run dev
 
 O levantar solo PostgreSQL con Docker: `docker compose up -d` y luego `npm run db:setup`.
 
+### Despliegue en Vercel + Neon
+
+1. Importar el repositorio en Vercel y conectar una base Neon (Storage → Neon): Vercel crea `DATABASE_URL`.
+2. Variables de entorno: `AUTH_SECRET`, `PASSWORD_AUTH_ENABLED` y `NEXT_PUBLIC_PASSWORD_AUTH_ENABLED`
+   (y las de Microsoft cuando TI entregue la aplicación).
+3. Con `DATABASE_URL` en `.env.local`: `npm run db:setup` y `npm run db:password -- correo`.
+
 Verificación: `npm run lint`, `npm run typecheck` y `npm test` (también corren en GitHub Actions).
 
 Detalles de autenticación, perfiles y rutas en `AUTH_SETUP.md`.

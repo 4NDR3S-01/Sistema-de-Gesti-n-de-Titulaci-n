@@ -5,21 +5,26 @@ const globalForDb = globalThis as unknown as { pgPool?: Pool };
 
 const pool =
   globalForDb.pgPool ??
-  new Pool({
-    host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_PORT || 5432),
-    database: process.env.DB_NAME || "sistema_titulacion",
-    user: process.env.DB_USER || "postgres",
-    // La contraseña "postgres" solo se asume en desarrollo; en producción debe configurarse.
-    password: process.env.DB_PASSWORD || (process.env.NODE_ENV === "production" ? undefined : "postgres"),
-    // Con SSL se verifica el certificado del servidor. Solo para servidores con
-    // certificado autofirmado: DB_SSL_ALLOW_SELF_SIGNED=true.
-    ssl:
-      process.env.DB_SSL === "true"
-        ? { rejectUnauthorized: process.env.DB_SSL_ALLOW_SELF_SIGNED !== "true" }
-        : false,
-    max: 10,
-  });
+  new Pool(
+    process.env.DATABASE_URL
+      ? // Neon / Vercel Postgres: la cadena ya trae sslmode=require.
+        { connectionString: process.env.DATABASE_URL, max: 5 }
+      : {
+          host: process.env.DB_HOST || "localhost",
+          port: Number(process.env.DB_PORT || 5432),
+          database: process.env.DB_NAME || "sistema_titulacion",
+          user: process.env.DB_USER || "postgres",
+          // La contraseña "postgres" solo se asume en desarrollo; en producción debe configurarse.
+          password: process.env.DB_PASSWORD || (process.env.NODE_ENV === "production" ? undefined : "postgres"),
+          // Con SSL se verifica el certificado del servidor. Solo para servidores con
+          // certificado autofirmado: DB_SSL_ALLOW_SELF_SIGNED=true.
+          ssl:
+            process.env.DB_SSL === "true"
+              ? { rejectUnauthorized: process.env.DB_SSL_ALLOW_SELF_SIGNED !== "true" }
+              : false,
+          max: 10,
+        },
+  );
 
 // En desarrollo, el recargado en caliente volvería a crear el pool en cada cambio.
 if (process.env.NODE_ENV !== "production") globalForDb.pgPool = pool;
