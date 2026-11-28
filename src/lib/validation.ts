@@ -306,7 +306,15 @@ export const patPersonalSchema = z
         }),
       )
       .default([]),
-    hasNee: flag,
+    hasNee: z.preprocess(
+      (value) =>
+        value === true || value === "true" || value === "on"
+          ? true
+          : value === false || value === "false"
+            ? false
+            : undefined,
+      z.boolean({ required_error: "Responde si posees NEE." }),
+    ),
     neeDetail: optionalText(200, "La descripción de las NEE"),
   })
   .superRefine((data, ctx) => {

@@ -145,6 +145,14 @@ describe("patPersonalSchema V3", () => {
     expect(result.data?.disabilities).toEqual([]);
   });
 
+  it("exige responder la pregunta de NEE", () => {
+    const { hasNee: _omit, ...rest } = personal();
+    void _omit;
+    const result = patPersonalSchema.safeParse(rest);
+    expect(result.error?.flatten().fieldErrors.hasNee).toBeDefined();
+    expect(patPersonalSchema.safeParse(personal({ hasNee: "false" })).data?.hasNee).toBe(false);
+  });
+
   it("con NEE exige indicar cuál", () => {
     const result = patPersonalSchema.safeParse(personal({ hasNee: true }));
     expect(result.error?.flatten().fieldErrors.neeDetail).toBeDefined();

@@ -2526,8 +2526,70 @@ details.disclosure > .disclosure-body {
   font-weight: 500;
 }
 
-.counter.is-short {
+.counter.is-short,
+.counter.is-over {
   color: var(--danger);
+}
+
+.counter.is-ok {
+  color: var(--success);
+}
+
+.choice-segmented.choice-compact {
+  max-width: 320px;
+}
+
+.choice-compact .choice {
+  justify-content: center;
+}
+
+.choice-grid {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+.choice-with-input {
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+}
+
+.choice-with-input label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.choice-with-input.is-selected {
+  border-color: var(--uleam);
+  background: var(--uleam-50);
+}
+
+.inline-percent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.inline-percent input {
+  width: 72px;
+  padding: 6px 8px;
+}
+
+.guide-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.form-note svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  margin-right: 4px;
 }
 
 .choice-icon {

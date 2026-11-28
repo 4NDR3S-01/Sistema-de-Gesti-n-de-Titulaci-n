@@ -2,19 +2,26 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { ChevronRight, Save, Users, User } from "lucide-react";
+import { ChevronRight, GraduationCap, Info, NotebookPen, Save, Users, User } from "lucide-react";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import {
   ageFrom,
+  countWords,
   disabilityTypes,
   ecuadorProvinces,
+  isTic,
   maritalStatuses,
   patApprovalOptions,
   patArticulations,
   patLevels,
   patModalities,
   patParallels,
+  patResearchLines,
+  PROPOSAL_MAX_WORDS,
+  PROPOSAL_MIN_WORDS,
+  TIC_OPTION,
+  TITLE_MAX_WORDS,
 } from "@/lib/pat-options";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
@@ -54,6 +61,12 @@ function GroupIntro({ title, children }: { title: string; children: React.ReactN
 function PersonalFields({ value, errors }: { value: (name: string) => string; errors: Errors }) {
   const [birthDate, setBirthDate] = useState(value("birthDate"));
   const age = ageFrom(birthDate);
+  const [hasDisability, setHasDisability] = useState(value("hasDisability") === "on");
+  const [disabilities, setDisabilities] = useState<string[]>(
+    disabilityTypes.filter((type) => value(`disability_${type}`) !== ""),
+  );
+  const initialNee = value("hasNee");
+  const [hasNee, setHasNee] = useState<boolean | null>(initialNee === "" ? null : initialNee === "true");
 
   return (
     <div className="form-grid">
@@ -61,9 +74,6 @@ function PersonalFields({ value, errors }: { value: (name: string) => string; er
         <select id="level" name="level" defaultValue={value("level")} required>
           <Options values={patLevels} placeholder="Selecciona tu nivel" />
         </select>
-      </Field>
-      <Field label="Curso" name="curso" error={errors.curso} hint="Si lo dejas vacío, se usa tu semestre.">
-        <input id="curso" name="curso" defaultValue={value("curso")} maxLength={20} placeholder="Ej. 9.º" />
       </Field>
       <Field label="Paralelo" name="parallel" error={errors.parallel} required>
         <select id="parallel" name="parallel" defaultValue={value("parallel")} required>
@@ -94,14 +104,6 @@ function PersonalFields({ value, errors }: { value: (name: string) => string; er
           <Options values={maritalStatuses} placeholder="Selecciona una opción" />
         </select>
       </Field>
-      <Field
-        label="Nº de Certificado de Votación"
-        name="votingCertificate"
-        error={errors.votingCertificate}
-        hint="Opcional."
-      >
-        <input id="votingCertificate" name="votingCertificate" defaultValue={value("votingCertificate")} maxLength={30} />
-      </Field>
       <Field label="Provincia de residencia" name="province" error={errors.province} required>
         <select id="province" name="province" defaultValue={value("province") || "Manabí"} required>
           <Options values={ecuadorProvinces} placeholder="Selecciona la provincia" />
@@ -113,26 +115,142 @@ function PersonalFields({ value, errors }: { value: (name: string) => string; er
       <Field label="Parroquia de residencia" name="parish" error={errors.parish} hint="Opcional.">
         <input id="parish" name="parish" defaultValue={value("parish")} maxLength={80} placeholder="Ej. Tarqui" />
       </Field>
-      <details className="disclosure field-full" open={Boolean(value("disabilityType"))}>
-        <summary>
-          <ChevronRight aria-hidden="true" /> Discapacidad (solo si aplica)
-        </summary>
-        <div className="disclosure-body form-grid">
-          <Field label="Tipo de discapacidad" name="disabilityType" error={errors.disabilityType}>
-            <select id="disabilityType" name="disabilityType" defaultValue={value("disabilityType")}>
-              <Options values={disabilityTypes} placeholder="Ninguna" />
-            </select>
-          </Field>
-          <Field label="Grado (%)" name="disabilityDegree" error={errors.disabilityDegree}>
-            <input id="disabilityDegree" name="disabilityDegree" type="number" min={1} max={100} defaultValue={value("disabilityDegree")} />
-          </Field>
+      <YesNo
+        name="hasDisability"
+        label="¿Posee discapacidad?"
+        checked={hasDisability}
+        onChange={setHasDisability}
+        checkbox
+      />
+      {hasDisability && (
+        <div className={`field field-full${errors.disabilities?.length ? " has-error" : ""}`}>
+          <span className="field-label" id="disabilities-label">
+            Tipo y grado de discapacidad <span className="field-required" aria-hidden="true">*</span>
+          </span>
+          <div className="choice-list choice-grid" role="group" aria-labelledby="disabilities-label">
+            {disabilityTypes.map((type) => {
+              const selected = disabilities.includes(type);
+              return (
+                <div className={`choice choice-with-input${selected ? " is-selected" : ""}`} key={type}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      onChange={(event) =>
+                        setDisabilities((current) =>
+                          event.target.checked ? [...current, type] : current.filter((item) => item !== type),
+                        )
+                      }
+                    />
+                    <span>{type}</span>
+                  </label>
+                  {selected && (
+                    <span className="inline-percent">
+                      <input
+                        name={`disability_${type}`}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={100}
+                        defaultValue={value(`disability_${type}`)}
+                        aria-label={`Grado de discapacidad ${type} (%)`}
+                        placeholder="Grado"
+                      />
+                      <span aria-hidden="true">%</span>
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <span className="field-hint">Marca cada tipo que conste en tu carné y escribe su porcentaje.</span>
+          {errors.disabilities?.length ? <span className="field-error">{errors.disabilities[0]}</span> : null}
         </div>
-      </details>
+      )}
+      <YesNo
+        name="hasNee"
+        label="¿Posee Necesidades Educativas Especiales (NEE) no asociadas a la discapacidad?"
+        hint="Solo las legalmente reconocidas."
+        checked={hasNee}
+        onChange={setHasNee}
+        error={errors.hasNee}
+      />
+      {hasNee === true && (
+        <Field label="¿Cuál o cuáles?" name="neeDetail" error={errors.neeDetail} className="field-full" required>
+          <input id="neeDetail" name="neeDetail" defaultValue={value("neeDetail")} maxLength={200} required />
+        </Field>
+      )}
+    </div>
+  );
+}
+
+/** Pregunta Sí/No del formato. Con `checkbox` se envía "on"; si no, "true"/"false". */
+function YesNo({
+  name,
+  label,
+  hint,
+  checked,
+  onChange,
+  error,
+  checkbox,
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  checked: boolean | null;
+  onChange: (value: boolean) => void;
+  error?: string[];
+  checkbox?: boolean;
+}) {
+  return (
+    <div className={`field field-full${error?.length ? " has-error" : ""}`} role="radiogroup" aria-labelledby={`${name}-label`}>
+      <span className="field-label" id={`${name}-label`}>
+        {label} <span className="field-required" aria-hidden="true">*</span>
+      </span>
+      <div className="choice-segmented choice-compact">
+        {[true, false].map((option) => (
+          <label className="choice" key={String(option)}>
+            <input
+              type="radio"
+              name={checkbox ? undefined : name}
+              value={String(option)}
+              checked={checked === option}
+              onChange={() => onChange(option)}
+            />
+            <span>
+              <strong>{option ? "Sí" : "No"}</strong>
+            </span>
+          </label>
+        ))}
+      </div>
+      {checkbox && checked ? <input type="hidden" name={name} value="on" /> : null}
+      {hint && <span className="field-hint">{hint}</span>}
+      {error?.length ? <span className="field-error">{error[0]}</span> : null}
     </div>
   );
 }
 
 /* --------------------------------------------------------------- Propuesta */
+
+const proposalGuide = [
+  "Necesidad o problema identificado",
+  "Objetivo general",
+  "Objetivos específicos",
+  "Justificación",
+  "Beneficiarios",
+  "Descripción preliminar del producto o resultado esperado",
+  "Recursos requeridos",
+  "Cronograma inicial",
+];
+
+function WordCounter({ count, min, max, id }: { count: number; min?: number; max: number; id: string }) {
+  const tone = count > max ? " is-over" : min && count > 0 && count < min ? " is-short" : count >= (min ?? 1) ? " is-ok" : "";
+  return (
+    <span id={id} className={`counter field-full tabular${tone}`} aria-live="polite">
+      {count} {min ? `/ ${min.toLocaleString("es-EC")}–${max.toLocaleString("es-EC")}` : `/ ${max}`} palabras
+    </span>
+  );
+}
 
 function ProposalFields({
   value,
@@ -144,36 +262,135 @@ function ProposalFields({
   warnGroupChange?: boolean;
 }) {
   const [participation, setParticipation] = useState(value("participationType") || "INDIVIDUAL");
-  const [articulations, setArticulations] = useState<string[]>(value("articulations").split(",").filter(Boolean));
-  const [problemLength, setProblemLength] = useState(value("problem").length);
-
-  function toggleArticulation(option: string, checked: boolean) {
-    setArticulations((current) => {
-      if (option === "ninguna") return checked ? ["ninguna"] : [];
-      const rest = current.filter((item) => item !== "ninguna" && item !== option);
-      return checked ? [...rest, option] : rest;
-    });
-  }
+  const [approval, setApproval] = useState(value("approvalOption") || TIC_OPTION);
+  const [titleWords, setTitleWords] = useState(countWords(value("title")));
+  const [proposalWords, setProposalWords] = useState(countWords(value("proposal")));
+  const tic = isTic(approval);
 
   return (
     <div className="form-grid">
+      <div className="field field-full" role="radiogroup" aria-labelledby="approval-label">
+        <span className="field-label" id="approval-label">
+          Opción de aprobación previo a titulación <span className="field-required" aria-hidden="true">*</span>
+        </span>
+        <div className="choice-segmented">
+          {patApprovalOptions.map((option) => {
+            const Icon = isTic(option) ? NotebookPen : GraduationCap;
+            return (
+              <label className="choice" key={option}>
+                <input
+                  type="radio"
+                  name="approvalOption"
+                  value={option}
+                  checked={approval === option}
+                  onChange={() => setApproval(option)}
+                />
+                <Icon aria-hidden="true" className="choice-icon" />
+                <span>
+                  <strong>{option}</strong>
+                  <small>{isTic(option) ? "Con propuesta, modalidad y línea" : "Modalidad y propuesta: no aplica"}</small>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        {errors.approvalOption?.length ? <span className="field-error">{errors.approvalOption[0]}</span> : null}
+      </div>
+
+      {tic && (
+        <Field label="Modalidad" name="modality" error={errors.modality} className="field-full" hint="Una sola modalidad, aprobada por tu carrera." required>
+          <select id="modality" name="modality" defaultValue={value("modality")} required>
+            <Options values={patModalities} placeholder="Selecciona la modalidad" />
+          </select>
+        </Field>
+      )}
+
       <Field
-        label="Opción de aprobación previo a titulación"
-        name="approvalOption"
-        error={errors.approvalOption}
+        label="Título del tema propuesto"
+        name="title"
+        error={errors.title}
         className="field-full"
+        hint="Oración enunciativa que concrete el tema a investigar."
         required
       >
-        <select id="approvalOption" name="approvalOption" defaultValue={value("approvalOption")} required>
-          <Options values={patApprovalOptions} placeholder="Selecciona la opción de aprobación" />
-        </select>
+        <input
+          id="title"
+          name="title"
+          defaultValue={value("title")}
+          maxLength={255}
+          onChange={(event) => setTitleWords(countWords(event.target.value))}
+          aria-describedby="title-counter"
+          required
+        />
       </Field>
+      <WordCounter id="title-counter" count={titleWords} max={TITLE_MAX_WORDS} />
 
-      <Field label="Modalidad" name="modality" error={errors.modality} className="field-full" required>
-        <select id="modality" name="modality" defaultValue={value("modality")} required>
-          <Options values={patModalities} placeholder="Selecciona la modalidad" />
-        </select>
-      </Field>
+      {tic ? (
+        <>
+          <details className="disclosure field-full">
+            <summary>
+              <ChevronRight aria-hidden="true" /> Qué debe incluir la propuesta
+            </summary>
+            <div className="disclosure-body">
+              <ol className="guide-list">
+                {proposalGuide.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ol>
+              <p className="field-hint">Debe evidenciar pertinencia y viabilidad, con relación entre problema, objetivos y resultado.</p>
+            </div>
+          </details>
+          <Field label="Propuesta del trabajo de titulación" name="proposal" error={errors.proposal} className="field-full" required>
+            <textarea
+              id="proposal"
+              name="proposal"
+              rows={14}
+              defaultValue={value("proposal")}
+              onChange={(event) => setProposalWords(countWords(event.target.value))}
+              aria-describedby="proposal-counter"
+              required
+            />
+          </Field>
+          <WordCounter id="proposal-counter" count={proposalWords} min={PROPOSAL_MIN_WORDS} max={PROPOSAL_MAX_WORDS} />
+
+          <div className={`field field-full${errors.researchLine?.length ? " has-error" : ""}`} role="radiogroup" aria-labelledby="line-label">
+            <span className="field-label" id="line-label">
+              Línea de investigación ULEAM <span className="field-required" aria-hidden="true">*</span>
+            </span>
+            <div className="choice-list">
+              {patResearchLines.map((line) => (
+                <label className="choice" key={line}>
+                  <input type="radio" name="researchLine" value={line} defaultChecked={value("researchLine") === line} />
+                  <span>{line}</span>
+                </label>
+              ))}
+            </div>
+            <span className="field-hint">La que guarde relación directa con tu tema.</span>
+            {errors.researchLine?.length ? <span className="field-error">{errors.researchLine[0]}</span> : null}
+          </div>
+
+          <div className="field field-full">
+            <span className="field-label">Articulación con funciones sustantivas</span>
+            <span className="field-hint">Escribe el nombre del proyecto o asignatura con que se articula. Deja vacío lo que no aplique.</span>
+          </div>
+          {patArticulations.map((option) => (
+            <Field
+              key={option.value}
+              label={option.label}
+              name={`articulation_${option.value}`}
+              error={errors.articulationDetails}
+              className="field-full"
+            >
+              <input id={`articulation_${option.value}`} name={`articulation_${option.value}`} defaultValue={value(`articulation_${option.value}`)} maxLength={200} />
+            </Field>
+          ))}
+        </>
+      ) : (
+        <p className="form-note field-full">
+          <Info aria-hidden="true" /> Para la Unidad de Titulación, la modalidad, la propuesta, la línea de investigación y la
+          articulación constan como «No aplica».
+        </p>
+      )}
 
       <div className="field field-full" role="radiogroup" aria-labelledby="participation-label">
         <span className="field-label" id="participation-label">
@@ -182,7 +399,7 @@ function ProposalFields({
         <div className="choice-segmented">
           {[
             ["INDIVIDUAL", "Individual", "Trabajas solo/a", User],
-            ["GRUPAL", "Grupal", "Con un compañero/a de tu carrera", Users],
+            ["GRUPAL", "En pareja", "Con un compañero/a de tu carrera", Users],
           ].map(([option, title, detail, Icon]) => {
             const IconComponent = Icon as typeof User;
             return (
@@ -213,55 +430,17 @@ function ProposalFields({
         )}
       </div>
 
-      <Field label="Tutor/a sugerido/a" name="requestedTutor" error={errors.requestedTutor} hint="Opcional.">
-        <input id="requestedTutor" name="requestedTutor" defaultValue={value("requestedTutor")} maxLength={150} placeholder="Nombre del docente" />
-      </Field>
-      <Field label="Título provisional del tema" name="title" error={errors.title} className="field-full" required>
-        <input id="title" name="title" defaultValue={value("title")} maxLength={255} required />
+      <Field label="Tutor/a solicitado/a" name="requestedTutor" error={errors.requestedTutor} hint="Nombres y apellidos. Opcional.">
+        <input id="requestedTutor" name="requestedTutor" defaultValue={value("requestedTutor")} maxLength={150} placeholder="Ej. Ing. Ana Pérez" />
       </Field>
       <Field
-        label="Problemática"
-        name="problem"
-        error={errors.problem}
-        hint="El problema central, a quién afecta y por qué es relevante. Mínimo 80 caracteres."
-        className="field-full"
-        required
+        label="Título del docente"
+        name="requestedTutorTitle"
+        error={errors.requestedTutorTitle}
+        hint="Debe guardar relación con tu tema. Puedes consultarlo en la web de la Senescyt."
       >
-        <textarea
-          id="problem"
-          name="problem"
-          rows={7}
-          defaultValue={value("problem")}
-          maxLength={4000}
-          onChange={(event) => setProblemLength(event.target.value.length)}
-          required
-        />
+        <input id="requestedTutorTitle" name="requestedTutorTitle" defaultValue={value("requestedTutorTitle")} maxLength={200} placeholder="Ej. Magíster en Ingeniería de Software" />
       </Field>
-      <span className={`counter field-full tabular${problemLength > 0 && problemLength < 80 ? " is-short" : ""}`} aria-live="polite">
-        {problemLength} / 4000
-      </span>
-
-      <div className={`field field-full${errors.articulations?.length ? " has-error" : ""}`}>
-        <span className="field-label" id="articulations-label">
-          Articulación del Trabajo de Integración Curricular con funciones sustantivas{" "}
-          <span className="field-required" aria-hidden="true">*</span>
-        </span>
-        <div className="choice-list" role="group" aria-labelledby="articulations-label">
-          {patArticulations.map((option) => (
-            <label className="choice" key={option.value}>
-              <input
-                type="checkbox"
-                name="articulations"
-                value={option.value}
-                checked={articulations.includes(option.value)}
-                onChange={(event) => toggleArticulation(option.value, event.target.checked)}
-              />
-              <span>{option.label}</span>
-            </label>
-          ))}
-        </div>
-        {errors.articulations?.length ? <span className="field-error">{errors.articulations[0]}</span> : null}
-      </div>
     </div>
   );
 }
@@ -276,7 +455,7 @@ export function PatCreateForm({ action }: { action: Action }) {
       <FormMessage state={state} />
       <fieldset className="form-group">
         <GroupIntro title="Propuesta">
-          Opción de aprobación, modalidad, tema y problemática. Si trabajas en grupo, tu compañero/a verá esta misma propuesta.
+          Opción de aprobación, tema y propuesta del formato V3. Si trabajas en pareja, tu compañero/a verá esta misma propuesta.
         </GroupIntro>
         <ProposalFields value={value} errors={errors} />
       </fieldset>

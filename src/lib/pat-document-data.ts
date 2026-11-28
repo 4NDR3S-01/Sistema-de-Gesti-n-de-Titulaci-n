@@ -1,3 +1,4 @@
+import { patArticulations } from "@/lib/pat-options";
 import type { PatDocumentData } from "@/lib/pat-document-types";
 import type { PatDetail, PatMember } from "@/lib/data/pat";
 
@@ -46,23 +47,31 @@ export function patDocumentData(detail: PatDetail, { withSignatures = true } = {
 
 export function proposalFormValues(detail: PatDetail): Record<string, string> {
   const r = detail.registration;
+  const details = r.articulation_details ?? {};
   return {
     approvalOption: r.approval_option,
-    modality: r.modality,
+    modality: r.modality ?? "",
     participationType: r.participation_type,
     requestedTutor: r.requested_tutor ?? "",
+    requestedTutorTitle: r.requested_tutor_title ?? "",
     title: r.title,
-    problem: r.problem,
-    articulations: r.articulations.join(","),
+    proposal: r.problem ?? "",
+    researchLine: r.research_line ?? "",
+    ...Object.fromEntries(patArticulations.map(({ value }) => [`articulation_${value}`, details[value] ?? ""])),
   };
 }
 
+/** Datos informativos como campos planos del formulario web. */
 export function personalFormValues(member: PatMember): Record<string, string> {
+  const extra = member.extra_data;
   const values = Object.fromEntries(
-    Object.entries(member.extra_data).filter(([, value]) => typeof value === "string"),
+    Object.entries(extra).filter(([, value]) => typeof value === "string"),
   ) as Record<string, string>;
+  const disabilities = extra.disabilities ?? [];
   return {
     ...values,
-    curso: values.curso || (member.semester ? `${member.semester}.º` : ""),
+    hasDisability: disabilities.length ? "on" : "",
+    ...Object.fromEntries(disabilities.map((item) => [`disability_${item.type}`, String(item.degree)])),
+    hasNee: typeof extra.hasNee === "boolean" ? String(extra.hasNee) : "",
   };
 }
