@@ -23,9 +23,11 @@ export function patDocumentData(detail: PatDetail, { withSignatures = true } = {
     approvalOption: r.approval_option,
     modality: r.modality,
     requestedTutor: r.requested_tutor,
+    requestedTutorTitle: r.requested_tutor_title,
     title: r.title,
-    problem: r.problem,
-    articulations: r.articulations,
+    proposal: r.problem,
+    researchLine: r.research_line,
+    articulationDetails: r.articulation_details ?? {},
     members: detail.members
       .filter((member) => member.status === "ACCEPTED")
       .map((member) => ({

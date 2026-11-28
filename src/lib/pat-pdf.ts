@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsPDF } from "jspdf";
 import type { PatDocumentData, PatDocumentMember } from "@/lib/pat-document-types";
-import { ageFrom, isComplexivo, patArticulations } from "@/lib/pat-options";
+import { ageFrom, isTic, NOT_APPLICABLE, patArticulations, patResearchLines } from "@/lib/pat-options";
 
 /* Geometría del formato oficial PAT-04-F-002.
  * El original está en Letter; el sistema genera A4 y centra el contenido
@@ -19,7 +19,6 @@ const HEADER_DOC_W = 100.5;
 const HEADER_CODE_W = 40;
 const DATA_Y = 34;
 const ROW_H = 7.2;
-const DIS_ROW_H = 19.9;
 const BOTTOM = 286;
 const FOOTER_Y = 290;
 
@@ -146,7 +145,7 @@ class PatPdf {
 
     this.font("bold", 9);
     doc.text("CÓDIGO: PAT-04-F-002", codeX + 2.1, y + 7.9);
-    doc.text("REVISIÓN:   1", codeX + 2.1, y + 16.1);
+    doc.text("REVISIÓN:   3", codeX + 2.1, y + 16.1);
 
     this.y = y + HEADER_H;
   }
@@ -239,123 +238,124 @@ class PatPdf {
 
   private dataTable(member: PatDocumentMember) {
     const age = ageFrom(member.birthDate);
-    const course = member.curso || (member.semester ? `${member.semester}.º` : "");
     this.dataHeader();
 
-    this.dataRow([
-      { label: "Facultad/Extensión/Sede:", value: member.faculty, w: CONTENT_W },
-    ]);
+    this.dataRow([{ label: "Unidad Académica:", value: member.faculty, w: CONTENT_W }]);
     this.dataRow([{ label: "Carrera:", value: member.career, w: CONTENT_W }]);
+    this.dataRow([{ label: "Apellidos y nombres del estudiante:", value: member.fullName, w: CONTENT_W }]);
     this.dataRow([
-      { label: "Nombres y apellidos del estudiante:", value: member.fullName, w: CONTENT_W },
-    ]);
-    this.dataRow([
+      { label: "Periodo académico:", value: "", w: 60 },
       { label: "Nivel:", value: member.level ?? "", w: 60 },
-      { label: "Curso:", value: course, w: 60 },
       { label: "Paralelo:", value: member.parallel ?? "", w: 55 },
     ]);
     this.dataRow([
-      { label: "Cédula de Ciudadanía:", value: member.cedula, w: 60 },
-      { label: "Fecha de Nacimiento:", value: formatDate(member.birthDate), w: 115 },
+      { label: "Cédula de Ciudadanía / Pasaporte:", value: member.cedula, w: 95 },
+      { label: "Fecha de Nacimiento:", value: formatDate(member.birthDate), w: 80 },
     ]);
     this.dataRow([
-      { label: "Edad:", value: age !== null ? String(age) : "", w: 60 },
-      { label: "Sexo:", value: member.sex, w: 60 },
-      { label: "Nacionalidad:", value: member.nationality ?? "", w: 55 },
+      { label: "Edad:", value: age !== null ? String(age) : "", w: 50 },
+      { label: "Sexo / Género:", value: member.sex, w: 65 },
+      { label: "Nacionalidad:", value: member.nationality ?? "", w: 60 },
     ]);
-    this.dataRow([
-      { label: "Estado Civil", value: member.maritalStatus ?? "", w: 60 },
-      { label: "N° de Certificado de Votación:", value: member.votingCertificate ?? "", w: 115 },
-    ]);
+    this.dataRow([{ label: "Estado Civil:", value: member.maritalStatus ?? "", w: CONTENT_W }]);
     this.dataRow([
       { label: "Provincia de residencia:", value: member.province ?? "", w: 60 },
       { label: "Cantón de residencia:", value: member.canton ?? "", w: 56.5 },
       { label: "Parroquia de residencia:", value: member.parish ?? "", w: 58.5 },
     ]);
     this.dataRow([
-      { label: "Correos Electrónicos:", value: "", w: 42.5 },
-      { label: "1)", value: member.institutionalEmail, w: 74 },
-      { label: "2)", value: member.personalEmail, w: 58.5 },
+      { label: "1) Correo institucional:", value: member.institutionalEmail, w: 95 },
+      { label: "2) Correo personal:", value: member.personalEmail, w: 80 },
     ]);
     this.dataRow([
-      { label: "Teléfono Celular:", value: member.phone, w: 60 },
-      { label: "Teléfono Convencional:", value: member.landline, w: 115 },
+      { label: "Teléfono Celular:", value: member.phone, w: 80 },
+      { label: "Teléfono Convencional:", value: member.landline, w: 95 },
     ]);
   }
 
   /* ------------------------------------------------------------- Discapacidad */
+
+  /** Casilla cuadrada con una X si está marcada. */
+  private checkBox(x: number, y: number, checked: boolean, size = 3.2) {
+    const { doc } = this;
+    doc.rect(x, y, size, size);
+    if (checked) {
+      doc.setLineWidth(0.35);
+      doc.line(x + 0.6, y + 0.6, x + size - 0.6, y + size - 0.6);
+      doc.line(x + size - 0.6, y + 0.6, x + 0.6, y + size - 0.6);
+      doc.setLineWidth(0.2);
+    }
+  }
+
+  /** "SI ☐  NO ☐" del formato. */
+  private yesNo(x: number, baseline: number, value: boolean | undefined) {
+    this.font("bold", 8.5);
+    this.doc.text("SI", x, baseline);
+    this.checkBox(x + 4.2, baseline - 2.7, value === true);
+    this.doc.text("NO", x + 10.5, baseline);
+    this.checkBox(x + 16.2, baseline - 2.7, value === false);
+  }
 
   private disabilityTable(member: PatDocumentMember) {
     const { doc } = this;
     const x0 = MARGIN;
     const y0 = this.y;
     const leftW = 60;
-    const cellW = 60;
-    const totalH = DIS_ROW_H * 4;
-    const rows: (readonly [string, string] | null)[] = [
-      ["Visual", "Física"],
-      ["Auditiva", "Intelectual"],
-      ["Psicológica", "Lengua"],
-      null,
-    ];
+    const cellW = 57.5;
+    const rowH = 12;
+    const disabilities = member.disabilities ?? [];
+    const totalH = rowH * 4;
+    const rows: string[][] = [["Visual", "Física"], ["Auditiva", "Intelectual"], ["Psicosocial", "Lenguaje"], ["Múltiple"]];
 
     doc.rect(x0, y0, CONTENT_W, totalH);
     doc.line(x0 + leftW, y0, x0 + leftW, y0 + totalH);
-    doc.line(x0 + leftW + cellW, y0, x0 + leftW + cellW, y0 + DIS_ROW_H * 3);
     for (let index = 1; index < 4; index++) {
-      doc.line(x0 + leftW, y0 + index * DIS_ROW_H, x0 + CONTENT_W, y0 + index * DIS_ROW_H);
+      doc.line(x0 + leftW, y0 + index * rowH, x0 + CONTENT_W, y0 + index * rowH);
     }
 
-    this.font("bold", 10);
-    doc.text("Discapacidad", x0 + DATA_PAD, y0 + totalH / 2 + 1.1);
-
-    const drawType = (type: string, cellX: number, rowY: number, wide = false) => {
-      const selected = member.disabilityType === type;
-      const boxX = cellX + 41.8;
-      const boxY = rowY + 1.6;
-      const boxW = 10;
-      const boxH = 13.6;
-
-      this.font("bold", 8);
-      doc.text(`${type}:`, cellX + DIS_PAD, rowY + 6.15);
-      doc.text("Grado de Discapacidad:", cellX + DIS_PAD, rowY + 12.85);
-
-      doc.rect(boxX, boxY, boxW, boxH);
-      doc.line(boxX, boxY + boxH / 2, boxX + boxW, boxY + boxH / 2);
-
-      if (selected) {
-        const cx = boxX + boxW / 2;
-        const cy = boxY + boxH / 4;
-        const radius = 1.9;
-        doc.setLineWidth(0.35);
-        doc.line(cx - radius, cy - radius, cx + radius, cy + radius);
-        doc.line(cx + radius, cy - radius, cx - radius, cy + radius);
-        doc.setLineWidth(0.2);
-        if (member.disabilityDegree) {
-          const grade = `${member.disabilityDegree} %`;
-          let size = 7.2;
-          while (this.measure(grade, "normal", size) > boxW - 1.2 && size > 5.4) size -= 0.2;
-          this.font("normal", size);
-          doc.text(grade, boxX + boxW / 2, boxY + boxH - 3.1, { align: "center" });
-        }
-      }
-      if (wide) {
-        // La fila "Otras" ocupa las dos columnas derechas.
-        doc.line(cellX, rowY + DIS_ROW_H, x0 + CONTENT_W, rowY + DIS_ROW_H);
-      }
-    };
+    this.font("bold", 9);
+    doc.text("¿Posee discapacidad?:", x0 + DATA_PAD, y0 + totalH / 2 - 1.5);
+    this.yesNo(x0 + DATA_PAD, y0 + totalH / 2 + 4, disabilities.length > 0);
 
     rows.forEach((row, index) => {
-      const rowY = y0 + index * DIS_ROW_H;
-      if (row) {
-        drawType(row[0], x0 + leftW, rowY);
-        drawType(row[1], x0 + leftW + cellW, rowY);
-      } else {
-        drawType("Otras", x0 + leftW, rowY, true);
-      }
+      const rowY = y0 + index * rowH;
+      if (row.length === 2) doc.line(x0 + leftW + cellW, rowY, x0 + leftW + cellW, rowY + rowH);
+      row.forEach((type, column) => {
+        const cellX = x0 + leftW + column * cellW;
+        const found = disabilities.find((item) => item.type === type);
+        this.font("bold", 8);
+        doc.text(`${type}:`, cellX + DIS_PAD, rowY + 4.6);
+        this.checkBox(cellX + cellW - 8, rowY + 1.9, Boolean(found));
+        doc.text("Grado de Discapacidad %:", cellX + DIS_PAD, rowY + 9.6);
+        if (found) {
+          this.font("normal", 8.5);
+          doc.text(`${found.degree} %`, cellX + cellW - 3, rowY + 9.6, { align: "right" });
+        }
+      });
     });
-
     this.y = y0 + totalH;
+
+    // Necesidades Educativas Especiales no asociadas a la discapacidad.
+    const label = this.wrap(
+      "Posee Necesidades Educativas Especiales (NEE) no asociadas a la discapacidad (Legalmente reconocida)",
+      leftW + cellW - 30,
+      "bold",
+      8,
+    );
+    const detail = member.hasNee ? this.wrap(member.neeDetail ?? "", cellW - 6, "normal", 8.5) : [];
+    const height = Math.max(12, 3 + Math.max(label.length, detail.length + 1) * LINE);
+    doc.rect(x0, this.y, CONTENT_W, height);
+    doc.line(x0 + leftW + cellW, this.y, x0 + leftW + cellW, this.y + height);
+    this.font("bold", 8);
+    this.textLines(label, x0 + DATA_PAD, this.y + 4.2, LINE);
+    this.yesNo(x0 + leftW + cellW - 24, this.y + height / 2 + 1.2, member.hasNee);
+    this.font("bold", 8);
+    doc.text("Cuál /es:", x0 + leftW + cellW + DIS_PAD, this.y + 4.2);
+    if (detail.length) {
+      this.font("normal", 8.5);
+      this.textLines(detail, x0 + leftW + cellW + DIS_PAD, this.y + 4.2 + LINE, LINE);
+    }
+    this.y += height;
   }
 
   /* --------------------------------------------------------------- Aprobación */
@@ -398,9 +398,8 @@ class PatPdf {
   private approvalTable() {
     const { doc } = this;
     const widths = [10, 62.6, 57.5, 44.9];
-    const selected = this.data.approvalOption || "Trabajo de Integración Curricular";
-    const complexivo = isComplexivo(selected);
-    const modality = this.data.modality.replace(/^Trabajo de Integración Curricular\s*-\s*/i, "");
+    const tic = isTic(this.data.approvalOption);
+    const modality = this.data.modality ?? "";
     const x0 = MARGIN;
     const headerH = 16.4;
 
@@ -414,7 +413,7 @@ class PatPdf {
       },
       { text: "MODALIDAD", w: widths[2], size: 10, align: "center" },
       {
-        text: "TÍTULO PROVISIONAL\nDEL TEMA PROPUESTO\nO NÚCLEO\nPROBLÉMICO",
+        text: "TÍTULO DEL TEMA\nPROPUESTO O NÚCLEO\nPROBLÉMICO",
         w: widths[3],
         size: 10,
         align: "center",
@@ -443,30 +442,18 @@ class PatPdf {
       {
         no: "1",
         label: "Trabajo de Integración Curricular",
-        modality: selected === "Trabajo de Integración Curricular" ? modality : "",
-        title: selected === "Trabajo de Integración Curricular" ? this.data.title : "",
-        minHeight: 6.2,
+        modality: tic ? modality : "",
+        title: tic ? this.data.title : "",
+        minHeight: 8,
       },
       {
         no: "2",
-        label: "Examen de carácter complexivo",
+        label: "Unidad de Titulación",
         modality: "No Aplica.",
-        title: complexivo ? this.data.title : "",
-        minHeight: 20.3,
-        top: true,
+        title: tic ? "" : this.data.title,
+        minHeight: 8,
       },
     ];
-
-    if (selected === "Trabajo de titulación" || selected === "NA") {
-      rows.push({
-        no: "3",
-        label: selected,
-        modality,
-        title: this.data.title,
-        minHeight: 10,
-        top: true,
-      });
-    }
 
     for (const row of rows) {
       const cells: ApprovalCell[] = [
@@ -504,115 +491,119 @@ class PatPdf {
     }
   }
 
-  /* -------------------------------------------------------------- Problemática */
+  /** Salta de página si lo que sigue no cabe. */
+  private ensure(height: number) {
+    if (this.y + height > BOTTOM) this.newPage(DATA_Y);
+  }
 
-  private problemSection(text: string): boolean {
+  /* ------------------------------------------------------------- Propuesta */
+
+  /** Texto largo en una caja que continúa en la página siguiente si hace falta. */
+  private textSection(title: string, text: string) {
     const { doc } = this;
-    const title = "PROBLEMÁTICA DEL TRABAJO DE INTEGRACIÓN CURRICULAR";
-    const reserve = 8.8; // franja de articulación
-    const maxBottom = BOTTOM - reserve;
-    let moved = false;
-
-    // Si el título de la propuesta creció demasiado, no deja una caja
-    // testimonial de una línea: continúa el contenido en una página nueva.
-    if (maxBottom - this.y < 14) {
-      this.newPage(DATA_Y);
-      moved = true;
-    }
-
+    const lineHeight = 3.6;
+    const size = 8.5;
+    this.ensure(BAND_H + 12);
     this.y += 2.5;
     this.band(title);
 
-    let size = 7.4;
-    let lines = this.wrap(text, CONTENT_W - 7, "normal", size);
-    while (2.2 + lines.length * 3.05 > maxBottom - this.y && size > 6.1) {
-      size -= 0.2;
-      lines = this.wrap(text, CONTENT_W - 7, "normal", size);
-    }
-
-    const lineHeight = 3.05;
+    const lines = text
+      .split(/\n+/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean)
+      .flatMap((paragraph) => this.wrap(paragraph, CONTENT_W - 5, "normal", size));
     let index = 0;
-    let overflowed = moved;
-    while (index < lines.length) {
-      const available = maxBottom - this.y;
-      const maxLines = Math.max(1, Math.floor((available - 2.2) / lineHeight));
+    do {
+      const available = BOTTOM - this.y;
+      const maxLines = Math.max(1, Math.floor((available - 3) / lineHeight));
       const chunk = lines.slice(index, index + maxLines);
-      const height = Math.max(10, 2.2 + chunk.length * lineHeight);
+      const height = Math.max(10, 3 + chunk.length * lineHeight);
       doc.rect(MARGIN, this.y, CONTENT_W, height);
       this.font("normal", size);
-      this.textLines(chunk, MARGIN + 2, this.y + 3.5, lineHeight);
+      this.textLines(chunk, MARGIN + 2.4, this.y + 4, lineHeight);
       this.y += height;
       index += chunk.length;
       if (index < lines.length) {
         this.newPage(DATA_Y);
         this.band(`${title} (CONTINUACIÓN)`);
-        overflowed = true;
       }
-    }
-
-    if (lines.length === 0) {
-      doc.rect(MARGIN, this.y, CONTENT_W, 10);
-      this.y += 10;
-    }
-
-    return overflowed;
+    } while (index < lines.length);
   }
 
-  /* -------------------------------------------------------------- Página 2 */
+  /* ---------------------------------------------------- Línea de investigación */
+
+  private researchLineBlock() {
+    const { doc } = this;
+    const tic = isTic(this.data.approvalOption);
+    const rowH = 6.2;
+    const boxW = 16.6;
+    this.ensure(BAND_H + rowH * patResearchLines.length + 8);
+    this.y += 2.5;
+    this.band("LINEA DE INVESTIGACIÓN - ULEAM");
+    for (const line of patResearchLines) {
+      const label = this.wrap(line, CONTENT_W - boxW - 5, "normal", 8.5);
+      const height = Math.max(rowH, 2.6 + label.length * LINE);
+      doc.rect(MARGIN, this.y, CONTENT_W, height);
+      doc.line(MARGIN + CONTENT_W - boxW, this.y, MARGIN + CONTENT_W - boxW, this.y + height);
+      this.font("normal", 8.5);
+      this.textLines(label, MARGIN + DATA_PAD, this.y + 4.2, LINE);
+      if (tic && this.data.researchLine === line) {
+        this.checkBox(MARGIN + CONTENT_W - boxW / 2 - 1.8, this.y + height / 2 - 1.8, true, 3.6);
+      }
+      this.y += height;
+    }
+    const note = tic
+      ? "Seleccionar la línea de investigación institucional que guarde relación directa con el tema de titulación propuesto."
+      : NOT_APPLICABLE;
+    this.font("italic", 7.5);
+    const noteLines = this.wrap(note, CONTENT_W - 4, "italic", 7.5);
+    const noteH = 2.6 + noteLines.length * LINE;
+    doc.rect(MARGIN, this.y, CONTENT_W, noteH);
+    this.textLines(noteLines, MARGIN + DATA_PAD, this.y + 4, LINE);
+    this.y += noteH;
+  }
+
+  /* --------------------------------------------------------------- Articulación */
 
   private articulationBlock() {
     const { doc } = this;
-    const x0 = MARGIN;
-    const y0 = this.y;
-    const textW = 156.1;
-    const boxW = 16.6;
-    const sliverW = 2.3;
-    const height = 19.8;
-
-    doc.rect(x0, y0, CONTENT_W, height);
-    doc.line(x0 + textW, y0, x0 + textW, y0 + height);
-    doc.line(x0 + textW + boxW, y0, x0 + textW + boxW, y0 + height);
-
-    const options = patArticulations;
-    const rowH = height / 4;
-    options.forEach((option, index) => {
-      const rowY = y0 + index * rowH;
-      if (index > 0) doc.line(x0 + textW, rowY, x0 + textW + boxW, rowY);
-      doc.rect(x0 + textW, rowY, boxW, rowH);
-
+    const tic = isTic(this.data.approvalOption);
+    const labelW = 98;
+    this.ensure(BAND_H + 30);
+    this.y += 2.5;
+    this.band("ARTICULACIÓN DEL TRABAJO DE INTEGRACIÓN CURRICULAR CON FUNCIONES SUSTANTIVAS");
+    for (const option of patArticulations) {
+      const label = this.wrap(option.pdfLabel, labelW - 4, "bold", 8);
+      const value = tic ? this.data.articulationDetails[option.value] ?? "" : NOT_APPLICABLE;
+      const valueLines = this.wrap(value, CONTENT_W - labelW - 4, "normal", 8.5);
+      const height = Math.max(8, 2.6 + Math.max(label.length, valueLines.length) * LINE);
+      doc.rect(MARGIN, this.y, CONTENT_W, height);
+      doc.line(MARGIN + labelW, this.y, MARGIN + labelW, this.y + height);
       this.font("bold", 8);
-      doc.text(option.pdfLabel, x0 + DIS_PAD, rowY + 3.55);
-
-      if (this.data.articulations.includes(option.value)) {
-        const cx = x0 + textW + boxW / 2;
-        const cy = rowY + rowH / 2;
-        const radius = 1.55;
-        doc.setLineWidth(0.35);
-        doc.line(cx - radius, cy - radius, cx + radius, cy + radius);
-        doc.line(cx + radius, cy - radius, cx - radius, cy + radius);
-        doc.setLineWidth(0.2);
-      }
-    });
-
-    doc.rect(x0 + textW + boxW, y0, sliverW, height);
-    this.y = y0 + height;
+      this.textLines(label, MARGIN + DATA_PAD, this.y + 4.2, LINE);
+      this.font("normal", 8.5);
+      this.textLines(valueLines, MARGIN + labelW + DATA_PAD, this.y + 4.2, LINE);
+      this.y += height;
+    }
   }
 
   private mechanismBlock() {
     const { doc } = this;
+    this.ensure(BAND_H + 18);
+    this.y += 2.5;
     this.band("MECANISMO DE DESARROLLO Y PRESENTACIÓN");
     const inquiryH = 9;
     doc.rect(MARGIN, this.y, CONTENT_W, inquiryH);
     this.font("normal", 9);
     doc.text(
-      "Se específica aquí si la propuesta será desarrollada de forma:",
+      "Se especifica aquí si la propuesta será desarrollada de forma individual o en pareja:",
       MARGIN + DATA_PAD,
       this.y + 5.4,
     );
     this.y += inquiryH;
 
     const answerH = 8.1;
-    const answer = this.data.participationType === "GRUPAL" ? "Grupal" : "Individual";
+    const answer = this.data.participationType === "GRUPAL" ? "En pareja" : "Individual";
     doc.rect(MARGIN, this.y, CONTENT_W, answerH);
     this.font("normal", 9);
     doc.text(answer, MARGIN + DATA_PAD, this.y + 5.3);
@@ -620,22 +611,16 @@ class PatPdf {
   }
 
   private tutorBlock() {
-    const { doc } = this;
+    this.ensure(BAND_H + 18);
+    this.y += 2.5;
     this.band("TUTOR/A SOLICITADO/A");
-    const height = 19.8;
-    doc.rect(MARGIN, this.y, CONTENT_W, height);
-    const name = this.data.requestedTutor || "";
-    if (name) {
-      let size = 9;
-      let lines = this.wrap(name, CONTENT_W - 4, "normal", size);
-      while (lines.length > 4 && size > 7) {
-        size -= 0.3;
-        lines = this.wrap(name, CONTENT_W - 4, "normal", size);
-      }
-      this.font("normal", size);
-      this.textLines(lines.slice(0, 4), MARGIN + 2.2, this.y + 5.6, 3.4);
+    const rows: [string, string][] = [
+      ["Nombres y apellidos del docente:", this.data.requestedTutor || ""],
+      ["Título del docente:", this.data.requestedTutorTitle || ""],
+    ];
+    for (const [label, value] of rows) {
+      this.dataRow([{ label, value, w: CONTENT_W }]);
     }
-    this.y += height;
   }
 
   private signatureBlock(member: PatDocumentMember) {
@@ -646,6 +631,8 @@ class PatPdf {
     const bandH = 7.8;
     const rowH = 25.4;
 
+    this.ensure(bandH + rowH + 30);
+    this.y += 4;
     doc.setFillColor(217, 217, 217);
     doc.rect(x0, this.y, width, bandH, "FD");
     this.font("bold", 9.5);
@@ -702,47 +689,36 @@ class PatPdf {
   }
 
   private notes() {
-    const start = this.y + 12.7 + 2.9;
+    const start = this.y + 8;
     this.font("italic", 8);
     const note1 = this.wrap(
-      "Nota 1: La aprobación preliminar de este formato, la otorgará la Comisión Académica mediante el sistema.",
+      "Nota 1: La aprobación preliminar de este formato, la otorgará la Comisión Académica mediante el sistema informático de titulación.",
       178,
       "italic",
       8,
     );
     const note2 = this.wrap(
-      "Nota 2: El formato será llenado y presentado individualmente (por estudiante), firmado en físico, escaneado y subido en el sistema que corresponda en archivo pdf y entregando un ejemplar para el archivo físico de la Comisión Académica.",
+      "Nota 2: El formato deberá ser llenado y presentado de manera individual por cada estudiante. Deberá estar firmado de forma manuscrita o electrónica, según corresponda. El documento se presentará en formato PDF (escaneado, en caso de firma física) y se cargará en el sistema correspondiente. Asimismo, deberá entregarse un ejemplar para el archivo físico de la Comisión Académica.",
       178,
       "italic",
       8,
     );
     this.textLines(note1, 24, start, 3.5);
-    this.textLines(note2, 24, start + 3.5, 3.5);
+    this.textLines(note2, 24, start + note1.length * 3.5, 3.5);
   }
 
   /* ---------------------------------------------------------------- Montaje */
 
-  private memberDataPage(member: PatDocumentMember): boolean {
-    this.y = DATA_Y;
+  /** Todas las páginas de un integrante, en el orden del formato V3. */
+  private memberPages(member: PatDocumentMember) {
+    const tic = isTic(this.data.approvalOption);
     this.dataTable(member);
     this.disabilityTable(member);
     this.y += 3;
+    this.ensure(40);
     this.approvalTable();
-    const overflowed = this.problemSection(this.data.problem);
-
-    if (!overflowed && this.y + 9 <= BOTTOM) {
-      this.band("ARTICULACIÓN DEL TRABAJO DE INTEGRACIÓN CURRICULAR CON FUNCIONES SUSTANTIVAS");
-      const remaining = BOTTOM - this.y;
-      if (remaining > 1) {
-        this.doc.rect(MARGIN, this.y, CONTENT_W, remaining);
-        this.y += remaining;
-      }
-    }
-    return overflowed;
-  }
-
-  private articulationPage(member: PatDocumentMember, startY = 32.9) {
-    this.y = startY;
+    this.textSection("PROPUESTA DEL TRABAJO DE TITULACIÓN", tic ? this.data.proposal ?? "" : NOT_APPLICABLE);
+    this.researchLineBlock();
     this.articulationBlock();
     this.mechanismBlock();
     this.tutorBlock();
@@ -783,14 +759,7 @@ class PatPdf {
         this.newPage(DATA_Y);
       }
       const firstPage = this.doc.getNumberOfPages();
-      const overflowed = this.memberDataPage(member);
-      if (overflowed && this.y + 132 <= BOTTOM) {
-        this.y += 4;
-        this.articulationPage(member, this.y);
-      } else {
-        this.newPage(32.9);
-        this.articulationPage(member);
-      }
+      this.memberPages(member);
       const lastPage = this.doc.getNumberOfPages();
       const memberPages = lastPage - firstPage + 1;
       for (let page = firstPage; page <= lastPage; page++) {
