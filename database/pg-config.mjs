@@ -3,13 +3,14 @@
  * Con DATABASE_URL (Neon, Vercel Postgres…) se usa esa cadena; si no, las
  * variables DB_* de siempre.
  */
+// Se lee al llamar (no al importar): los scripts cargan .env después de sus imports.
 // Para DDL y migraciones se prefiere la conexión directa (sin pooler) si existe.
-const connectionString = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+const connectionString = () => process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 
-export const usesConnectionString = Boolean(connectionString);
+export const usesConnectionString = () => Boolean(connectionString());
 
 export function pgConfig(database) {
-  if (usesConnectionString) return { connectionString };
+  if (usesConnectionString()) return { connectionString: connectionString() };
   return {
     host: process.env.DB_HOST || "localhost",
     port: Number(process.env.DB_PORT || 5432),

@@ -21,7 +21,7 @@ const sqlDir = join(root, "database");
 
 async function ensureDatabase() {
   // Con DATABASE_URL la base ya la crea el proveedor.
-  if (usesConnectionString) return;
+  if (usesConnectionString()) return;
   const admin = new pg.Client(pgConfig("postgres"));
   await admin.connect();
   const { rowCount } = await admin.query(
