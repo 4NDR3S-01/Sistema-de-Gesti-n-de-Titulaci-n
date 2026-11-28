@@ -141,7 +141,7 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
           ? "Opción de aprobación, modalidad y tema"
           : r.participation_type === "GRUPAL"
             ? teamReady
-              ? "Grupal, equipo listo"
+              ? "En pareja, equipo listo"
               : "Esperando a tu compañero/a"
             : "Individual",
       state: invited ? "current" : r && teamReady ? "done" : r || profileComplete ? "current" : "upcoming",
