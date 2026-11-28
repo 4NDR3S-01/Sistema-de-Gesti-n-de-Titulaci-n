@@ -143,7 +143,7 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
         <ol className="process-strip" aria-label="Cómo funciona">
           <li>
             <strong>Propuesta</strong>
-            <span>Opción de aprobación, modalidad, tema y problemática.</span>
+            <span>Opción de aprobación, tema, propuesta y línea de investigación.</span>
           </li>
           <li>
             <strong>Integrantes</strong>

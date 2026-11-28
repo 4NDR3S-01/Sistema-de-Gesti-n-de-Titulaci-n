@@ -189,7 +189,7 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
   } else if (!r) {
     next = {
       action: { href: "/registro-pat-2", label: "Registrar mi tema", icon: FilePen },
-      text: "Registra tu propuesta de titulación: modalidad, título provisional y problemática.",
+      text: "Registra tu propuesta de titulación: opción de aprobación, tema y propuesta del formato V3.",
     };
   } else if (r.status === "RETURNED") {
     next = {
@@ -315,7 +315,7 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
                 <p className="text-muted">
                   {invited
                     ? "Responde la invitación para unirte al tema propuesto o crear el tuyo."
-                    : "Aún no registras tu tema. Necesitas la modalidad, el título provisional y la problemática; si trabajas en pareja, invitarás a tu compañero/a desde el registro."}
+                    : "Aún no registras tu tema. Necesitas la opción de aprobación, el tema y la propuesta del formato V3; si trabajas en pareja, invitarás a tu compañero/a desde el registro."}
                 </p>
               </div>
             )}
