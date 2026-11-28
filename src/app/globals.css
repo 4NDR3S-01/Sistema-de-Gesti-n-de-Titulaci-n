@@ -4013,3 +4013,311 @@ details.disclosure > .disclosure-body {
   .login-page .login-body .login-form { gap: 14px; }
   .login-page .login-body .login-note { padding-top: 12px; }
 }
+
+/* ------------------------------------------------------------ App Android */
+
+.app-login-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.app-login-link:hover {
+  border-color: var(--uleam);
+  background: var(--uleam-50);
+}
+
+.app-login-link:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.app-login-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--uleam-50);
+  color: var(--uleam);
+}
+
+.app-login-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.app-login-text {
+  display: grid;
+  flex-grow: 1;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.app-login-text strong {
+  font-size: 14px;
+}
+
+.app-login-text span {
+  color: var(--uleam);
+}
+
+.app-login-chevron {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.app-promo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--uleam-100);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.app-promo-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.app-promo-text h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.app-promo-text p {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--uleam-50);
+  color: var(--ink);
+}
+
+.icon-button:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.icon-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.app-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #f4f7fa;
+}
+
+.app-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 clamp(16px, 4vw, 48px);
+  background: var(--uleam-700);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.app-page-header a {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.app-page-main {
+  display: flex;
+  flex-grow: 1;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 4vw, 40px);
+}
+
+.app-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 40px;
+  width: 100%;
+  max-width: 960px;
+  box-sizing: border-box;
+  padding: clamp(20px, 4vw, 48px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(20 33 46 / 0.06);
+}
+
+.app-card-body {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+
+.app-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.app-card-heading h1 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.2;
+}
+
+.app-card-heading p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.app-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: var(--uleam);
+  color: #ffffff;
+}
+
+.app-icon svg {
+  width: 32px;
+  height: 32px;
+}
+
+.app-card-lead {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.app-download {
+  justify-self: start;
+  min-height: 48px;
+  padding: 0 22px;
+  font-size: 15px;
+}
+
+.app-download svg {
+  width: 20px;
+  height: 20px;
+}
+
+.app-steps h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.app-steps ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.app-integrity {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--uleam-50);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.app-integrity svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--uleam);
+}
+
+.app-integrity code {
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.app-qr {
+  display: grid;
+  gap: 8px;
+  align-self: start;
+  justify-items: center;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  text-align: center;
+}
+
+.app-qr p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.app-qr-code {
+  width: 200px;
+  height: 200px;
+}
+
+.app-qr-code svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* En el celular no tiene sentido escanear la propia pantalla. */
+@media (max-width: 760px) {
+  .app-card {
+    grid-template-columns: 1fr;
+  }
+
+  .app-qr {
+    display: none;
+  }
+
+  .app-download {
+    justify-self: stretch;
+    justify-content: center;
+  }
+}

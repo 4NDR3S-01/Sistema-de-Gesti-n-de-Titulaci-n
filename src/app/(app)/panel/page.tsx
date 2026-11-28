@@ -14,6 +14,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import { AppPromoCard } from "@/components/app-promo";
 import { DefenseDetails } from "@/components/defense-card";
 import { MembersList, Timeline } from "@/components/pat-parts";
 import { StudentProfileCard } from "@/components/student-profile-card";
@@ -278,6 +279,8 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
           {r.observations}
         </Alert>
       )}
+
+      <AppPromoCard />
 
       <div className="dash-grid">
         <div className="dash-column">

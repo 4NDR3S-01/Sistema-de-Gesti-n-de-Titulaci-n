@@ -3,6 +3,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { microsoftConfigured } from "@/auth";
 import { LoginForm } from "@/components/login-form";
+import { AppLoginLink } from "@/components/app-promo";
 import { LoginFooter } from "@/components/login-footer";
 import { getCurrentUser } from "@/lib/current-user";
 
@@ -90,6 +91,7 @@ export default async function LoginPage(props: PageProps<"/">) {
               initialError={errorCode ? (authErrors[errorCode] ?? "No se pudo iniciar sesión. Inténtalo de nuevo.") : ""}
             />
           </div>
+          <AppLoginLink />
         </div>
       </section>
       </main>
