@@ -22,6 +22,7 @@ import { getStudentByUserId, type StudentRow } from "@/lib/data/students";
 import { personalDefaults } from "@/lib/pat-defaults";
 import type { PatExtraData } from "@/lib/pat-options";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
+import { personalInput, proposalInput } from "@/lib/pat-input";
 import { patPersonalSchema, patProposalSchema } from "@/lib/validation";
 
 export const MAX_SCAN_BYTES = 5 * 1024 * 1024;
@@ -43,24 +44,13 @@ async function context(user: CurrentUser): Promise<ServiceResult<Context>> {
   return success({ student, membership: await getActiveMembership(student.id) });
 }
 
-/** Normaliza la entrada: acepta objetos JSON (app) o FormData convertido (web). */
-function proposalInput(input: Record<string, unknown>) {
-  const raw = input.articulations;
-  const articulations = Array.isArray(raw)
-    ? raw.map(String)
-    : typeof raw === "string"
-      ? raw.split(",").filter(Boolean)
-      : [];
-  return { ...input, articulations };
-}
-
 export async function createPat(user: CurrentUser, input: Record<string, unknown>): Promise<ServiceResult> {
   const ctx = await context(user);
   if (!ctx.ok) return ctx;
   if (ctx.data.membership) return failure(409, "already_member", "Ya formas parte de un registro PAT 2.");
 
   const proposal = patProposalSchema.safeParse(proposalInput(input));
-  const personal = patPersonalSchema.safeParse(input);
+  const personal = patPersonalSchema.safeParse(personalInput(input));
   if (!proposal.success || !personal.success) {
     return invalid({
       ...(proposal.success ? {} : proposal.error.flatten().fieldErrors),
@@ -101,7 +91,7 @@ export async function editPersonal(user: CurrentUser, input: Record<string, unkn
   if (!membership || membership.status !== "ACCEPTED") {
     return failure(409, "not_member", "Primero acepta la invitación al registro.");
   }
-  const personal = patPersonalSchema.safeParse(input);
+  const personal = patPersonalSchema.safeParse(personalInput(input));
   if (!personal.success) return invalid(personal.error.flatten().fieldErrors);
   return (await updatePersonal(membership.registration_id, student.id, user.id, personal.data)) ? success() : NOT_EDITABLE;
 }

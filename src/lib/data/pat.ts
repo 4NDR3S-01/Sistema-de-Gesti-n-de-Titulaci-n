@@ -2,13 +2,14 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { query, withTransaction } from "@/lib/db";
 import { PAGE_SIZE } from "@/lib/data/users";
-import type { PatExtraData } from "@/lib/pat-options";
+import type { ArticulationDetails, PatExtraData } from "@/lib/pat-options";
 import {
   canSubmit,
   submissionRequirements,
   type MemberRole,
   type MemberStatus,
   type PatStatus,
+  type ProposalLike,
   type Requirement,
 } from "@/lib/pat-rules";
 import type { PatPersonalInput, PatProposalInput } from "@/lib/validation";
@@ -19,13 +20,16 @@ export type PatRegistration = {
   id: number;
   student_id: number; // quien creó el registro
   approval_option: string;
-  modality: string;
+  modality: string | null;
   legacy_modality: string | null;
   participation_type: "INDIVIDUAL" | "GRUPAL";
   requested_tutor: string | null;
+  requested_tutor_title: string | null;
   title: string;
-  problem: string;
-  articulations: string[];
+  /** Propuesta del trabajo (V3). En registros antiguos, la problemática. */
+  problem: string | null;
+  research_line: string | null;
+  articulation_details: ArticulationDetails;
   status: PatStatus;
   observations: string | null;
   reviewed_at: Date | null;
@@ -95,7 +99,8 @@ const activeMembers = `(SELECT string_agg(mu.name || ' ' || mu.lastname, ' y ' O
 
 const registrationSelect = `
   SELECT r.id, r.student_id, r.approval_option, r.modality, r.legacy_modality,
-         r.participation_type, r.requested_tutor, r.title, r.problem, r.articulations,
+         r.participation_type, r.requested_tutor, r.requested_tutor_title, r.title, r.problem,
+         r.research_line, r.articulation_details,
          r.status, r.observations,
          r.reviewed_at, r.submitted_at, r.created_at, r.updated_at,
          rev.name || ' ' || rev.lastname AS reviewer_name,
@@ -175,6 +180,7 @@ export async function getPatDetail(registrationId: number): Promise<PatDetail | 
   const requirements = submissionRequirements({
     participationType: registration.participation_type,
     hasScan: scans.length > 0,
+    proposal: registration,
     members: members.map((member) => ({
       name: `${member.name} ${member.lastname}`,
       status: member.status,
@@ -331,8 +337,11 @@ async function logEvent(
 
 /** Bloquea el registro y comprueba que se pueda editar. */
 async function lockEditable(client: PoolClient, registrationId: number) {
-  const { rows } = await client.query<{ status: PatStatus; student_id: number; participation_type: string }>(
-    "SELECT status, student_id, participation_type FROM pat_registrations WHERE id = $1 FOR UPDATE",
+  const { rows } = await client.query<
+    { status: PatStatus; student_id: number; participation_type: string } & ProposalLike
+  >(
+    `SELECT status, student_id, participation_type, approval_option, modality, title, problem, research_line
+     FROM pat_registrations WHERE id = $1 FOR UPDATE`,
     [registrationId],
   );
   const row = rows[0];
@@ -355,28 +364,29 @@ async function resetSignatures(client: PoolClient, registrationId: number, actor
 function personalData(data: PatPersonalInput): PatExtraData {
   return {
     level: data.level,
-    curso: data.curso,
     parallel: data.parallel,
     birthDate: data.birthDate,
     nationality: data.nationality,
     maritalStatus: data.maritalStatus,
-    votingCertificate: data.votingCertificate,
     province: data.province,
     canton: data.canton,
     parish: data.parish,
-    disabilityType: data.disabilityType,
-    disabilityDegree: data.disabilityDegree?.toString(),
+    disabilities: data.disabilities,
+    hasNee: data.hasNee,
+    neeDetail: data.neeDetail,
   };
 }
 
 const proposalValues = (data: PatProposalInput) => [
   data.approvalOption,
-  data.modality,
+  data.modality ?? null,
   data.participationType,
   data.requestedTutor ?? null,
   data.title,
-  data.problem,
-  data.articulations,
+  data.proposal ?? null,
+  data.researchLine ?? null,
+  data.requestedTutorTitle ?? null,
+  JSON.stringify(data.articulationDetails),
 ];
 
 /** Crea el borrador con su autor como primer integrante. Falla con 23505 si ya tiene registro. */
@@ -390,8 +400,8 @@ export async function createRegistration(
     const { rows } = await client.query<{ id: number }>(
       `INSERT INTO pat_registrations
          (student_id, approval_option, modality, participation_type, requested_tutor,
-          title, problem, articulations, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'DRAFT')
+          title, problem, research_line, requested_tutor_title, articulation_details, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'DRAFT')
        RETURNING id`,
       [studentId, ...proposalValues(proposal)],
     );
@@ -419,8 +429,9 @@ export async function updateProposal(
     await client.query(
       `UPDATE pat_registrations
        SET approval_option = $1, modality = $2, participation_type = $3, requested_tutor = $4,
-           title = $5, problem = $6, articulations = $7
-       WHERE id = $8`,
+           title = $5, problem = $6, research_line = $7, requested_tutor_title = $8,
+           articulation_details = $9
+       WHERE id = $10`,
       [...proposalValues(proposal), registrationId],
     );
     if (proposal.participationType === "INDIVIDUAL") {
@@ -666,6 +677,7 @@ export async function submitRegistration(
       participationType: row.participation_type as "INDIVIDUAL" | "GRUPAL",
       members,
       hasScan: Boolean(scan.rowCount),
+      proposal: row,
     });
     if (!canSubmit(requirements)) {
       return { ok: false, missing: requirements.filter((item) => !item.done).map((item) => item.label) };
@@ -698,7 +710,7 @@ export async function reviewRegistration(
   observations: string | undefined,
 ): Promise<boolean> {
   return withTransaction(async (client) => {
-    const updated = await client.query<{ title: string; problem: string }>(
+    const updated = await client.query<{ title: string; problem: string | null }>(
       `UPDATE pat_registrations
        SET status = $1, observations = $2, reviewed_by = $3, reviewed_at = CURRENT_TIMESTAMP
        WHERE id = $4 AND status = 'PENDING'
@@ -715,7 +727,7 @@ export async function reviewRegistration(
          SELECT $1, $2, m.student_id, 'APPROVED', CURRENT_TIMESTAMP
          FROM pat_members m WHERE m.registration_id = $3 AND m.status = 'ACCEPTED'
          RETURNING id`,
-        [title.slice(0, 255), problem, id],
+        [title.slice(0, 255), problem ?? title, id],
       );
       await client.query("UPDATE pat_registrations SET project_id = $1 WHERE id = $2", [
         project.rows[0]?.id ?? null,

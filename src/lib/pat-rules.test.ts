@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { canSubmit, submissionRequirements, type MemberStatus } from "@/lib/pat-rules";
+import { canSubmit, personalDataComplete, proposalComplete, submissionRequirements, type MemberStatus } from "@/lib/pat-rules";
+
+const words = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`).join(" ");
+
+const ticProposal = {
+  approval_option: "Trabajo de Integración Curricular",
+  modality: "Proyectos de investigación",
+  title: "Sistema web para la gestión de titulación",
+  problem: words(900),
+  research_line: "Salud y Calidad de Vida",
+};
 
 const fullData = {
   level: "9",
@@ -9,6 +19,7 @@ const fullData = {
   maritalStatus: "SOLTERO",
   province: "Manabí",
   canton: "Manta",
+  hasNee: false,
 };
 
 const member = (
@@ -21,7 +32,8 @@ const member = (
   extra_data: overrides.complete === false ? {} : fullData,
 });
 
-const ready = (input: Parameters<typeof submissionRequirements>[0]) => canSubmit(submissionRequirements(input));
+const ready = (input: Omit<Parameters<typeof submissionRequirements>[0], "proposal">) =>
+  canSubmit(submissionRequirements({ ...input, proposal: ticProposal }));
 
 describe("submissionRequirements", () => {
   it("un registro individual completo y firmado se puede enviar", () => {
@@ -57,5 +69,42 @@ describe("submissionRequirements", () => {
         hasScan: false,
       }),
     ).toBe(true);
+  });
+});
+
+describe("proposalComplete", () => {
+  it("una propuesta TIC completa está lista", () => {
+    expect(proposalComplete(ticProposal)).toBe(true);
+  });
+
+  it("una propuesta TIC corta o sin línea no está lista", () => {
+    expect(proposalComplete({ ...ticProposal, problem: words(50) })).toBe(false);
+    expect(proposalComplete({ ...ticProposal, research_line: null })).toBe(false);
+  });
+
+  it("Unidad de Titulación solo exige el título", () => {
+    expect(
+      proposalComplete({ approval_option: "Unidad de Titulación", modality: null, problem: null, research_line: null, title: "Tema" }),
+    ).toBe(true);
+  });
+
+  it("un registro anterior al V3 queda pendiente de la propuesta", () => {
+    const requirements = submissionRequirements({
+      participationType: "INDIVIDUAL",
+      members: [member("Ana")],
+      hasScan: false,
+      proposal: { ...ticProposal, problem: "Problemática antigua de unas pocas palabras", research_line: null },
+    });
+    expect(requirements.find((item) => item.key === "proposal")?.done).toBe(false);
+    expect(canSubmit(requirements)).toBe(false);
+  });
+});
+
+describe("personalDataComplete V3", () => {
+  it("exige responder la pregunta de NEE", () => {
+    const { hasNee: _omit, ...withoutNee } = fullData;
+    void _omit;
+    expect(personalDataComplete(withoutNee)).toBe(false);
+    expect(personalDataComplete(fullData)).toBe(true);
   });
 });
