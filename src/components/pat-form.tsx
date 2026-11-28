@@ -44,7 +44,9 @@ function Options({ values, placeholder }: { values: readonly string[]; placehold
 function useFormValues(action: Action, initial: Values) {
   const [state, formAction] = useActionState(action, initialFormState);
   const value = (name: string) => state.values?.[name] ?? initial[name] ?? "";
-  return { state, formAction, value, errors: (state.errors ?? {}) as Errors };
+  // Tras un error, lo enviado manda: un tipo marcado sin % sigue marcado.
+  const has = (name: string) => (state.values ? name in state.values : name in initial);
+  return { state, formAction, value, has, errors: (state.errors ?? {}) as Errors };
 }
 
 function GroupIntro({ title, children }: { title: string; children: React.ReactNode }) {
@@ -58,12 +60,20 @@ function GroupIntro({ title, children }: { title: string; children: React.ReactN
 
 /* --------------------------------------------------------------- Datos */
 
-function PersonalFields({ value, errors }: { value: (name: string) => string; errors: Errors }) {
+function PersonalFields({
+  value,
+  has,
+  errors,
+}: {
+  value: (name: string) => string;
+  has: (name: string) => boolean;
+  errors: Errors;
+}) {
   const [birthDate, setBirthDate] = useState(value("birthDate"));
   const age = ageFrom(birthDate);
   const [hasDisability, setHasDisability] = useState(value("hasDisability") === "on");
   const [disabilities, setDisabilities] = useState<string[]>(
-    disabilityTypes.filter((type) => value(`disability_${type}`) !== ""),
+    disabilityTypes.filter((type) => has(`disability_${type}`)),
   );
   const initialNee = value("hasNee");
   const [hasNee, setHasNee] = useState<boolean | null>(initialNee === "" ? null : initialNee === "true");
@@ -297,13 +307,15 @@ function ProposalFields({
         {errors.approvalOption?.length ? <span className="field-error">{errors.approvalOption[0]}</span> : null}
       </div>
 
-      {tic && (
+      {/* Los campos del TIC se ocultan y deshabilitan (no se envían) sin desmontarse,
+          para no perder lo escrito si el estudiante cambia de opción y vuelve. */}
+      <fieldset className="tic-only" disabled={!tic} style={{ display: tic ? "contents" : "none" }}>
         <Field label="Modalidad" name="modality" error={errors.modality} className="field-full" hint="Una sola modalidad, aprobada por tu carrera." required>
           <select id="modality" name="modality" defaultValue={value("modality")} required>
             <Options values={patModalities} placeholder="Selecciona la modalidad" />
           </select>
         </Field>
-      )}
+      </fieldset>
 
       <Field
         label="Título del tema propuesto"
@@ -325,8 +337,7 @@ function ProposalFields({
       </Field>
       <WordCounter id="title-counter" count={titleWords} max={TITLE_MAX_WORDS} />
 
-      {tic ? (
-        <>
+      <fieldset className="tic-only" disabled={!tic} style={{ display: tic ? "contents" : "none" }}>
           <details className="disclosure field-full">
             <summary>
               <ChevronRight aria-hidden="true" /> Qué debe incluir la propuesta
@@ -384,8 +395,8 @@ function ProposalFields({
               <input id={`articulation_${option.value}`} name={`articulation_${option.value}`} defaultValue={value(`articulation_${option.value}`)} maxLength={200} />
             </Field>
           ))}
-        </>
-      ) : (
+      </fieldset>
+      {!tic && (
         <p className="form-note field-full">
           <Info aria-hidden="true" /> Para la Unidad de Titulación, la modalidad, la propuesta, la línea de investigación y la
           articulación constan como «No aplica».
@@ -449,7 +460,7 @@ function ProposalFields({
 
 /** Primer paso: crea el borrador con la propuesta y los datos de quien lo inicia. */
 export function PatCreateForm({ action }: { action: Action }) {
-  const { state, formAction, value, errors } = useFormValues(action, {});
+  const { state, formAction, value, has, errors } = useFormValues(action, {});
   return (
     <form className="form-card" action={formAction} key={state.submittedAt} noValidate>
       <FormMessage state={state} />
@@ -463,7 +474,7 @@ export function PatCreateForm({ action }: { action: Action }) {
         <GroupIntro title="Tus datos informativos">
           Datos del formato oficial que no están en tu ficha. Cada integrante completa los suyos.
         </GroupIntro>
-        <PersonalFields value={value} errors={errors} />
+        <PersonalFields value={value} has={has} errors={errors} />
       </fieldset>
       <p className="form-note">
         Se guarda como borrador: aún no llega a secretaría. Después agregarás integrantes (si aplica) y firmarás.
@@ -525,7 +536,7 @@ export function PatPersonalForm({
   initial: Values;
   signed: boolean;
 }) {
-  const { state, formAction, value, errors } = useFormValues(action, initial);
+  const { state, formAction, value, has, errors } = useFormValues(action, initial);
   return (
     <form className="form-card" action={formAction} key={state.submittedAt} noValidate>
       <FormMessage state={state} />
@@ -535,7 +546,7 @@ export function PatPersonalForm({
           Aparecen en tu página del formato PAT-04-F-002. Tus datos de contacto se toman de{" "}
           <Link href="/perfil">Mis datos</Link>.
         </GroupIntro>
-        <PersonalFields value={value} errors={errors} />
+        <PersonalFields value={value} has={has} errors={errors} />
       </fieldset>
       <div className="form-actions">
         <Link className="btn btn-ghost" href="/registro-pat-2">
