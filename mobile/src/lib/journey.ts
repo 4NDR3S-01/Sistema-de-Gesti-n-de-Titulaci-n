@@ -24,7 +24,7 @@ export function studentJourney(student: Student | null, pat: StudentPat | null) 
     { title: "Datos personales", detail: profileComplete ? "Completos" : "Faltan datos en tu ficha", state: profileComplete ? "done" : "current" },
     {
       title: "Propuesta",
-      detail: invited ? "Tienes una invitación" : !r ? "Modalidad, tema y problemática" : r.participation_type === "GRUPAL" ? (teamReady ? "Grupal, equipo listo" : "Esperando a tu compañero/a") : "Individual",
+      detail: invited ? "Tienes una invitación" : !r ? "Opción, tema y propuesta" : r.participation_type === "GRUPAL" ? (teamReady ? "En pareja, equipo listo" : "Esperando a tu compañero/a") : "Individual",
       state: invited ? "current" : r && teamReady ? "done" : r || profileComplete ? "current" : "upcoming",
     },
     {
@@ -48,7 +48,7 @@ export function studentJourney(student: Student | null, pat: StudentPat | null) 
   if (!student) next = { text: "Pide a secretaría que registre tus datos de estudiante.", action: "Ver mi cuenta", route: "/cuenta/perfil" };
   else if (!profileComplete) next = { text: "Primero completa tu cédula y tus datos de contacto: aparecen en el formato oficial.", action: "Completar mis datos", route: "/cuenta/perfil" };
   else if (invited) next = { text: "Un compañero/a te invitó a su trabajo en pareja. Revisa la propuesta y responde.", action: "Ver invitación", route: "/(student)/registro" };
-  else if (!r) next = { text: "Registra tu propuesta: modalidad, título provisional y problemática.", action: "Registrar mi tema", route: "/pat/crear" };
+  else if (!r) next = { text: "Registra tu propuesta: opción de aprobación, tema y propuesta del formato V3.", action: "Registrar mi tema", route: "/pat/crear" };
   else if (r.status === "RETURNED") next = { text: "Secretaría devolvió el registro con observaciones. Corrígelo y reenvíalo.", action: "Corregir registro", route: "/(student)/registro" };
   else if (r.status === "DRAFT") {
     const pending = full?.requirements.find((item) => !item.done);

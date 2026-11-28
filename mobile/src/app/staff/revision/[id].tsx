@@ -43,7 +43,6 @@ function MemberData({ member, signedByScan }: { member: Member; signedByScan: bo
               { label: "Cédula", value: member.cedula },
               { label: "Sexo", value: member.sex === "MASCULINO" ? "Masculino" : member.sex === "FEMENINO" ? "Femenino" : null },
               { label: "Nivel y paralelo", value: [x.level, x.parallel && `paralelo ${x.parallel}`].filter(Boolean).join(", ") },
-              { label: "Curso", value: x.curso || (member.semester ? `${member.semester}.º` : null) },
               { label: "Nacimiento", value: x.birthDate ? `${x.birthDate}${age !== null ? ` (${age} años)` : ""}` : null },
               { label: "Nacionalidad", value: x.nationality },
               { label: "Estado civil", value: x.maritalStatus },
@@ -51,7 +50,16 @@ function MemberData({ member, signedByScan }: { member: Member; signedByScan: bo
               { label: "Celular", value: member.phone },
               { label: "Teléfono", value: member.landline },
               { label: "Correo personal", value: member.personal_email, wide: true },
-              { label: "Discapacidad", value: x.disabilityType ? `${x.disabilityType}, ${x.disabilityDegree ?? "?"} %` : "Ninguna", wide: true },
+              {
+                label: "Discapacidad",
+                value: x.disabilities?.length ? x.disabilities.map((d) => `${d.type} ${d.degree} %`).join(", ") : "Ninguna",
+                wide: true,
+              },
+              {
+                label: "NEE",
+                value: x.hasNee === undefined ? null : x.hasNee ? x.neeDetail || "Sí" : "No",
+                wide: true,
+              },
             ]}
           />
         </View>
@@ -121,7 +129,7 @@ export default function Review() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <Badge tone={statusTone(r.status)}>{statusLabel(r.status)}</Badge>
           <T variant="small">
-            {r.participation_type === "GRUPAL" ? "Grupal" : "Individual"} · enviado {dateTime(r.submitted_at)}
+            {r.participation_type === "GRUPAL" ? "En pareja" : "Individual"} · enviado {dateTime(r.submitted_at)}
           </T>
         </View>
       </View>

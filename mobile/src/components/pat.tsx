@@ -66,7 +66,9 @@ export function Requirements({ items }: { items: Requirement[] }) {
 
 /* ---------------------------------------------------------- Integrantes */
 
-export const personalComplete = (member: Member) => requiredPersonalFields.every((field) => Boolean(member.extra_data?.[field]));
+/** Igual que en el servidor: campos obligatorios y la pregunta de NEE respondida. */
+export const personalComplete = (member: Member) =>
+  requiredPersonalFields.every((field) => Boolean(member.extra_data?.[field])) && typeof member.extra_data?.hasNee === "boolean";
 
 function memberState(member: Member, signedByScan: boolean): { label: string; tone: "success" | "warning" | "info" } {
   if (member.status === "INVITED") return { label: "Invitación pendiente", tone: "warning" };
