@@ -8,12 +8,42 @@ import type { FieldErrors } from "@/lib/api";
 import { parseCedula, type CedulaData } from "@/lib/cedula";
 import { ageFrom } from "@/lib/format";
 import { colors } from "@/lib/theme";
+import { countWords, isTic } from "@/lib/pat-payload";
 import type { Catalog } from "@/lib/types";
 
 export type Values = Record<string, string>;
 type Setter = (name: string, value: string) => void;
 
 const err = (errors: FieldErrors, name: string) => errors[name]?.[0];
+
+const proposalGuide =
+  "Incluye: necesidad o problema, objetivo general y específicos, justificación, beneficiarios, producto o resultado esperado, recursos y cronograma inicial.";
+
+function YesNo({ label, value, onChange, error, hint }: { label: string; value?: string; onChange: (v: string) => void; error?: string; hint?: string }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <T variant="label">
+        {label} <T variant="label" color={colors.danger}>*</T>
+      </T>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {[
+          { value: "true", label: "Sí" },
+          { value: "false", label: "No" },
+        ].map((option) => (
+          <View key={option.value} style={{ flex: 1 }}>
+            <Choice type="radio" selected={value === option.value} onPress={() => onChange(option.value)} title={option.label} />
+          </View>
+        ))}
+      </View>
+      {hint ? <T variant="small">{hint}</T> : null}
+      {error ? (
+        <T variant="small" color={colors.danger}>
+          {error}
+        </T>
+      ) : null}
+    </View>
+  );
+}
 
 export function ProposalFields({
   catalog,
@@ -28,33 +58,77 @@ export function ProposalFields({
   errors: FieldErrors;
   warnGroupChange?: boolean;
 }) {
-  const articulations = (values.articulations ?? "").split(",").filter(Boolean);
-  const toggle = (option: string) => {
-    let next: string[];
-    if (option === "ninguna") next = articulations.includes("ninguna") ? [] : ["ninguna"];
-    else {
-      const rest = articulations.filter((item) => item !== "ninguna" && item !== option);
-      next = articulations.includes(option) ? rest : [...rest, option];
-    }
-    set("articulations", next.join(","));
-  };
-  const problemLength = (values.problem ?? "").length;
+  const tic = isTic(values.approvalOption);
+  const titleWords = countWords(values.title);
+  const proposalWords = countWords(values.proposal);
+  const proposalOk = proposalWords >= 800 && proposalWords <= 1200;
 
   return (
     <View style={{ gap: 16 }}>
-      <Field label="Opción de aprobación previo a titulación" required error={err(errors, "approvalOption")}>
-        <Select
-          title="Opción de aprobación previo a titulación"
-          value={values.approvalOption ?? ""}
-          options={catalog.approvalOptions}
-          onChange={(v) => set("approvalOption", v)}
-          invalid={Boolean(err(errors, "approvalOption"))}
-        />
+      <View style={{ gap: 8 }}>
+        <T variant="label">
+          Opción de aprobación previo a titulación <T variant="label" color={colors.danger}>*</T>
+        </T>
+        {catalog.approvalOptions.map((option) => (
+          <Choice
+            key={option}
+            type="radio"
+            selected={values.approvalOption === option}
+            onPress={() => set("approvalOption", option)}
+            title={option}
+            subtitle={isTic(option) ? "Con propuesta, modalidad y línea de investigación" : "Modalidad y propuesta: no aplica"}
+          />
+        ))}
+        {err(errors, "approvalOption") ? (
+          <T variant="small" color={colors.danger}>
+            {err(errors, "approvalOption")}
+          </T>
+        ) : null}
+      </View>
+
+      {tic ? (
+        <Field label="Modalidad" required error={err(errors, "modality")} hint="Una sola modalidad, aprobada por tu carrera.">
+          <Select title="Modalidad" value={values.modality ?? ""} options={catalog.modalities} onChange={(v) => set("modality", v)} invalid={Boolean(err(errors, "modality"))} />
+        </Field>
+      ) : null}
+
+      <Field
+        label="Título del tema propuesto"
+        required
+        error={err(errors, "title")}
+        hint={`Oración enunciativa que concrete el tema. ${titleWords}/12 palabras.`}
+      >
+        <Input value={values.title ?? ""} onChangeText={(v) => set("title", v)} maxLength={255} multiline style={{ minHeight: 80 }} invalid={Boolean(err(errors, "title")) || titleWords > 12} />
       </Field>
 
-      <Field label="Modalidad" required error={err(errors, "modality")}>
-        <Select title="Modalidad" value={values.modality ?? ""} options={catalog.modalities} onChange={(v) => set("modality", v)} invalid={Boolean(err(errors, "modality"))} />
-      </Field>
+      {tic ? (
+        <>
+          <Field
+            label="Propuesta del trabajo de titulación"
+            required
+            error={err(errors, "proposal")}
+            hint={`${proposalGuide} ${proposalWords} de 800–1.200 palabras${proposalOk ? " ✓" : ""}.`}
+          >
+            <Input value={values.proposal ?? ""} onChangeText={(v) => set("proposal", v)} multiline style={{ minHeight: 220 }} invalid={Boolean(err(errors, "proposal"))} />
+          </Field>
+
+          <Field label="Línea de investigación ULEAM" required error={err(errors, "researchLine")} hint="La que guarde relación directa con tu tema.">
+            <Select title="Línea de investigación" value={values.researchLine ?? ""} options={catalog.researchLines} onChange={(v) => set("researchLine", v)} invalid={Boolean(err(errors, "researchLine"))} />
+          </Field>
+
+          <View style={{ gap: 4 }}>
+            <T variant="label">Articulación con funciones sustantivas</T>
+            <T variant="small">Escribe el proyecto o asignatura con que se articula. Deja vacío lo que no aplique.</T>
+          </View>
+          {catalog.articulations.map((option) => (
+            <Field key={option.value} label={option.label} error={err(errors, "articulationDetails")}>
+              <Input value={values[`articulation_${option.value}`] ?? ""} onChangeText={(v) => set(`articulation_${option.value}`, v)} maxLength={200} />
+            </Field>
+          ))}
+        </>
+      ) : (
+        <Banner tone="info">Para la Unidad de Titulación, la modalidad, la propuesta, la línea de investigación y la articulación constan como «No aplica».</Banner>
+      )}
 
       <View style={{ gap: 8 }}>
         <T variant="label">
@@ -63,7 +137,7 @@ export function ProposalFields({
         <View style={{ flexDirection: "row", gap: 8 }}>
           {[
             { value: "INDIVIDUAL", label: "Individual", detail: "Trabajas solo/a", icon: User },
-            { value: "GRUPAL", label: "Grupal", detail: "Con un compañero/a", icon: Users },
+            { value: "GRUPAL", label: "En pareja", detail: "Con un compañero/a", icon: Users },
           ].map((option) => (
             <View key={option.value} style={{ flex: 1 }}>
               <Choice type="radio" selected={(values.participationType || "INDIVIDUAL") === option.value} onPress={() => set("participationType", option.value)} title={option.label} subtitle={option.detail} />
@@ -78,36 +152,17 @@ export function ProposalFields({
         ) : null}
       </View>
 
-      <Field label="Tutor/a sugerido/a" hint="Opcional." error={err(errors, "requestedTutor")}>
-        <Input value={values.requestedTutor ?? ""} onChangeText={(v) => set("requestedTutor", v)} placeholder="Nombre del docente" maxLength={150} />
+      <Field label="Tutor/a solicitado/a" hint="Nombres y apellidos. Opcional." error={err(errors, "requestedTutor")}>
+        <Input value={values.requestedTutor ?? ""} onChangeText={(v) => set("requestedTutor", v)} placeholder="Ej. Ing. Ana Pérez" maxLength={150} />
       </Field>
-      <Field label="Título provisional del tema" required error={err(errors, "title")}>
-        <Input value={values.title ?? ""} onChangeText={(v) => set("title", v)} maxLength={255} multiline style={{ minHeight: 80 }} invalid={Boolean(err(errors, "title"))} />
+      <Field label="Título del docente" hint="Debe guardar relación con tu tema." error={err(errors, "requestedTutorTitle")}>
+        <Input value={values.requestedTutorTitle ?? ""} onChangeText={(v) => set("requestedTutorTitle", v)} placeholder="Ej. Magíster en Software" maxLength={200} />
       </Field>
-      <Field label="Problemática" required error={err(errors, "problem")} hint={`El problema central, a quién afecta y por qué importa. Mínimo 80 caracteres (${problemLength}/4000).`}>
-        <Input value={values.problem ?? ""} onChangeText={(v) => set("problem", v)} maxLength={4000} multiline invalid={Boolean(err(errors, "problem"))} />
-      </Field>
-
-      <View style={{ gap: 8 }}>
-        <T variant="label">
-          Articulación del Trabajo de Integración Curricular con funciones sustantivas{" "}
-          <T variant="label" color={colors.danger}>*</T>
-        </T>
-        {catalog.articulations.map((option) => (
-          <Choice key={option.value} selected={articulations.includes(option.value)} onPress={() => toggle(option.value)} title={option.label} />
-        ))}
-        {err(errors, "articulations") ? (
-          <T variant="small" color={colors.danger}>
-            {err(errors, "articulations")}
-          </T>
-        ) : null}
-      </View>
     </View>
   );
 }
 
 export function PersonalFields({ catalog, values, set, errors }: { catalog: Catalog; values: Values; set: Setter; errors: FieldErrors }) {
-  const [showDisability, setShowDisability] = useState(Boolean(values.disabilityType));
   const age = ageFrom(values.birthDate);
   const maxBirth = new Date();
   maxBirth.setFullYear(maxBirth.getFullYear() - 16);
@@ -126,9 +181,6 @@ export function PersonalFields({ catalog, values, set, errors }: { catalog: Cata
           </Field>
         </View>
       </View>
-      <Field label="Curso" hint="Si lo dejas vacío, se usa tu semestre." error={err(errors, "curso")}>
-        <Input value={values.curso ?? ""} onChangeText={(v) => set("curso", v)} placeholder="Ej. 9.º" maxLength={20} />
-      </Field>
       <Field label="Fecha de nacimiento" required error={err(errors, "birthDate")} hint={age !== null ? `Edad: ${age} años.` : undefined}>
         <DateField value={values.birthDate ?? ""} onChange={(v) => set("birthDate", v)} maximumDate={maxBirth} invalid={Boolean(err(errors, "birthDate"))} />
       </Field>
@@ -137,9 +189,6 @@ export function PersonalFields({ catalog, values, set, errors }: { catalog: Cata
       </Field>
       <Field label="Estado civil" required error={err(errors, "maritalStatus")}>
         <Select title="Estado civil" value={values.maritalStatus ?? ""} options={catalog.maritalStatuses} onChange={(v) => set("maritalStatus", v)} invalid={Boolean(err(errors, "maritalStatus"))} />
-      </Field>
-      <Field label="Nº de Certificado de Votación" hint="Opcional." error={err(errors, "votingCertificate")}>
-        <Input value={values.votingCertificate ?? ""} onChangeText={(v) => set("votingCertificate", v)} maxLength={30} />
       </Field>
       <Field label="Provincia de residencia" required error={err(errors, "province")}>
         <Select title="Provincia" value={values.province ?? ""} options={catalog.provinces} onChange={(v) => set("province", v)} invalid={Boolean(err(errors, "province"))} />
@@ -156,31 +205,52 @@ export function PersonalFields({ catalog, values, set, errors }: { catalog: Cata
           </Field>
         </View>
       </View>
-      <Choice
-        selected={showDisability}
-        onPress={() => {
-          if (showDisability) {
-            set("disabilityType", "");
-            set("disabilityDegree", "");
-          }
-          setShowDisability(!showDisability);
-        }}
-        title="Tengo una discapacidad registrada"
-        subtitle="Solo si aplica; se indica en el formato oficial."
-      />
-      {showDisability ? (
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1.4 }}>
-            <Field label="Tipo" error={err(errors, "disabilityType")}>
-              <Select title="Tipo de discapacidad" value={values.disabilityType ?? ""} options={catalog.disabilityTypes} onChange={(v) => set("disabilityType", v)} placeholder="Elegir" />
-            </Field>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Field label="Grado (%)" error={err(errors, "disabilityDegree")}>
-              <Input value={values.disabilityDegree ?? ""} onChangeText={(v) => set("disabilityDegree", v.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={3} />
-            </Field>
-          </View>
+
+      <YesNo label="¿Posee discapacidad?" value={values.hasDisability} onChange={(v) => set("hasDisability", v)} />
+      {values.hasDisability === "true" ? (
+        <View style={{ gap: 8 }}>
+          <T variant="small">Marca cada tipo que conste en tu carné y escribe su porcentaje.</T>
+          {catalog.disabilityTypes.map((type) => {
+            const selected = values[`dsel_${type}`] === "1";
+            return (
+              <View key={type} style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+                <View style={{ flex: 1 }}>
+                  <Choice selected={selected} onPress={() => set(`dsel_${type}`, selected ? "" : "1")} title={type} />
+                </View>
+                {selected ? (
+                  <View style={{ width: 96 }}>
+                    <Input
+                      value={values[`disability_${type}`] ?? ""}
+                      onChangeText={(v) => set(`disability_${type}`, v.replace(/\D/g, ""))}
+                      keyboardType="number-pad"
+                      maxLength={3}
+                      placeholder="%"
+                      accessibilityLabel={`Grado de discapacidad ${type}`}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+          {err(errors, "disabilities") ? (
+            <T variant="small" color={colors.danger}>
+              {err(errors, "disabilities")}
+            </T>
+          ) : null}
         </View>
+      ) : null}
+
+      <YesNo
+        label="¿Posee NEE no asociadas a la discapacidad?"
+        hint="Necesidades Educativas Especiales legalmente reconocidas."
+        value={values.hasNee}
+        onChange={(v) => set("hasNee", v)}
+        error={err(errors, "hasNee")}
+      />
+      {values.hasNee === "true" ? (
+        <Field label="¿Cuál o cuáles?" required error={err(errors, "neeDetail")}>
+          <Input value={values.neeDetail ?? ""} onChangeText={(v) => set("neeDetail", v)} maxLength={200} invalid={Boolean(err(errors, "neeDetail"))} />
+        </Field>
       ) : null}
     </View>
   );

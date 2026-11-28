@@ -8,24 +8,25 @@ import { useCatalog } from "@/hooks/use-catalog";
 import { useForm } from "@/hooks/use-form";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { personalPayload, personalValues, proposalPayload } from "@/lib/pat-payload";
 
-const toPayload = (values: Record<string, string>) => ({
-  ...values,
-  articulations: (values.articulations ?? "").split(",").filter(Boolean),
+const toPayload = (values: Record<string, string>, disabilityTypes: string[]) => ({
+  ...proposalPayload(values),
+  ...personalPayload(values, disabilityTypes),
 });
 
 export default function CreatePat() {
   const catalog = useCatalog();
   const { me, refresh } = useAuth();
-  const form = useForm({ participationType: "INDIVIDUAL", nationality: "Ecuatoriana", province: "Manabí" });
+  const form = useForm({ approvalOption: "Trabajo de Integración Curricular", participationType: "INDIVIDUAL", nationality: "Ecuatoriana", province: "Manabí" });
   const [prefilled, setPrefilled] = useState(false);
   const { setValues } = form;
 
   // Prellena los datos informativos con lo que el sistema ya sabe (ficha y registros anteriores).
   useEffect(() => {
     api
-      .get<Record<string, string>>("/api/v1/pat/personal")
-      .then((defaults) => setValues((current) => ({ ...current, ...defaults })))
+      .get<Record<string, unknown>>("/api/v1/pat/personal")
+      .then((defaults) => setValues((current) => ({ ...current, ...personalValues(defaults) })))
       .catch(() => undefined)
       .finally(() => setPrefilled(true));
   }, [setValues]);
@@ -41,7 +42,7 @@ export default function CreatePat() {
           size="lg"
           loading={form.submitting}
           onPress={async () => {
-            if (await form.submit((values) => api.post("/api/v1/pat", toPayload(values)))) {
+            if (await form.submit((values) => api.post("/api/v1/pat", toPayload(values, catalog.disabilityTypes)))) {
               await refresh();
               router.replace("/(student)/registro");
             }

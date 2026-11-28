@@ -8,6 +8,7 @@ import {
   patLevels,
   patModalities,
   patParallels,
+  patResearchLines,
 } from "@/lib/pat-options";
 
 /** Opciones de los formularios: la app no las duplica, las pide al servidor. */
@@ -18,6 +19,7 @@ export const GET = handler(async (request: Request) => {
     approvalOptions: patApprovalOptions,
     modalities: patModalities,
     articulations: patArticulations,
+    researchLines: patResearchLines,
     levels: patLevels,
     parallels: patParallels,
     maritalStatuses,

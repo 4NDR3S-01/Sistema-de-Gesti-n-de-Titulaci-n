@@ -9,6 +9,7 @@ import { useForm } from "@/hooks/use-form";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { personalPayload, personalValues } from "@/lib/pat-payload";
 import type { StudentPat } from "@/lib/types";
 
 export default function EditPersonal() {
@@ -31,9 +32,7 @@ export default function EditPersonal() {
 
   useEffect(() => {
     if (!me || !defaults) return;
-    const values: Record<string, string> = { ...defaults };
-    for (const [key, value] of Object.entries(me.extra_data ?? {})) if (typeof value === "string" && value) values[key] = value;
-    setValues(values);
+    setValues({ ...defaults, ...personalValues(me.extra_data) });
     // Solo al cargar el registro.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.id, defaults]);
@@ -49,7 +48,7 @@ export default function EditPersonal() {
           size="lg"
           loading={form.submitting}
           onPress={async () => {
-            if (await form.submit((values) => api.put("/api/v1/pat/personal", values))) router.back();
+            if (await form.submit((values) => api.put("/api/v1/pat/personal", personalPayload(values, catalog.disabilityTypes)))) router.back();
           }}
         />
       }
