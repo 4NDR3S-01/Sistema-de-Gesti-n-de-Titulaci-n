@@ -26,6 +26,13 @@ const pool =
         },
   );
 
+// Una conexión inactiva que el servidor cierra (Neon lo hace al escalar a cero, o un
+// reinicio de PostgreSQL) emite "error" en el pool. Sin este manejador sería una
+// excepción no capturada que tumba el proceso; el pool la descarta y abre otra.
+if (!globalForDb.pgPool) {
+  pool.on("error", (error) => console.warn("Conexión a PostgreSQL cerrada por el servidor:", error.message));
+}
+
 // En desarrollo, el recargado en caliente volvería a crear el pool en cada cambio.
 if (process.env.NODE_ENV !== "production") globalForDb.pgPool = pool;
 
