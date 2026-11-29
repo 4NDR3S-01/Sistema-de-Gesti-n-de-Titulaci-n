@@ -7,6 +7,8 @@ import { TribunalForm } from "@/components/tribunal-form";
 import { Alert, EmptyState, PageHeader, searchParam } from "@/components/ui";
 import { listApprovedWithoutTribunal, listTribunals } from "@/lib/data/tribunals";
 import { longDate } from "@/lib/labels";
+import { requireUser } from "@/lib/current-user";
+import { staffRoles } from "@/lib/auth-roles";
 
 export const metadata: Metadata = { title: "Tribunales de defensa" };
 
@@ -16,6 +18,8 @@ const flashMessages: Record<string, string> = {
 };
 
 export default async function TribunalPage(props: PageProps<"/tribunales">) {
+  // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
+  await requireUser(staffRoles);
   const params = await props.searchParams;
   const ok = searchParam(params.ok);
   const preselected = Number(searchParam(params.registro)) || undefined;
