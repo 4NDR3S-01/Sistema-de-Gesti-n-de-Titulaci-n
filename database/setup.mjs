@@ -35,7 +35,18 @@ async function ensureDatabase() {
   await admin.end();
 }
 
+/** La base desechable de las pruebas e2e solo puede vivir en este equipo. */
+function guardE2e() {
+  if (database !== "sistema_titulacion_e2e") return;
+  const target = pgConfig(database);
+  const host = target.connectionString ? new URL(target.connectionString).hostname : target.host;
+  if (!["localhost", "127.0.0.1", "::1"].includes(host)) {
+    throw new Error(`la base e2e debe estar en localhost, no en ${host}`);
+  }
+}
+
 async function main() {
+  guardE2e();
   await ensureDatabase();
   const client = new pg.Client(pgConfig(database));
   await client.connect();

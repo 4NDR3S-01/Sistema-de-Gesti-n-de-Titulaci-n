@@ -184,7 +184,7 @@ export function MemberDataSummary({ member }: { member: PatMember }) {
     { label: "Residencia", value: [extra.parish, extra.canton, extra.province].filter(Boolean).join(", "), wide: true },
     { label: "Correo personal", value: member.personal_email },
     { label: "Celular", value: member.phone },
-    { label: "Teléfono", value: member.landline },
+    { label: "Teléfono convencional", value: member.landline },
     {
       label: "Discapacidad",
       value: extra.disabilities?.length

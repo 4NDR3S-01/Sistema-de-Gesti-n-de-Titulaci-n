@@ -48,16 +48,27 @@ export async function withTransaction<T>(
   callback: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const client = await pool.connect();
+  // Si la conexión se corta mientras está prestada, el error llega a la consulta en
+  // curso; sin este manejador sería además una excepción no capturada.
+  const onError = (error: Error) => console.warn("Conexión a PostgreSQL perdida en una transacción:", error.message);
+  client.on("error", onError);
+  let broken: Error | undefined;
   try {
     await client.query("BEGIN");
     const result = await callback(client);
     await client.query("COMMIT");
     return result;
   } catch (error) {
-    await client.query("ROLLBACK");
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      // Se conserva el error original; la conexión rota no vuelve al pool.
+      broken = rollbackError as Error;
+    }
     throw error;
   } finally {
-    client.release();
+    client.off("error", onError);
+    client.release(broken);
   }
 }
 

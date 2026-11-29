@@ -48,7 +48,7 @@ function MemberData({ member, signedByScan }: { member: Member; signedByScan: bo
               { label: "Estado civil", value: x.maritalStatus },
               { label: "Residencia", value: [x.parish, x.canton, x.province].filter(Boolean).join(", "), wide: true },
               { label: "Celular", value: member.phone },
-              { label: "Teléfono", value: member.landline },
+              { label: "Teléfono convencional", value: member.landline },
               { label: "Correo personal", value: member.personal_email, wide: true },
               {
                 label: "Discapacidad",

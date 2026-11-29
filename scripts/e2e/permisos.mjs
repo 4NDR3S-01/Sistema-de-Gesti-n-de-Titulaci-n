@@ -6,6 +6,11 @@ const keep = (r) => { for (const c of r.headers.getSetCookie()) jar += (jar ? ";
 const csrf = await fetch(`${BASE}/api/auth/csrf`); keep(csrf);
 const { csrfToken } = await csrf.json();
 keep(await fetch(`${BASE}/api/auth/callback/credentials`, { method: "POST", redirect: "manual", headers: { Cookie: jar, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrfToken, identifier: "juan.perez@live.uleam.edu.ec", password: process.argv[2], audience: "student" }) }));
+const session = await (await fetch(`${BASE}/api/auth/session`, { headers: { Cookie: jar } })).json();
+if (session?.user?.role !== "STUDENT") {
+  console.error("✘ no se pudo iniciar sesión como estudiante: la prueba no sería válida");
+  process.exit(1);
+}
 for (const p of ["/estudiantes", "/estudiantes/2/editar", "/estudiantes/nuevo", "/admin/usuarios", "/admin/usuarios/5/editar", "/admin/carreras", "/aprobacion-pat-2", "/aprobacion-pat-2/1", "/tribunales"]) {
   const html = await (await fetch(BASE + p, { headers: { Cookie: jar } })).text();
   const redirect = /NEXT_REDIRECT|http-equiv="refresh"|"\/panel"/.test(html);
