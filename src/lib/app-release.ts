@@ -1,6 +1,6 @@
 /**
- * Versión publicada de la app Android. Se actualiza en cada release:
- * compilar el APK, subirlo a GitHub Releases y copiar aquí sus datos.
+ * Versión publicada de la app Android. Se actualiza en cada versión:
+ * compilar el APK, copiarlo a public/downloads/ y anotar aquí sus datos.
  */
 export type AppRelease = {
   version: string;
@@ -17,8 +17,7 @@ export const appRelease: AppRelease = {
   minVersion: "1.1.0",
   sizeMb: 35,
   sha256: "d3746bd32a85fb6045b54a12c20c2b40d6b7ae9ba8efd76b557639a752181b66",
-  downloadUrl:
-    "https://github.com/4NDR3S-01/Sistema-de-Gesti-n-de-Titulaci-n/releases/download/v1.1.0/titulacion-uleam-1.1.0.apk",
+  downloadUrl: "/downloads/titulacion-uleam-1.1.0.apk",
   publishedAt: "2026-11-28",
 };
 
