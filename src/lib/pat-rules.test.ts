@@ -82,10 +82,11 @@ describe("proposalComplete", () => {
     expect(proposalComplete({ ...ticProposal, research_line: null })).toBe(false);
   });
 
-  it("Unidad de Titulación solo exige el título", () => {
+  it("Unidad de Titulación exige lo mismo que el TIC", () => {
     expect(
       proposalComplete({ approval_option: "Unidad de Titulación", modality: null, problem: null, research_line: null, title: "Tema" }),
-    ).toBe(true);
+    ).toBe(false);
+    expect(proposalComplete({ ...ticProposal, approval_option: "Unidad de Titulación" })).toBe(true);
   });
 
   it("un registro anterior al V3 queda pendiente de la propuesta", () => {

@@ -1,6 +1,6 @@
 import {
   countWords,
-  isTic,
+  patApprovalOptions,
   patResearchLines,
   PROPOSAL_MAX_WORDS,
   PROPOSAL_MIN_WORDS,
@@ -39,7 +39,7 @@ export type ProposalLike = {
 /** La propuesta cumple el formato V3 (los registros antiguos pueden no cumplirlo). */
 export function proposalComplete(r: ProposalLike): boolean {
   if (!r.title?.trim()) return false;
-  if (!isTic(r.approval_option)) return r.approval_option === "Unidad de Titulación";
+  if (!patApprovalOptions.includes(r.approval_option as (typeof patApprovalOptions)[number])) return false;
   const words = countWords(r.problem);
   return (
     Boolean(r.modality) &&

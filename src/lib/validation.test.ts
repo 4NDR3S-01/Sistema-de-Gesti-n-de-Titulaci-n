@@ -83,15 +83,20 @@ describe("patProposalSchema V3", () => {
     expect(result.error?.flatten().fieldErrors.researchLine).toBeDefined();
   });
 
-  it("con Unidad de Titulación descarta lo que no aplica", () => {
+  it("la Unidad de Titulación exige lo mismo que el TIC", () => {
     const result = patProposalSchema.safeParse(
       ticProposal({ approvalOption: "Unidad de Titulación", modality: "", proposal: "corto", researchLine: "" }),
     );
+    const errors = result.error?.flatten().fieldErrors;
+    expect(errors?.modality).toBeDefined();
+    expect(errors?.proposal).toBeDefined();
+    expect(errors?.researchLine).toBeDefined();
+  });
+
+  it("la Unidad de Titulación completa se acepta con sus articulaciones", () => {
+    const result = patProposalSchema.safeParse(ticProposal({ approvalOption: "Unidad de Titulación" }));
     expect(result.success).toBe(true);
-    expect(result.data?.modality).toBeUndefined();
-    expect(result.data?.proposal).toBeUndefined();
-    expect(result.data?.researchLine).toBeUndefined();
-    expect(result.data?.articulationDetails).toEqual({});
+    expect(result.data?.articulationDetails).toEqual({ investigacion: "Proyecto TIC 2026" });
   });
 
   it("rechaza opciones de aprobación antiguas", () => {

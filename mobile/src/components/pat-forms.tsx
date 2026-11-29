@@ -8,7 +8,7 @@ import type { FieldErrors } from "@/lib/api";
 import { parseCedula, type CedulaData } from "@/lib/cedula";
 import { ageFrom } from "@/lib/format";
 import { colors } from "@/lib/theme";
-import { countWords, isTic } from "@/lib/pat-payload";
+import { countWords } from "@/lib/pat-payload";
 import type { Catalog } from "@/lib/types";
 
 export type Values = Record<string, string>;
@@ -58,7 +58,6 @@ export function ProposalFields({
   errors: FieldErrors;
   warnGroupChange?: boolean;
 }) {
-  const tic = isTic(values.approvalOption);
   const titleWords = countWords(values.title);
   const proposalWords = countWords(values.proposal);
   const proposalOk = proposalWords >= 800 && proposalWords <= 1200;
@@ -76,7 +75,7 @@ export function ProposalFields({
             selected={values.approvalOption === option}
             onPress={() => set("approvalOption", option)}
             title={option}
-            subtitle={isTic(option) ? "Con propuesta, modalidad y línea de investigación" : "Modalidad y propuesta: no aplica"}
+            subtitle={option === "Trabajo de Integración Curricular" ? "Proyecto, artículo, emprendimiento u otra modalidad" : "Mismo formato: modalidad, propuesta y línea"}
           />
         ))}
         {err(errors, "approvalOption") ? (
@@ -86,11 +85,9 @@ export function ProposalFields({
         ) : null}
       </View>
 
-      {tic ? (
-        <Field label="Modalidad" required error={err(errors, "modality")} hint="Una sola modalidad, aprobada por tu carrera.">
-          <Select title="Modalidad" value={values.modality ?? ""} options={catalog.modalities} onChange={(v) => set("modality", v)} invalid={Boolean(err(errors, "modality"))} />
-        </Field>
-      ) : null}
+      <Field label="Modalidad" required error={err(errors, "modality")} hint="Una sola modalidad, aprobada por tu carrera.">
+        <Select title="Modalidad" value={values.modality ?? ""} options={catalog.modalities} onChange={(v) => set("modality", v)} invalid={Boolean(err(errors, "modality"))} />
+      </Field>
 
       <Field
         label="Título del tema propuesto"
@@ -101,8 +98,7 @@ export function ProposalFields({
         <Input value={values.title ?? ""} onChangeText={(v) => set("title", v)} maxLength={255} multiline style={{ minHeight: 80 }} invalid={Boolean(err(errors, "title")) || titleWords > 12} />
       </Field>
 
-      {tic ? (
-        <>
+      <>
           <Field
             label="Propuesta del trabajo de titulación"
             required
@@ -125,10 +121,7 @@ export function ProposalFields({
               <Input value={values[`articulation_${option.value}`] ?? ""} onChangeText={(v) => set(`articulation_${option.value}`, v)} maxLength={200} />
             </Field>
           ))}
-        </>
-      ) : (
-        <Banner tone="info">Para la Unidad de Titulación, la modalidad, la propuesta, la línea de investigación y la articulación constan como «No aplica».</Banner>
-      )}
+      </>
 
       <View style={{ gap: 8 }}>
         <T variant="label">

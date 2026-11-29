@@ -11,7 +11,7 @@ import {
 import { Badge } from "@/components/ui";
 import type { PatDetail, PatEvent, PatMember } from "@/lib/data/pat";
 import { shortDateTime } from "@/lib/labels";
-import { ageFrom, isTic, NOT_APPLICABLE, patArticulations } from "@/lib/pat-options";
+import { ageFrom, patArticulations } from "@/lib/pat-options";
 import { eventLabels, personalDataComplete, type Requirement } from "@/lib/pat-rules";
 
 const sexLabel: Record<string, string> = { MASCULINO: "Masculino", FEMENINO: "Femenino" };
@@ -29,7 +29,6 @@ export function initials(name: string) {
 
 export function ProposalSummary({ detail }: { detail: PatDetail }) {
   const r = detail.registration;
-  const tic = isTic(r.approval_option);
   const details = r.articulation_details ?? {};
   const articulations = patArticulations.filter((option) => details[option.value] !== undefined);
   const missing = <span className="text-muted">Sin registrar</span>;
@@ -41,7 +40,7 @@ export function ProposalSummary({ detail }: { detail: PatDetail }) {
           {r.approval_option}
         </p>
         <p className="text-muted" style={{ fontSize: 14 }}>
-          {tic ? r.modality || "Modalidad sin registrar" : `Modalidad: ${NOT_APPLICABLE}`}
+          {r.modality || "Modalidad sin registrar"}
         </p>
         {r.legacy_modality ? (
           <p className="text-muted" style={{ fontSize: 13 }}>
@@ -54,13 +53,13 @@ export function ProposalSummary({ detail }: { detail: PatDetail }) {
       </section>
       <section className="review-section">
         <h3 className="review-heading">Propuesta del trabajo de titulación</h3>
-        <p className="review-problem">{tic ? r.problem || missing : NOT_APPLICABLE}</p>
+        <p className="review-problem">{r.problem || missing}</p>
       </section>
       <section className="review-section">
         <dl className="readonly-grid">
           <div className="is-wide">
             <dt>Línea de investigación ULEAM</dt>
-            <dd>{tic ? r.research_line || missing : NOT_APPLICABLE}</dd>
+            <dd>{r.research_line || missing}</dd>
           </div>
           <div>
             <dt>Mecanismo de desarrollo y presentación</dt>
@@ -77,9 +76,7 @@ export function ProposalSummary({ detail }: { detail: PatDetail }) {
         <h3 className="review-heading" style={{ marginTop: 18 }}>
           Articulación con funciones sustantivas
         </h3>
-        {!tic ? (
-          <p className="text-muted">{NOT_APPLICABLE}</p>
-        ) : articulations.length ? (
+        {articulations.length ? (
           <dl className="readonly-grid">
             {articulations.map((option) => (
               <div key={option.value} className="is-wide">

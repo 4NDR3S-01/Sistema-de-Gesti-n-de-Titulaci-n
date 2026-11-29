@@ -52,9 +52,8 @@ Detalles de autenticación, perfiles y rutas en `AUTH_SETUP.md`.
 1. **Estudiante** completa sus datos (`/perfil`) y crea su registro PAT 2 (`/registro-pat-2`) como
    borrador según el formato PAT-04-F-002 **versión 3**:
    - Opción de aprobación: *Trabajo de Integración Curricular* o *Unidad de Titulación*.
-   - Con TIC: modalidad, propuesta de 800–1.200 palabras, línea de investigación ULEAM y
-     articulación con investigación, vinculación y docencia (texto libre). Con Unidad de
-     Titulación esos apartados constan como «No aplica».
+   - Ambas opciones se llenan igual: modalidad, propuesta de 800–1.200 palabras, línea de
+     investigación ULEAM y articulación con investigación, vinculación y docencia (texto libre).
    - Título de máximo 12 palabras, tutor/a solicitado/a y su título.
    - Datos informativos: discapacidad (uno o varios tipos con su %) y NEE.
 2. **Trabajo en pareja:** quien crea el registro busca a su compañero/a (misma carrera, sin otro

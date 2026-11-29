@@ -58,18 +58,12 @@ describe("buildPatPdf V3", () => {
     expect(text).toContain("Dislexia");
   });
 
-  it("con Unidad de Titulación marca lo que no aplica", () => {
-    const text = pdfText({
-      ...base,
-      approvalOption: "Unidad de Titulación",
-      modality: null,
-      proposal: null,
-      researchLine: null,
-      articulationDetails: {},
-    });
-    expect(text).toContain("Unidad de Titulaci");
-    expect(text).toContain("No aplica");
-    expect(text).not.toContain("palabra1099");
+  it("con Unidad de Titulación imprime la misma información", () => {
+    const text = pdfText({ ...base, approvalOption: "Unidad de Titulación" });
+    expect(text).toContain("palabra1099");
+    expect(text).toContain("Proyecto Agrovida");
+    expect(text).toContain("Proyectos de investigaci");
+    expect(text).not.toContain("No aplica");
   });
 
   it("ya no imprime el certificado de votación", () => {

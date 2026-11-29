@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   countWords,
   disabilityTypes,
-  isTic,
   patApprovalOptions,
   patResearchLines,
 } from "@/lib/pat-options";
@@ -12,12 +11,6 @@ describe("opciones del formato V3", () => {
     expect(countWords("")).toBe(0);
     expect(countWords(null)).toBe(0);
     expect(countWords("  uno\n\ndos  tres ")).toBe(3);
-  });
-
-  it("distingue el Trabajo de Integración Curricular", () => {
-    expect(isTic("Trabajo de Integración Curricular")).toBe(true);
-    expect(isTic("Unidad de Titulación")).toBe(false);
-    expect(isTic(null)).toBe(false);
   });
 
   it("ofrece solo las dos opciones de aprobación", () => {
