@@ -163,3 +163,27 @@ describe("patPersonalSchema V3", () => {
     expect(result.error?.flatten().fieldErrors.neeDetail).toBeDefined();
   });
 });
+
+import { studentSelfSchema } from "@/lib/validation";
+
+describe("studentSelfSchema", () => {
+  const self = {
+    cedula: "1311111114",
+    name: "Ana Lucía",
+    lastname: "Zambrano Loor",
+    sex: "FEMENINO",
+    personalEmail: "ana@example.com",
+    address: "Barrio Jocay, Manta",
+    phone: "0987654321",
+  };
+
+  it("el teléfono convencional es opcional", () => {
+    expect(studentSelfSchema.safeParse(self).success).toBe(true);
+  });
+
+  it("el correo personal sigue siendo obligatorio", () => {
+    const { personalEmail: _omit, ...rest } = self;
+    void _omit;
+    expect(studentSelfSchema.safeParse(rest).error?.flatten().fieldErrors.personalEmail).toBeDefined();
+  });
+});

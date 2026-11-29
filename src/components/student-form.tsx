@@ -99,8 +99,8 @@ function PersonalFields({
         <Field label="Domicilio" name="address" error={errors.address} className="field-full" required={required}>
           <input id="address" name="address" defaultValue={value("address")} required={required} maxLength={200} autoComplete="street-address" />
         </Field>
-        <Field label="Teléfono" name="landline" error={errors.landline} hint="Entre 7 y 10 dígitos." required={required}>
-          <input id="landline" name="landline" defaultValue={value("landline")} required={required} inputMode="tel" pattern="\d{7,10}" maxLength={10} />
+        <Field label="Teléfono convencional" name="landline" error={errors.landline} hint="Opcional. Entre 7 y 10 dígitos.">
+          <input id="landline" name="landline" defaultValue={value("landline")} inputMode="tel" pattern="\d{7,10}" maxLength={10} />
         </Field>
         <Field label="Celular" name="phone" error={errors.phone} hint="Ejemplo: 0991234567." required={required}>
           <input id="phone" name="phone" defaultValue={value("phone")} required={required} inputMode="tel" pattern="09\d{8}" maxLength={10} autoComplete="tel" />

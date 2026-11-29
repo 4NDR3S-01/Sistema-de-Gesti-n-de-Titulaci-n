@@ -117,7 +117,7 @@ type Detail = NonNullable<Awaited<ReturnType<typeof getPatDetailForStudent>>>;
 
 function studentJourney(student: StudentRow, detail: Detail | null, tribunal: TribunalRow | null) {
   const profileComplete = Boolean(
-    student.cedula && student.sex && student.personal_email && student.address && student.landline && student.phone,
+    student.cedula && student.sex && student.personal_email && student.address && student.phone,
   );
   const r = detail?.registration;
   const invited = detail?.membership.status === "INVITED";

@@ -7,7 +7,7 @@ export type NextStep = { text: string; action: string; route: "/cuenta/perfil" |
 /** Etapas del proceso y siguiente acción del estudiante (mismas reglas que la web). */
 export function studentJourney(student: Student | null, pat: StudentPat | null) {
   const profileComplete = Boolean(
-    student?.cedula && student.sex && student.personal_email && student.address && student.landline && student.phone,
+    student?.cedula && student.sex && student.personal_email && student.address && student.phone,
   );
   const r = pat?.registration ?? null;
   const full = r && pat && "members" in pat ? pat : null;
