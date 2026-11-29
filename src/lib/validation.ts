@@ -12,7 +12,6 @@ import {
   patParallels,
   patResearchLines,
   countWords,
-  isTic,
   PROPOSAL_MAX_WORDS,
   PROPOSAL_MIN_WORDS,
   TITLE_MAX_WORDS,
@@ -368,7 +367,7 @@ export const patProposalSchema = z
       .default({}),
   })
   .superRefine((data, ctx) => {
-    if (!isTic(data.approvalOption)) return;
+    // Ambas opciones (TIC y Unidad de Titulación) se llenan igual.
     if (!data.modality) ctx.addIssue({ code: "custom", path: ["modality"], message: "Selecciona la modalidad." });
     if (!data.researchLine) {
       ctx.addIssue({ code: "custom", path: ["researchLine"], message: "Selecciona la línea de investigación." });
@@ -383,9 +382,6 @@ export const patProposalSchema = z
     }
   })
   .transform((data) => {
-    if (!isTic(data.approvalOption)) {
-      return { ...data, modality: undefined, proposal: undefined, researchLine: undefined, articulationDetails: {} };
-    }
     const articulationDetails = Object.fromEntries(
       Object.entries(data.articulationDetails).filter(([, value]) => Boolean(value)),
     ) as ArticulationDetails;

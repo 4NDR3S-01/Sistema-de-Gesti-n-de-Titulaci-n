@@ -4,10 +4,6 @@ export const TIC_OPTION = "Trabajo de Integración Curricular";
 
 export const patApprovalOptions = [TIC_OPTION, "Unidad de Titulación"] as const;
 
-/** Solo el Trabajo de Integración Curricular lleva modalidad, propuesta, línea y articulación. */
-export const isTic = (approvalOption: string | null | undefined) => approvalOption === TIC_OPTION;
-
-export const NOT_APPLICABLE = "No aplica";
 
 /** Líneas de investigación institucionales (orden del formato). */
 export const patResearchLines = [

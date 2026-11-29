@@ -68,3 +68,9 @@ con la elegida marcada, articulaciones, mecanismo, tutor y título, firma y nota
 - Contador de palabras: separa por espacios en blanco.
 - Al cambiar de TIC a Unidad de Titulación se ocultan los campos que no aplican y
   se guardan vacíos.
+
+## Cambio posterior (2026-11-28)
+
+La Comisión aclaró que **la Unidad de Titulación se llena igual que el Trabajo de Integración
+Curricular**: modalidad, propuesta de 800–1.200 palabras, línea de investigación y articulaciones son
+obligatorios (articulaciones opcionales) para ambas opciones. Ya no hay «No aplica».

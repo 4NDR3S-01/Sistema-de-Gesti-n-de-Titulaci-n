@@ -1,7 +1,6 @@
 import { View } from "react-native";
 import { T } from "@/components/ui";
 import { colors, radius } from "@/lib/theme";
-import { isTic } from "@/lib/pat-payload";
 import type { Registration } from "@/lib/types";
 
 const articulationLabels: Record<string, string> = {
@@ -12,18 +11,16 @@ const articulationLabels: Record<string, string> = {
 
 /** Propuesta en solo lectura. */
 export function ProposalSummary({ registration: r, collapsed }: { registration: Registration; collapsed?: boolean }) {
-  const tic = isTic(r.approval_option);
   const articulations = Object.entries(r.articulation_details ?? {}).filter(([, value]) => value);
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 4 }}>
         <T variant="small">{r.approval_option}</T>
-        <T variant="small">{tic ? r.modality || "Modalidad sin registrar" : "Modalidad: No aplica"}</T>
+        <T variant="small">{r.modality || "Modalidad sin registrar"}</T>
         {r.legacy_modality ? <T variant="caption">Modalidad anterior: {r.legacy_modality}</T> : null}
         <T variant="heading">{r.title}</T>
       </View>
-      {tic ? (
-        <>
+      <>
           <View style={{ gap: 4 }}>
             <T variant="caption">Propuesta del trabajo de titulación</T>
             <T variant="body" color={colors.ink2} numberOfLines={collapsed ? 4 : undefined} style={{ fontSize: 14 }}>
@@ -36,8 +33,7 @@ export function ProposalSummary({ registration: r, collapsed }: { registration: 
               Articulación con {articulationLabels[key] ?? key}: {value}
             </T>
           ))}
-        </>
-      ) : null}
+      </>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Tag text={r.participation_type === "GRUPAL" ? "En pareja" : "Individual"} />
       </View>

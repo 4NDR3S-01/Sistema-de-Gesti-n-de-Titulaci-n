@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsPDF } from "jspdf";
 import type { PatDocumentData, PatDocumentMember } from "@/lib/pat-document-types";
-import { ageFrom, isTic, NOT_APPLICABLE, patArticulations, patResearchLines } from "@/lib/pat-options";
+import { ageFrom, patArticulations, patResearchLines, TIC_OPTION } from "@/lib/pat-options";
 
 /* Geometría del formato oficial PAT-04-F-002.
  * El original está en Letter; el sistema genera A4 y centra el contenido
@@ -398,7 +398,8 @@ class PatPdf {
   private approvalTable() {
     const { doc } = this;
     const widths = [10, 62.6, 57.5, 44.9];
-    const tic = isTic(this.data.approvalOption);
+    // Marca la fila de la opción elegida con su modalidad y su tema.
+    const tic = this.data.approvalOption === TIC_OPTION;
     const modality = this.data.modality ?? "";
     const x0 = MARGIN;
     const headerH = 16.4;
@@ -449,7 +450,7 @@ class PatPdf {
       {
         no: "2",
         label: "Unidad de Titulación",
-        modality: "No Aplica.",
+        modality: tic ? "" : modality,
         title: tic ? "" : this.data.title,
         minHeight: 8,
       },
@@ -534,7 +535,6 @@ class PatPdf {
 
   private researchLineBlock() {
     const { doc } = this;
-    const tic = isTic(this.data.approvalOption);
     const rowH = 6.2;
     const boxW = 16.6;
     this.ensure(BAND_H + rowH * patResearchLines.length + 8);
@@ -547,14 +547,13 @@ class PatPdf {
       doc.line(MARGIN + CONTENT_W - boxW, this.y, MARGIN + CONTENT_W - boxW, this.y + height);
       this.font("normal", 8.5);
       this.textLines(label, MARGIN + DATA_PAD, this.y + 4.2, LINE);
-      if (tic && this.data.researchLine === line) {
+      if (this.data.researchLine === line) {
         this.checkBox(MARGIN + CONTENT_W - boxW / 2 - 1.8, this.y + height / 2 - 1.8, true, 3.6);
       }
       this.y += height;
     }
-    const note = tic
-      ? "Seleccionar la línea de investigación institucional que guarde relación directa con el tema de titulación propuesto."
-      : NOT_APPLICABLE;
+    const note =
+      "Seleccionar la línea de investigación institucional que guarde relación directa con el tema de titulación propuesto.";
     this.font("italic", 7.5);
     const noteLines = this.wrap(note, CONTENT_W - 4, "italic", 7.5);
     const noteH = 2.6 + noteLines.length * LINE;
@@ -567,14 +566,13 @@ class PatPdf {
 
   private articulationBlock() {
     const { doc } = this;
-    const tic = isTic(this.data.approvalOption);
     const labelW = 98;
     this.ensure(BAND_H + 30);
     this.y += 2.5;
     this.band("ARTICULACIÓN DEL TRABAJO DE INTEGRACIÓN CURRICULAR CON FUNCIONES SUSTANTIVAS");
     for (const option of patArticulations) {
       const label = this.wrap(option.pdfLabel, labelW - 4, "bold", 8);
-      const value = tic ? this.data.articulationDetails[option.value] ?? "" : NOT_APPLICABLE;
+      const value = this.data.articulationDetails[option.value] ?? "";
       const valueLines = this.wrap(value, CONTENT_W - labelW - 4, "normal", 8.5);
       const height = Math.max(8, 2.6 + Math.max(label.length, valueLines.length) * LINE);
       doc.rect(MARGIN, this.y, CONTENT_W, height);
@@ -711,13 +709,12 @@ class PatPdf {
 
   /** Todas las páginas de un integrante, en el orden del formato V3. */
   private memberPages(member: PatDocumentMember) {
-    const tic = isTic(this.data.approvalOption);
     this.dataTable(member);
     this.disabilityTable(member);
     this.y += 3;
     this.ensure(40);
     this.approvalTable();
-    this.textSection("PROPUESTA DEL TRABAJO DE TITULACIÓN", tic ? this.data.proposal ?? "" : NOT_APPLICABLE);
+    this.textSection("PROPUESTA DEL TRABAJO DE TITULACIÓN", this.data.proposal ?? "");
     this.researchLineBlock();
     this.articulationBlock();
     this.mechanismBlock();

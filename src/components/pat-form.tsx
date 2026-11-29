@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { ChevronRight, GraduationCap, Info, NotebookPen, Save, Users, User } from "lucide-react";
+import { ChevronRight, GraduationCap, NotebookPen, Save, Users, User } from "lucide-react";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import {
@@ -10,7 +10,6 @@ import {
   countWords,
   disabilityTypes,
   ecuadorProvinces,
-  isTic,
   maritalStatuses,
   patApprovalOptions,
   patArticulations,
@@ -275,7 +274,6 @@ function ProposalFields({
   const [approval, setApproval] = useState(value("approvalOption") || TIC_OPTION);
   const [titleWords, setTitleWords] = useState(countWords(value("title")));
   const [proposalWords, setProposalWords] = useState(countWords(value("proposal")));
-  const tic = isTic(approval);
 
   return (
     <div className="form-grid">
@@ -285,7 +283,7 @@ function ProposalFields({
         </span>
         <div className="choice-segmented">
           {patApprovalOptions.map((option) => {
-            const Icon = isTic(option) ? NotebookPen : GraduationCap;
+            const Icon = option === TIC_OPTION ? NotebookPen : GraduationCap;
             return (
               <label className="choice" key={option}>
                 <input
@@ -298,7 +296,7 @@ function ProposalFields({
                 <Icon aria-hidden="true" className="choice-icon" />
                 <span>
                   <strong>{option}</strong>
-                  <small>{isTic(option) ? "Con propuesta, modalidad y línea" : "Modalidad y propuesta: no aplica"}</small>
+                  <small>{option === TIC_OPTION ? "Proyecto, artículo, emprendimiento u otra modalidad" : "Mismo formato: modalidad, propuesta y línea"}</small>
                 </span>
               </label>
             );
@@ -307,15 +305,11 @@ function ProposalFields({
         {errors.approvalOption?.length ? <span className="field-error">{errors.approvalOption[0]}</span> : null}
       </div>
 
-      {/* Los campos del TIC se ocultan y deshabilitan (no se envían) sin desmontarse,
-          para no perder lo escrito si el estudiante cambia de opción y vuelve. */}
-      <fieldset className="tic-only" disabled={!tic} style={{ display: tic ? "contents" : "none" }}>
         <Field label="Modalidad" name="modality" error={errors.modality} className="field-full" hint="Una sola modalidad, aprobada por tu carrera." required>
           <select id="modality" name="modality" defaultValue={value("modality")} required>
             <Options values={patModalities} placeholder="Selecciona la modalidad" />
           </select>
         </Field>
-      </fieldset>
 
       <Field
         label="Título del tema propuesto"
@@ -337,7 +331,6 @@ function ProposalFields({
       </Field>
       <WordCounter id="title-counter" count={titleWords} max={TITLE_MAX_WORDS} />
 
-      <fieldset className="tic-only" disabled={!tic} style={{ display: tic ? "contents" : "none" }}>
           <details className="disclosure field-full">
             <summary>
               <ChevronRight aria-hidden="true" /> Qué debe incluir la propuesta
@@ -395,13 +388,6 @@ function ProposalFields({
               <input id={`articulation_${option.value}`} name={`articulation_${option.value}`} defaultValue={value(`articulation_${option.value}`)} maxLength={200} />
             </Field>
           ))}
-      </fieldset>
-      {!tic && (
-        <p className="form-note field-full">
-          <Info aria-hidden="true" /> Para la Unidad de Titulación, la modalidad, la propuesta, la línea de investigación y la
-          articulación constan como «No aplica».
-        </p>
-      )}
 
       <div className="field field-full" role="radiogroup" aria-labelledby="participation-label">
         <span className="field-label" id="participation-label">

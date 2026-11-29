@@ -6,8 +6,6 @@ type Values = Record<string, string>;
 
 export const articulationKeys = ["investigacion", "vinculacion", "docencia"] as const;
 
-export const isTic = (option?: string | null) => option === "Trabajo de Integración Curricular";
-
 /** Palabras de un texto, separadas por espacios o saltos de línea. */
 export const countWords = (text?: string | null) => (text ? text.trim().split(/\s+/).filter(Boolean).length : 0);
 
