@@ -1,4 +1,11 @@
-import type { PatExtraData } from "@/lib/pat-options";
+import {
+  countWords,
+  patApprovalOptions,
+  patResearchLines,
+  PROPOSAL_MAX_WORDS,
+  PROPOSAL_MIN_WORDS,
+  type PatExtraData,
+} from "@/lib/pat-options";
 
 export type PatStatus = "DRAFT" | "PENDING" | "RETURNED" | "APPROVED";
 export type MemberRole = "LEADER" | "MEMBER";
@@ -18,7 +25,28 @@ export const requiredPersonalFields: (keyof PatExtraData)[] = [
 export const isEditable = (status: PatStatus) => status === "DRAFT" || status === "RETURNED";
 
 export function personalDataComplete(extra: PatExtraData | null | undefined): boolean {
-  return requiredPersonalFields.every((field) => Boolean(extra?.[field]));
+  return requiredPersonalFields.every((field) => Boolean(extra?.[field])) && typeof extra?.hasNee === "boolean";
+}
+
+export type ProposalLike = {
+  approval_option: string;
+  modality: string | null;
+  title: string;
+  problem: string | null;
+  research_line: string | null;
+};
+
+/** La propuesta cumple el formato V3 (los registros antiguos pueden no cumplirlo). */
+export function proposalComplete(r: ProposalLike): boolean {
+  if (!r.title?.trim()) return false;
+  if (!patApprovalOptions.includes(r.approval_option as (typeof patApprovalOptions)[number])) return false;
+  const words = countWords(r.problem);
+  return (
+    Boolean(r.modality) &&
+    patResearchLines.includes(r.research_line as (typeof patResearchLines)[number]) &&
+    words >= PROPOSAL_MIN_WORDS &&
+    words <= PROPOSAL_MAX_WORDS
+  );
 }
 
 type MemberLike = {
@@ -38,10 +66,13 @@ export function submissionRequirements(input: {
   participationType: "INDIVIDUAL" | "GRUPAL";
   members: MemberLike[];
   hasScan: boolean;
+  proposal: ProposalLike;
 }): Requirement[] {
   const active = input.members.filter((member) => member.status !== "DECLINED");
   const teammate = active.length > 1;
-  const requirements: Requirement[] = [];
+  const requirements: Requirement[] = [
+    { key: "proposal", label: "Propuesta completa según el formato V3", done: proposalComplete(input.proposal) },
+  ];
 
   if (input.participationType === "GRUPAL") {
     requirements.push({

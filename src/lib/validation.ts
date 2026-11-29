@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ArticulationDetails } from "@/lib/pat-options";
 import { formResult, type FormState } from "@/lib/form-state";
 import {
   ageFrom,
@@ -9,6 +10,11 @@ import {
   patLevels,
   patModalities,
   patParallels,
+  patResearchLines,
+  countWords,
+  PROPOSAL_MAX_WORDS,
+  PROPOSAL_MIN_WORDS,
+  TITLE_MAX_WORDS,
 } from "@/lib/pat-options";
 import { ALLOWED_EMAIL_DOMAINS, emailDomain, STUDENT_EMAIL_DOMAIN } from "@/lib/institution";
 
@@ -165,7 +171,8 @@ export const studentCreateSchema = studentStaffSchema.extend({
 
 /**
  * Datos que el estudiante actualiza por sí mismo (formulario institucional).
- * Todos son obligatorios salvo el número de cambio de malla; carrera, facultad,
+ * Todos son obligatorios salvo el teléfono convencional (muchos no tienen) y el
+ * número de cambio de malla; carrera, facultad,
  * semestre y año de ingreso los gestiona secretaría.
  */
 export const studentSelfSchema = z.object({
@@ -175,7 +182,7 @@ export const studentSelfSchema = z.object({
   sex: required(sexField),
   personalEmail: required(personalEmailField),
   address: required(addressField),
-  landline: required(landlineField),
+  landline: optional(landlineField),
   phone: required(mobileRequired),
   curriculumChanges: curriculumChangesField,
 });
@@ -246,6 +253,9 @@ const optionalText = (max: number, label: string) =>
     z.string().trim().max(max, `${label} no puede superar ${max} caracteres.`).optional(),
   );
 
+/** Casilla o interruptor: acepta "on", "true", true. */
+const flag = z.preprocess((value) => value === true || value === "on" || value === "true", z.boolean());
+
 const oneOf = <T extends readonly [string, ...string[]]>(values: T, message: string) =>
   z.preprocess(emptyToUndefined, z.enum(values, { errorMap: () => ({ message }) }));
 
@@ -253,7 +263,6 @@ const oneOf = <T extends readonly [string, ...string[]]>(values: T, message: str
 export const patPersonalSchema = z
   .object({
     level: oneOf(patLevels, "Selecciona tu nivel."),
-    curso: optionalText(20, "El curso"),
     parallel: oneOf(patParallels, "Selecciona tu paralelo."),
     birthDate: z.preprocess(
       emptyToUndefined,
@@ -274,7 +283,6 @@ export const patPersonalSchema = z
         .max(60, "La nacionalidad no puede superar 60 caracteres."),
     ),
     maritalStatus: oneOf(maritalStatuses, "Selecciona tu estado civil."),
-    votingCertificate: optionalText(30, "El certificado de votación"),
     province: oneOf(ecuadorProvinces, "Selecciona tu provincia de residencia."),
     canton: z.preprocess(
       emptyToUndefined,
@@ -285,67 +293,100 @@ export const patPersonalSchema = z
         .max(80, "El cantón no puede superar 80 caracteres."),
     ),
     parish: optionalText(80, "La parroquia"),
-    disabilityType: z.preprocess(
-      emptyToUndefined,
-      z.enum(disabilityTypes, { errorMap: () => ({ message: "Selecciona un tipo válido." }) }).optional(),
+    hasDisability: flag,
+    disabilities: z
+      .array(
+        z.object({
+          type: z.enum(disabilityTypes, { errorMap: () => ({ message: "Selecciona un tipo válido." }) }),
+          degree: z.coerce
+            .number({ invalid_type_error: "Ingresa un porcentaje válido." })
+            .int("Ingresa un porcentaje entero.")
+            .min(1, "El grado debe estar entre 1 y 100.")
+            .max(100, "El grado debe estar entre 1 y 100."),
+        }),
+      )
+      .default([]),
+    hasNee: z.preprocess(
+      (value) =>
+        value === true || value === "true" || value === "on"
+          ? true
+          : value === false || value === "false"
+            ? false
+            : undefined,
+      z.boolean({ required_error: "Responde si posees NEE." }),
     ),
-    disabilityDegree: z.preprocess(
-      emptyToUndefined,
-      z.coerce
-        .number({ invalid_type_error: "Ingresa un porcentaje válido." })
-        .int("Ingresa un porcentaje entero.")
-        .min(1, "El grado debe estar entre 1 y 100.")
-        .max(100, "El grado debe estar entre 1 y 100.")
-        .optional(),
-    ),
+    neeDetail: optionalText(200, "La descripción de las NEE"),
   })
   .superRefine((data, ctx) => {
-    if (data.disabilityType && !data.disabilityDegree) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["disabilityDegree"],
-        message: "Ingresa el grado de discapacidad.",
-      });
+    if (data.hasDisability) {
+      if (!data.disabilities.length) {
+        ctx.addIssue({ code: "custom", path: ["disabilities"], message: "Marca al menos un tipo de discapacidad con su grado." });
+      }
+      const types = data.disabilities.map((item) => item.type);
+      if (new Set(types).size !== types.length) {
+        ctx.addIssue({ code: "custom", path: ["disabilities"], message: "Cada tipo de discapacidad se marca una sola vez." });
+      }
     }
-  });
+    if (data.hasNee && (!data.neeDetail || data.neeDetail.length < 3)) {
+      ctx.addIssue({ code: "custom", path: ["neeDetail"], message: "Indica cuál o cuáles NEE posees." });
+    }
+  })
+  .transform((data) => ({
+    ...data,
+    disabilities: data.hasDisability ? data.disabilities : [],
+    neeDetail: data.hasNee ? data.neeDetail : undefined,
+  }));
 
 export type PatPersonalInput = z.infer<typeof patPersonalSchema>;
 
-/** Propuesta compartida por los integrantes (modalidad, tema y problemática). */
+const articulationText = optionalText(200, "La articulación");
+
+/** Propuesta compartida por los integrantes (formato PAT-04-F-002 V3). */
 export const patProposalSchema = z
   .object({
     approvalOption: oneOf(patApprovalOptions, "Selecciona la opción de aprobación previo a titulación."),
-    modality: oneOf(patModalities, "Selecciona la modalidad."),
+    modality: z.preprocess(emptyToUndefined, z.enum(patModalities, { errorMap: () => ({ message: "Selecciona la modalidad." }) }).optional()),
     participationType: oneOf(["INDIVIDUAL", "GRUPAL"] as const, "Selecciona el mecanismo de desarrollo y presentación."),
     requestedTutor: optionalText(150, "El nombre del tutor/a"),
+    requestedTutorTitle: optionalText(200, "El título del docente"),
     title: z.preprocess(
       emptyToUndefined,
       z
-        .string({ required_error: "Ingresa el título provisional." })
+        .string({ required_error: "Ingresa el título del tema propuesto." })
         .trim()
         .min(15, "El título debe tener al menos 15 caracteres.")
-        .max(255, "El título no puede superar 255 caracteres."),
+        .max(255, "El título no puede superar 255 caracteres.")
+        .refine((value) => countWords(value) <= TITLE_MAX_WORDS, `El título no puede superar ${TITLE_MAX_WORDS} palabras.`),
     ),
-    problem: z.preprocess(
+    proposal: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+    researchLine: z.preprocess(
       emptyToUndefined,
-      z
-        .string({ required_error: "Describe la problemática." })
-        .trim()
-        .min(80, "Describe la problemática en al menos 80 caracteres.")
-        .max(4000, "La problemática no puede superar 4000 caracteres."),
+      z.enum(patResearchLines, { errorMap: () => ({ message: "Selecciona la línea de investigación." }) }).optional(),
     ),
-    articulations: z
-      .array(z.enum(["investigacion", "vinculacion", "docencia", "ninguna"]))
-      .min(1, "Marca al menos una opción (o «Ninguna»)."),
+    articulationDetails: z
+      .object({ investigacion: articulationText, vinculacion: articulationText, docencia: articulationText })
+      .default({}),
   })
   .superRefine((data, ctx) => {
-    if (data.articulations.includes("ninguna") && data.articulations.length > 1) {
+    // Ambas opciones (TIC y Unidad de Titulación) se llenan igual.
+    if (!data.modality) ctx.addIssue({ code: "custom", path: ["modality"], message: "Selecciona la modalidad." });
+    if (!data.researchLine) {
+      ctx.addIssue({ code: "custom", path: ["researchLine"], message: "Selecciona la línea de investigación." });
+    }
+    const total = countWords(data.proposal);
+    if (total < PROPOSAL_MIN_WORDS || total > PROPOSAL_MAX_WORDS) {
       ctx.addIssue({
         code: "custom",
-        path: ["articulations"],
-        message: "«Ninguna» no se puede combinar con otras opciones.",
+        path: ["proposal"],
+        message: `La propuesta debe tener entre ${PROPOSAL_MIN_WORDS} y ${PROPOSAL_MAX_WORDS} palabras (lleva ${total}).`,
       });
     }
+  })
+  .transform((data) => {
+    const articulationDetails = Object.fromEntries(
+      Object.entries(data.articulationDetails).filter(([, value]) => Boolean(value)),
+    ) as ArticulationDetails;
+    return { ...data, articulationDetails };
   });
 
 export type PatProposalInput = z.infer<typeof patProposalSchema>;

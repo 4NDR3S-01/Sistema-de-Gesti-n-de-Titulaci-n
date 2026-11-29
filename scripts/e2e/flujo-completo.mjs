@@ -1,0 +1,192 @@
+// Recorrido de punta a punta del trámite PAT contra el servidor LOCAL (base desechable e2e).
+// Uso: node flujo-completo.mjs <raíz del proyecto> <contraseña de prueba>
+import { createRequire } from "node:module";
+
+const [root, password] = process.argv.slice(2);
+const require = createRequire(root + "/package.json");
+const { PNG } = require("pngjs");
+const BASE = "http://localhost:3000";
+
+let failures = 0;
+const check = (label, condition, detail = "") => {
+  console.log(`${condition ? "✔" : "✘"} ${label}${!condition && detail ? ` → ${detail}` : ""}`);
+  if (!condition) failures++;
+};
+
+async function call(token, method, path, body, raw) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  let payload;
+  if (raw) payload = raw;
+  else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  const response = await fetch(BASE + path, { method, headers, body: payload });
+  const type = response.headers.get("content-type") ?? "";
+  const data = type.includes("json") ? await response.json() : await response.arrayBuffer();
+  return { status: response.status, data, type };
+}
+
+const login = async (identifier, audience) => {
+  const r = await call(null, "POST", "/api/v1/auth/login", { identifier, password, audience });
+  return r;
+};
+
+function signaturePng() {
+  const png = new PNG({ width: 120, height: 40 });
+  for (let y = 0; y < 40; y++)
+    for (let x = 0; x < 120; x++) {
+      const i = (y * 120 + x) * 4;
+      const ink = Math.abs(y - 20 - Math.round(8 * Math.sin(x / 9))) < 2;
+      png.data[i] = png.data[i + 1] = png.data[i + 2] = ink ? 20 : 255;
+      png.data[i + 3] = ink ? 255 : 0;
+    }
+  return "data:image/png;base64," + PNG.sync.write(png).toString("base64");
+}
+
+const words = (n) => Array.from({ length: n }, (_, i) => `palabra${i}`).join(" ");
+const proposal = (extra = {}) => ({
+  approvalOption: "Unidad de Titulación",
+  modality: "Proyectos de investigación",
+  participationType: "GRUPAL",
+  requestedTutor: "Ing. Paola Alcívar Vaca",
+  requestedTutorTitle: "Magíster en Agronegocios",
+  title: "Harina de cáscara de plátano verde en galletas artesanales",
+  proposal: words(900),
+  researchLine: "Salud y Calidad de Vida",
+  articulationDetails: { vinculacion: "Proyecto Agrovida" },
+  ...extra,
+});
+const personal = (extra = {}) => ({
+  level: "Noveno nivel",
+  parallel: "A",
+  birthDate: "2001-04-02",
+  nationality: "Ecuatoriana",
+  maritalStatus: "Soltero/a",
+  province: "Manabí",
+  canton: "Manta",
+  parish: "Tarqui",
+  hasDisability: false,
+  disabilities: [],
+  hasNee: false,
+  ...extra,
+});
+
+// ---------------------------------------------------------------- Accesos
+check("login con tipo de cuenta equivocado se rechaza", (await login("juan.perez@live.uleam.edu.ec", "staff")).status === 401);
+const juanLogin = await login("juan.perez@live.uleam.edu.ec", "student");
+check("login estudiante (correo)", juanLogin.status === 200, JSON.stringify(juanLogin.data));
+const anaLogin = await login("1311111114", "student");
+check("login estudiante (cédula) creado por secretaría", anaLogin.status === 200, JSON.stringify(anaLogin.data));
+const secLogin = await login("secretaria@uleam.edu.ec", "staff");
+check("login secretaría", secLogin.status === 200, JSON.stringify(secLogin.data));
+const juan = juanLogin.data.token, ana = anaLogin.data.token, sec = secLogin.data.token;
+
+check("estudiante no accede a la bandeja de secretaría", (await call(juan, "GET", "/api/v1/registrations")).status === 403);
+check("sin token no hay acceso", (await call(null, "GET", "/api/v1/pat")).status === 401);
+const catalog = await call(juan, "GET", "/api/v1/catalog");
+check("catálogo trae las 10 líneas y 2 opciones", catalog.data.researchLines?.length === 10 && catalog.data.approvalOptions?.length === 2);
+check("versión de la app pública", (await call(null, "GET", "/api/v1/app/latest")).data.version !== undefined);
+
+// ---------------------------------------------------------------- Creación
+let r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ proposal: words(799) }), ...personal() });
+check("propuesta de 799 palabras se rechaza con mensaje", r.status === 422 && JSON.stringify(r.data).includes("799"), JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ modality: "" }), ...personal() });
+check("Unidad de Titulación sin modalidad se rechaza", r.status === 422 && JSON.stringify(r.data).includes("modality"), JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal({ hasNee: undefined }) });
+check("datos sin responder NEE se rechazan", r.status === 422 && JSON.stringify(r.data).includes("hasNee"), JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal({ hasDisability: true, disabilities: [{ type: "Visual", degree: 30 }], hasNee: true, neeDetail: "Dislexia" }) });
+check("crear registro en pareja (UT completa)", r.status === 200 || r.status === 201, JSON.stringify(r.data).slice(0, 300));
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal() });
+check("no se puede crear un segundo registro", r.status === 409, `${r.status}`);
+
+// ---------------------------------------------------------------- Pareja
+const mates = await call(juan, "GET", "/api/v1/students/teammates?q=1311");
+const anaRow = mates.data.results?.find((s) => s.email === "ana.zambrano@live.uleam.edu.ec");
+check("buscar compañera por cédula", Boolean(anaRow), JSON.stringify(mates.data).slice(0, 300));
+r = await call(juan, "POST", "/api/v1/pat/teammate", { studentId: anaRow?.id });
+check("invitar a la compañera", r.status === 200, JSON.stringify(r.data));
+let anaPat = await call(ana, "GET", "/api/v1/pat");
+check("la compañera ve la invitación", anaPat.data.membership?.status === "INVITED", JSON.stringify(anaPat.data.membership));
+r = await call(ana, "PUT", "/api/v1/pat/proposal", proposal());
+check("la invitada no puede editar la propuesta", r.status >= 400, `${r.status}`);
+r = await call(ana, "POST", "/api/v1/pat/invitation", { accept: true });
+check("aceptar la invitación", r.status === 200, JSON.stringify(r.data));
+r = await call(ana, "PUT", "/api/v1/pat/personal", personal());
+check("la compañera guarda sus datos", r.status === 200, JSON.stringify(r.data).slice(0, 200));
+
+// ---------------------------------------------------------------- Firmas y envío
+r = await call(juan, "POST", "/api/v1/pat/submit");
+check("no se envía sin firmas", r.status >= 400 && JSON.stringify(r.data).toLowerCase().includes("firma"), JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "PUT", "/api/v1/pat/signature", { image: "data:image/png;base64,AAAA", method: "DRAW" });
+check("firma inválida se rechaza", r.status >= 400, `${r.status}`);
+for (const [name, token] of [["Juan", juan], ["Ana", ana]]) {
+  r = await call(token, "PUT", "/api/v1/pat/signature", { image: signaturePng(), method: "DRAW" });
+  check(`firma de ${name}`, r.status === 200, JSON.stringify(r.data).slice(0, 200));
+}
+let juanPat = await call(juan, "GET", "/api/v1/pat");
+const id = juanPat.data.registration?.id;
+check("registro listo para enviar", juanPat.data.canSubmit === true, JSON.stringify(juanPat.data.requirements));
+const pdf = await call(juan, "GET", `/api/pat/${id}/pdf`);
+check("descargar PDF del formato", pdf.status === 200 && pdf.type.includes("pdf") && pdf.data.byteLength > 20000, `${pdf.status} ${pdf.type}`);
+check("otro estudiante no puede ver el PDF", (await call(null, "GET", `/api/pat/${id}/pdf`)).status >= 400);
+r = await call(ana, "POST", "/api/v1/pat/submit");
+check("solo quien creó el registro lo envía", r.status === 403, `${r.status}`);
+r = await call(juan, "POST", "/api/v1/pat/submit");
+check("enviar a revisión", r.status === 200, JSON.stringify(r.data));
+r = await call(juan, "PUT", "/api/v1/pat/proposal", proposal());
+check("no se edita mientras está en revisión", r.status === 409, `${r.status}`);
+
+// ---------------------------------------------------------------- Secretaría: devolver
+let inbox = await call(sec, "GET", "/api/v1/registrations");
+const listed = JSON.stringify(inbox.data).includes(`"id":${id}`);
+check("secretaría ve el registro pendiente", inbox.status === 200 && listed, JSON.stringify(inbox.data).slice(0, 200));
+r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "RETURNED", observations: "corto" });
+check("devolver exige observaciones claras", r.status === 422, `${r.status}`);
+r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "RETURNED", observations: "Ajustar el título: debe ser una oración enunciativa." });
+check("devolver con observaciones", r.status === 200, JSON.stringify(r.data));
+juanPat = await call(juan, "GET", "/api/v1/pat");
+check("el estudiante ve la observación", juanPat.data.registration?.status === "RETURNED" && Boolean(juanPat.data.registration?.observations));
+
+// ---------------------------------------------------------------- Corrección y reenvío
+r = await call(juan, "PUT", "/api/v1/pat/proposal", proposal({ title: "Efecto de la harina de cáscara de plátano en galletas" }));
+check("corregir la propuesta devuelta", r.status === 200, JSON.stringify(r.data).slice(0, 200));
+juanPat = await call(juan, "GET", "/api/v1/pat");
+check("las firmas se anulan al cambiar la propuesta", juanPat.data.members?.every((m) => !m.signature), JSON.stringify(juanPat.data.members?.map((m) => Boolean(m.signature))));
+for (const token of [juan, ana]) await call(token, "PUT", "/api/v1/pat/signature", { image: signaturePng(), method: "DRAW" });
+r = await call(juan, "POST", "/api/v1/pat/submit");
+check("reenviar tras corregir", r.status === 200, JSON.stringify(r.data));
+
+// ---------------------------------------------------------------- Aprobar y tribunal
+r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "APPROVED" });
+check("aprobar el tema", r.status === 200, JSON.stringify(r.data));
+r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "APPROVED" });
+check("no se revisa dos veces", r.status >= 400, `${r.status}`);
+r = await call(juan, "DELETE", "/api/v1/pat");
+check("no se elimina un tema aprobado", r.status >= 400, `${r.status}`);
+const tribunal = {
+  registrationId: id,
+  defenseDate: "2026-12-15",
+  defenseTime: "11:00",
+  place: "Auditorio Agropecuaria",
+  tutor: "Ing. Paola Alcívar Vaca",
+  president: "Ing. Valter Mero Rosado",
+  memberOne: "Ing. Aldo Mendoza González",
+  memberTwo: "Ing. Yessenia García Montes",
+  confirmPresident: "on",
+  confirmMembers: "on",
+  confirmTutor: "on",
+};
+r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, memberTwo: tribunal.president });
+check("tribunal con miembros repetidos se rechaza", r.status === 422, `${r.status}`);
+r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
+check("asignar tribunal", r.status === 201, JSON.stringify(r.data));
+r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
+check("no se asignan dos tribunales al mismo tema", r.status >= 400, `${r.status}`);
+anaPat = await call(ana, "GET", "/api/v1/pat");
+check("la compañera ve su convocatoria", anaPat.data.tribunal?.place === "Auditorio Agropecuaria", JSON.stringify(anaPat.data.tribunal));
+const summary = await call(sec, "GET", "/api/v1/staff/summary");
+check("resumen de secretaría responde", summary.status === 200, `${summary.status}`);
+
+console.log(failures ? `\n${failures} fallo(s)` : "\nTodo el flujo pasó");
+process.exit(failures ? 1 : 0);

@@ -22,14 +22,47 @@ npm run dev
 
 O levantar solo PostgreSQL con Docker: `docker compose up -d` y luego `npm run db:setup`.
 
+### Despliegue en Vercel + Neon
+
+1. Importar el repositorio en Vercel y conectar una base Neon (Storage → Neon): Vercel crea `DATABASE_URL`.
+2. Variables de entorno: `AUTH_SECRET`, `PASSWORD_AUTH_ENABLED` y `NEXT_PUBLIC_PASSWORD_AUTH_ENABLED`
+   (y las de Microsoft cuando TI entregue la aplicación).
+3. Cada despliegue aplica las migraciones (`vercel-build`). Para asignar contraseñas, pon la
+   `DATABASE_URL` de Neon en `.env.local` y ejecuta `npm run db:password -- correo`.
+
+### App Android
+
+La página pública `/app` ofrece el APK (enlazada desde el login y el panel). Para una versión nueva:
+
+1. Subir `version` y `android.versionCode` en `mobile/app.json`.
+2. `cd mobile && EXPO_PUBLIC_API_URL=https://gestion-titulacion.vercel.app npx expo prebuild -p android --clean --no-install`
+3. `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a` firmando con la clave de
+   `~/.android-keys/` (propiedades `android.injected.signing.*`). **Sin esa clave no se pueden publicar
+   actualizaciones: respáldala.**
+4. Copiar el APK a `public/downloads/titulacion-uleam-<versión>.apk` (borrar el anterior) y anotar versión,
+   tamaño, SHA-256 y ruta en `src/lib/app-release.ts`.
+   Subir `minVersion` solo si las versiones anteriores dejan de funcionar con el servidor.
+
 Verificación: `npm run lint`, `npm run typecheck` y `npm test` (también corren en GitHub Actions).
+
+Pruebas de punta a punta (`npm run e2e`): recorren con la API y la web el trámite completo (registro en
+pareja, firmas, PDF, devolución, corrección, aprobación y tribunal), los caminos alternativos
+(rechazar o salir de una invitación, escaneado, borrador, perfil, contraseña), que cada página cargue
+con cada rol y que un estudiante no reciba datos de secretaría. Usan una base desechable
+`sistema_titulacion_e2e` del PostgreSQL local, nunca producción. Antes, en otra terminal:
+`DATABASE_URL=postgres://postgres:postgres@localhost:5432/sistema_titulacion_e2e npm run dev`.
 
 Detalles de autenticación, perfiles y rutas en `AUTH_SETUP.md`.
 
 ## Flujo de titulación
 
 1. **Estudiante** completa sus datos (`/perfil`) y crea su registro PAT 2 (`/registro-pat-2`) como
-   borrador: propuesta (modalidad, tema, problemática) y sus datos informativos.
+   borrador según el formato PAT-04-F-002 **versión 3**:
+   - Opción de aprobación: *Trabajo de Integración Curricular* o *Unidad de Titulación*.
+   - Ambas opciones se llenan igual: modalidad, propuesta de 800–1.200 palabras, línea de
+     investigación ULEAM y articulación con investigación, vinculación y docencia (texto libre).
+   - Título de máximo 12 palabras, tutor/a solicitado/a y su título.
+   - Datos informativos: discapacidad (uno o varios tipos con su %) y NEE.
 2. **Trabajo en pareja:** quien crea el registro busca a su compañero/a (misma carrera, sin otro
    registro activo) y lo invita. El invitado acepta o rechaza desde su panel. Ambos comparten el
    **mismo registro**: cada uno completa sus datos y firma.

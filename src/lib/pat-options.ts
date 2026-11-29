@@ -1,11 +1,32 @@
 /** Opciones del formato institucional PAT-04-F-002 (compartidas por cliente y servidor). */
 
-export const patApprovalOptions = [
-  "Trabajo de Integración Curricular",
-  "Examen de carácter complexivo",
-  "Trabajo de titulación",
-  "NA",
+export const TIC_OPTION = "Trabajo de Integración Curricular";
+
+export const patApprovalOptions = [TIC_OPTION, "Unidad de Titulación"] as const;
+
+
+/** Líneas de investigación institucionales (orden del formato). */
+export const patResearchLines = [
+  "Cultura Física y Desarrollo Humano",
+  "Economía y Administración para el Desarrollo Sostenible",
+  "Ciencias Sociales y Bienestar Humano",
+  "Educación y Nuevos Escenarios de la Formación Profesional",
+  "Biología, Ecología y Conservación de los Recursos Naturales",
+  "Tecnologías de la Información y las Comunicaciones (TICs)",
+  "Ingeniería, Industria, Construcción, Urbanismo y Arquitectura para un Desarrollo Sustentable y Sostenible",
+  "Desarrollo e Innovación en el Sector Agropecuario, Agroindustrial, Pesquero y Acuícola",
+  "Arte, Cultura y Patrimonio",
+  "Salud y Calidad de Vida",
 ] as const;
+
+/** Límites del formato. */
+export const TITLE_MAX_WORDS = 12;
+export const PROPOSAL_MIN_WORDS = 800;
+export const PROPOSAL_MAX_WORDS = 1200;
+
+export function countWords(text: string | null | undefined): number {
+  return text ? text.trim().split(/\s+/).filter(Boolean).length : 0;
+}
 
 export const patModalities = [
   "Análisis de casos",
@@ -37,26 +58,21 @@ export const patModalities = [
 export const patArticulations = [
   {
     value: "investigacion",
-    label: "Se articula con proyectos y programas de investigación",
+    label: "Proyecto o programa de investigación",
     pdfLabel:
       "Trabajo de Integración Curricular se articula con proyectos y programas de Investigación:",
   },
   {
     value: "vinculacion",
-    label: "Se articula con proyectos y programas de vinculación",
+    label: "Proyecto o programa de vinculación",
     pdfLabel:
       "Trabajo de Integración Curricular se articula con proyectos y programas de Vinculación:",
   },
   {
     value: "docencia",
-    label: "Se articula con proyectos de asignaturas (docencia)",
+    label: "Proyecto de asignatura (docencia)",
     pdfLabel:
       "Trabajo de Integración Curricular se articula con proyectos de asignaturas (Docencia):",
-  },
-  {
-    value: "ninguna",
-    label: "Ninguna",
-    pdfLabel: "Ninguna:",
   },
 ] as const;
 
@@ -85,9 +101,9 @@ export const disabilityTypes = [
   "Física",
   "Auditiva",
   "Intelectual",
-  "Psicológica",
-  "Lengua",
-  "Otras",
+  "Psicosocial",
+  "Lenguaje",
+  "Múltiple",
 ] as const;
 
 export const ecuadorProvinces = [
@@ -98,23 +114,24 @@ export const ecuadorProvinces = [
 ] as const;
 
 /** Datos del formato que no están en la ficha del estudiante. */
+export type Disability = { type: string; degree: number };
+
 export type PatExtraData = {
   level?: string;
-  curso?: string;
   parallel?: string;
   birthDate?: string;
   nationality?: string;
   maritalStatus?: string;
-  votingCertificate?: string;
   province?: string;
   canton?: string;
   parish?: string;
-  disabilityType?: string;
-  disabilityDegree?: string;
+  disabilities?: Disability[];
+  hasNee?: boolean;
+  neeDetail?: string;
 };
 
-export const isComplexivo = (approvalOption: string) =>
-  approvalOption.toLowerCase().includes("complexivo");
+export type ArticulationKey = "investigacion" | "vinculacion" | "docencia";
+export type ArticulationDetails = Partial<Record<ArticulationKey, string>>;
 
 /** Edad en años cumplidos a partir de una fecha AAAA-MM-DD. */
 export function ageFrom(birthDate?: string | null): number | null {

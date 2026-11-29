@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui";
 import type { PatDetail, PatEvent, PatMember } from "@/lib/data/pat";
-import { shortDateTime } from "@/lib/labels";
+import { dayMonthYear, shortDateTime } from "@/lib/labels";
 import { ageFrom, patArticulations } from "@/lib/pat-options";
 import { eventLabels, personalDataComplete, type Requirement } from "@/lib/pat-rules";
 
@@ -29,9 +29,9 @@ export function initials(name: string) {
 
 export function ProposalSummary({ detail }: { detail: PatDetail }) {
   const r = detail.registration;
-  const articulations = patArticulations
-    .filter((option) => r.articulations.includes(option.value))
-    .map((option) => option.label);
+  const details = r.articulation_details ?? {};
+  const articulations = patArticulations.filter((option) => details[option.value] !== undefined);
+  const missing = <span className="text-muted">Sin registrar</span>;
 
   return (
     <>
@@ -40,7 +40,7 @@ export function ProposalSummary({ detail }: { detail: PatDetail }) {
           {r.approval_option}
         </p>
         <p className="text-muted" style={{ fontSize: 14 }}>
-          {r.modality}
+          {r.modality || "Modalidad sin registrar"}
         </p>
         {r.legacy_modality ? (
           <p className="text-muted" style={{ fontSize: 13 }}>
@@ -52,28 +52,42 @@ export function ProposalSummary({ detail }: { detail: PatDetail }) {
         </p>
       </section>
       <section className="review-section">
-        <h3 className="review-heading">Problemática</h3>
-        <p className="review-problem">{r.problem}</p>
+        <h3 className="review-heading">Propuesta del trabajo de titulación</h3>
+        <p className="review-problem">{r.problem || missing}</p>
       </section>
       <section className="review-section">
         <dl className="readonly-grid">
-          <div>
-            <dt>Mecanismo de desarrollo y presentación</dt>
-            <dd>{r.participation_type === "GRUPAL" ? "Grupal" : "Individual"}</dd>
+          <div className="is-wide">
+            <dt>Línea de investigación ULEAM</dt>
+            <dd>{r.research_line || missing}</dd>
           </div>
           <div>
-            <dt>Tutor/a sugerido/a</dt>
-            <dd>{r.requested_tutor || <span className="text-muted">Sin sugerencia</span>}</dd>
+            <dt>Mecanismo de desarrollo y presentación</dt>
+            <dd>{r.participation_type === "GRUPAL" ? "En pareja" : "Individual"}</dd>
+          </div>
+          <div>
+            <dt>Tutor/a solicitado/a</dt>
+            <dd>
+              {r.requested_tutor || <span className="text-muted">Sin sugerencia</span>}
+              {r.requested_tutor_title ? <small className="text-muted"> · {r.requested_tutor_title}</small> : null}
+            </dd>
           </div>
         </dl>
         <h3 className="review-heading" style={{ marginTop: 18 }}>
-          Articulación
+          Articulación con funciones sustantivas
         </h3>
-        <ul className="tag-list">
-          {articulations.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
+        {articulations.length ? (
+          <dl className="readonly-grid">
+            {articulations.map((option) => (
+              <div key={option.value} className="is-wide">
+                <dt>{option.label}</dt>
+                <dd>{details[option.value] || missing}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-muted">No se articula con proyectos.</p>
+        )}
       </section>
     </>
   );
@@ -164,16 +178,25 @@ export function MemberDataSummary({ member }: { member: PatMember }) {
     { label: "Cédula", value: member.cedula },
     { label: "Sexo", value: member.sex ? sexLabel[member.sex] : null },
     { label: "Nivel y paralelo", value: [extra.level, extra.parallel && `paralelo ${extra.parallel}`].filter(Boolean).join(", ") },
-    { label: "Curso", value: extra.curso || (member.semester ? `${member.semester}.º` : null) },
-    { label: "Nacimiento", value: extra.birthDate ? `${extra.birthDate}${age !== null ? ` (${age} años)` : ""}` : null },
+    { label: "Nacimiento", value: extra.birthDate ? `${dayMonthYear(extra.birthDate)}${age !== null ? ` (${age} años)` : ""}` : null },
     { label: "Nacionalidad", value: extra.nationality },
     { label: "Estado civil", value: extra.maritalStatus },
     { label: "Residencia", value: [extra.parish, extra.canton, extra.province].filter(Boolean).join(", "), wide: true },
     { label: "Correo personal", value: member.personal_email },
     { label: "Celular", value: member.phone },
-    { label: "Teléfono", value: member.landline },
-    { label: "Certificado de votación", value: extra.votingCertificate },
-    { label: "Discapacidad", value: extra.disabilityType ? `${extra.disabilityType}, ${extra.disabilityDegree ?? "?"} %` : "Ninguna", wide: true },
+    { label: "Teléfono convencional", value: member.landline },
+    {
+      label: "Discapacidad",
+      value: extra.disabilities?.length
+        ? extra.disabilities.map((item) => `${item.type} ${item.degree} %`).join(", ")
+        : "Ninguna",
+      wide: true,
+    },
+    {
+      label: "NEE no asociadas a la discapacidad",
+      value: extra.hasNee === undefined ? null : extra.hasNee ? extra.neeDetail || "Sí" : "No",
+      wide: true,
+    },
   ];
   return (
     <dl className="readonly-grid">

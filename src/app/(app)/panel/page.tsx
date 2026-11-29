@@ -14,6 +14,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import { AppPromoCard } from "@/components/app-promo";
 import { DefenseDetails } from "@/components/defense-card";
 import { MembersList, Timeline } from "@/components/pat-parts";
 import { StudentProfileCard } from "@/components/student-profile-card";
@@ -116,7 +117,7 @@ type Detail = NonNullable<Awaited<ReturnType<typeof getPatDetailForStudent>>>;
 
 function studentJourney(student: StudentRow, detail: Detail | null, tribunal: TribunalRow | null) {
   const profileComplete = Boolean(
-    student.cedula && student.sex && student.personal_email && student.address && student.landline && student.phone,
+    student.cedula && student.sex && student.personal_email && student.address && student.phone,
   );
   const r = detail?.registration;
   const invited = detail?.membership.status === "INVITED";
@@ -141,7 +142,7 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
           ? "Opción de aprobación, modalidad y tema"
           : r.participation_type === "GRUPAL"
             ? teamReady
-              ? "Grupal, equipo listo"
+              ? "En pareja, equipo listo"
               : "Esperando a tu compañero/a"
             : "Individual",
       state: invited ? "current" : r && teamReady ? "done" : r || profileComplete ? "current" : "upcoming",
@@ -189,7 +190,7 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
   } else if (!r) {
     next = {
       action: { href: "/registro-pat-2", label: "Registrar mi tema", icon: FilePen },
-      text: "Registra tu propuesta de titulación: modalidad, título provisional y problemática.",
+      text: "Registra tu propuesta de titulación: opción de aprobación, tema y propuesta del formato V3.",
     };
   } else if (r.status === "RETURNED") {
     next = {
@@ -279,6 +280,8 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
         </Alert>
       )}
 
+      <AppPromoCard />
+
       <div className="dash-grid">
         <div className="dash-column">
           <StudentProfileCard student={student} editHref="/perfil" />
@@ -315,7 +318,7 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
                 <p className="text-muted">
                   {invited
                     ? "Responde la invitación para unirte al tema propuesto o crear el tuyo."
-                    : "Aún no registras tu tema. Necesitas la modalidad, el título provisional y la problemática; si trabajas en pareja, invitarás a tu compañero/a desde el registro."}
+                    : "Aún no registras tu tema. Necesitas la opción de aprobación, el tema y la propuesta del formato V3; si trabajas en pareja, invitarás a tu compañero/a desde el registro."}
                 </p>
               </div>
             )}

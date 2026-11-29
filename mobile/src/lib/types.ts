@@ -43,30 +43,32 @@ export type Me = { user: User; student: Student | null; notifications: AppNotifi
 
 export type ExtraData = Partial<{
   level: string;
-  curso: string;
   parallel: string;
   birthDate: string;
   nationality: string;
   maritalStatus: string;
-  votingCertificate: string;
   province: string;
   canton: string;
   parish: string;
-  disabilityType: string;
-  disabilityDegree: string;
+  disabilities: { type: string; degree: number }[];
+  hasNee: boolean;
+  neeDetail: string;
 }>;
 
 export type Registration = {
   id: number;
   student_id: number;
   approval_option: string;
-  modality: string;
+  modality: string | null;
   legacy_modality: string | null;
   participation_type: "INDIVIDUAL" | "GRUPAL";
   requested_tutor: string | null;
+  requested_tutor_title: string | null;
   title: string;
-  problem: string;
-  articulations: string[];
+  /** Propuesta del trabajo (V3). */
+  problem: string | null;
+  research_line: string | null;
+  articulation_details: Partial<Record<"investigacion" | "vinculacion" | "docencia", string>>;
   status: PatStatus;
   observations: string | null;
   reviewed_at: string | null;
@@ -161,6 +163,7 @@ export type Catalog = {
   approvalOptions: string[];
   modalities: string[];
   articulations: { value: string; label: string }[];
+  researchLines: string[];
   levels: string[];
   parallels: string[];
   maritalStatuses: string[];

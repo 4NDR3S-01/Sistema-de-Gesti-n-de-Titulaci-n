@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import nextEnv from "@next/env";
 import bcrypt from "bcryptjs";
 import pg from "pg";
+import { pgConfig } from "./pg-config.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 nextEnv.loadEnvConfig(root);
@@ -29,17 +30,7 @@ if (password.length < 8) {
   process.exit(1);
 }
 
-const client = new pg.Client({
-  host: process.env.DB_HOST || "localhost",
-  port: Number(process.env.DB_PORT || 5432),
-  database: process.env.DB_NAME || "sistema_titulacion",
-  user: process.env.DB_USER || "postgres",
-  password: process.env.DB_PASSWORD || "postgres",
-  ssl:
-    process.env.DB_SSL === "true"
-      ? { rejectUnauthorized: process.env.DB_SSL_ALLOW_SELF_SIGNED !== "true" }
-      : false,
-});
+const client = new pg.Client(pgConfig());
 
 await client.connect();
 const { rowCount } = await client.query(

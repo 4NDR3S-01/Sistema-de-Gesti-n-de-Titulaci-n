@@ -5,12 +5,14 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "node database/setup.mjs && next build",
     "start": "next start",
     "lint": "eslint src",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "db:setup": "node database/setup.mjs",
-    "db:password": "node database/set-password.mjs"
+    "db:password": "node database/set-password.mjs",
+    "e2e": "sh scripts/e2e/run.sh"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
@@ -23,6 +25,7 @@
     "next-auth": "^5.0.0-beta.32",
     "pg": "^8.13.1",
     "pngjs": "^7.0.0",
+    "qrcode": "^1.5.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "server-only": "^0.0.1",
@@ -33,6 +36,7 @@
     "@types/node": "^20",
     "@types/pg": "^8.11.10",
     "@types/pngjs": "^6.0.5",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
