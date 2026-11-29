@@ -45,6 +45,13 @@ La página pública `/app` ofrece el APK (enlazada desde el login y el panel). P
 
 Verificación: `npm run lint`, `npm run typecheck` y `npm test` (también corren en GitHub Actions).
 
+Pruebas de punta a punta (`npm run e2e`): recorren con la API y la web el trámite completo (registro en
+pareja, firmas, PDF, devolución, corrección, aprobación y tribunal), los caminos alternativos
+(rechazar o salir de una invitación, escaneado, borrador, perfil, contraseña), que cada página cargue
+con cada rol y que un estudiante no reciba datos de secretaría. Usan una base desechable
+`sistema_titulacion_e2e` del PostgreSQL local, nunca producción. Antes, en otra terminal:
+`DATABASE_URL=postgres://postgres:postgres@localhost:5432/sistema_titulacion_e2e npm run dev`.
+
 Detalles de autenticación, perfiles y rutas en `AUTH_SETUP.md`.
 
 ## Flujo de titulación
