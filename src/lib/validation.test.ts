@@ -49,7 +49,7 @@ const words = (n: number) => Array.from({ length: n }, (_, i) => `palabra${i}`).
 
 const ticProposal = (overrides: Record<string, unknown> = {}) => ({
   approvalOption: "Trabajo de Integración Curricular",
-  modality: "Proyectos de investigación",
+  modality: "Sistematización de experiencias",
   participationType: "INDIVIDUAL",
   title: "Sistema web para la gestión de titulación",
   proposal: words(800),

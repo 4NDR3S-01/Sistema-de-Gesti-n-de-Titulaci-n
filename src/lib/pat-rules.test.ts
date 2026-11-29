@@ -5,7 +5,7 @@ const words = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`).join("
 
 const ticProposal = {
   approval_option: "Trabajo de Integración Curricular",
-  modality: "Proyectos de investigación",
+  modality: "Sistematización de experiencias",
   title: "Sistema web para la gestión de titulación",
   problem: words(900),
   research_line: "Salud y Calidad de Vida",

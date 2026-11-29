@@ -47,7 +47,7 @@ function signaturePng() {
 const words = (n) => Array.from({ length: n }, (_, i) => `palabra${i}`).join(" ");
 const proposal = (extra = {}) => ({
   approvalOption: "Unidad de Titulación",
-  modality: "Proyectos de investigación",
+  modality: "Sistematización de experiencias",
   participationType: "GRUPAL",
   requestedTutor: "Ing. Paola Alcívar Vaca",
   requestedTutorTitle: "Magíster en Agronegocios",

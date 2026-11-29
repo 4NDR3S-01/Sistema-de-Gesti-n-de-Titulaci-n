@@ -27,7 +27,7 @@ const login = async (identifier, audience, pass = password) =>
 const words = (n) => Array.from({ length: n }, (_, i) => `palabra${i}`).join(" ");
 const proposal = (extra = {}) => ({
   approvalOption: "Trabajo de Integración Curricular",
-  modality: "Proyectos de investigación",
+  modality: "Sistematización de experiencias",
   participationType: "GRUPAL",
   title: "Sistema web para la gestión de titulación universitaria",
   proposal: words(1000),

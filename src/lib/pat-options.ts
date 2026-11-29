@@ -29,30 +29,9 @@ export function countWords(text: string | null | undefined): number {
 }
 
 export const patModalities = [
-  "Análisis de casos",
-  "Desarrollo o Implementación de proceso, producto, servicio, patente, software.",
-  "Dispositivos tecnológicos",
-  "Emprendimientos",
-  "Ensayos o artículos académicos",
   "Escritura de Artículo Científico o Capítulo de Libro",
-  "Estudio de caso",
-  "Estudios comparados",
-  "Etnografías",
-  "Modelos de negocios",
-  "Prácticas de investigación y/o intervención",
-  "Productos o presentaciones artísticas",
-  "Propuestas metodológicas",
-  "Propuestas tecnológicas",
-  "Proyecto de emprendimiento",
-  "Proyecto de inversión",
-  "Proyectos de investigación",
-  "Proyectos Integradores",
-  "Proyectos técnicos",
-  "Servicio social educativo",
   "Sistematización de experiencias",
-  "TEFL Application Process",
-  "TEFL in Community Service (Servicio Social Comunitario)",
-  "Trabajos experimentales",
+  "Desarrollo o Implementación de proceso, producto, servicio, patente, software.",
 ] as const;
 
 export const patArticulations = [

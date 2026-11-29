@@ -31,7 +31,7 @@ describe("valores iniciales del formulario V3", () => {
     const detail = {
       registration: {
         approval_option: "Trabajo de Integración Curricular",
-        modality: "Proyectos de investigación",
+        modality: "Sistematización de experiencias",
         participation_type: "INDIVIDUAL",
         requested_tutor: "Ing. Ana Pérez",
         requested_tutor_title: "Magíster en Software",
@@ -43,7 +43,7 @@ describe("valores iniciales del formulario V3", () => {
     } as unknown as PatDetail;
     expect(proposalFormValues(detail)).toEqual({
       approvalOption: "Trabajo de Integración Curricular",
-      modality: "Proyectos de investigación",
+      modality: "Sistematización de experiencias",
       participationType: "INDIVIDUAL",
       requestedTutor: "Ing. Ana Pérez",
       requestedTutorTitle: "Magíster en Software",
