@@ -6,7 +6,7 @@ import { Download, ShieldCheck, Smartphone } from "lucide-react";
 import { appRelease } from "@/lib/app-release";
 
 export const metadata: Metadata = {
-  title: "App para Android | Titulación ULEAM",
+  title: "App para Android",
   description: "Descarga la app de titulación de la ULEAM para Android.",
 };
 
