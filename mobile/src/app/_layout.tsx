@@ -11,6 +11,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/public-sans";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { UpdateGate } from "@/components/update-gate";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { colors, fonts } from "@/lib/theme";
 
@@ -34,7 +35,7 @@ function RootStack() {
   if (!ready) return null;
 
   return (
-    <>
+    <UpdateGate>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
@@ -62,7 +63,7 @@ function RootStack() {
         <Stack.Screen name="staff/revision/[id]" options={{ headerShown: true, title: "Revisión" }} />
         <Stack.Screen name="staff/tribunal-nuevo" options={{ headerShown: true, title: "Asignar tribunal" }} />
       </Stack>
-    </>
+    </UpdateGate>
   );
 }
 
