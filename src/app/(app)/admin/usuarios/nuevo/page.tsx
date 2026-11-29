@@ -3,10 +3,13 @@ import Link from "next/link";
 import { createUserAction } from "@/app/(app)/admin/usuarios/actions";
 import { BackLink, PageHeader } from "@/components/ui";
 import { UserForm } from "@/components/user-form";
+import { requireUser } from "@/lib/current-user";
 
 export const metadata: Metadata = { title: "Nuevo usuario" };
 
-export default function NewUserPage() {
+export default async function NewUserPage() {
+  // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
+  await requireUser(["ADMIN"]);
   return (
     <>
       <BackLink href="/admin/usuarios">Volver a usuarios</BackLink>

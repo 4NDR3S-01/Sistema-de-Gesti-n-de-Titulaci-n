@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui";
 import type { PatDetail, PatEvent, PatMember } from "@/lib/data/pat";
-import { shortDateTime } from "@/lib/labels";
+import { dayMonthYear, shortDateTime } from "@/lib/labels";
 import { ageFrom, patArticulations } from "@/lib/pat-options";
 import { eventLabels, personalDataComplete, type Requirement } from "@/lib/pat-rules";
 
@@ -178,13 +178,13 @@ export function MemberDataSummary({ member }: { member: PatMember }) {
     { label: "Cédula", value: member.cedula },
     { label: "Sexo", value: member.sex ? sexLabel[member.sex] : null },
     { label: "Nivel y paralelo", value: [extra.level, extra.parallel && `paralelo ${extra.parallel}`].filter(Boolean).join(", ") },
-    { label: "Nacimiento", value: extra.birthDate ? `${extra.birthDate}${age !== null ? ` (${age} años)` : ""}` : null },
+    { label: "Nacimiento", value: extra.birthDate ? `${dayMonthYear(extra.birthDate)}${age !== null ? ` (${age} años)` : ""}` : null },
     { label: "Nacionalidad", value: extra.nationality },
     { label: "Estado civil", value: extra.maritalStatus },
     { label: "Residencia", value: [extra.parish, extra.canton, extra.province].filter(Boolean).join(", "), wide: true },
     { label: "Correo personal", value: member.personal_email },
     { label: "Celular", value: member.phone },
-    { label: "Teléfono", value: member.landline },
+    { label: "Teléfono convencional", value: member.landline },
     {
       label: "Discapacidad",
       value: extra.disabilities?.length

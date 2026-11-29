@@ -171,7 +171,8 @@ export const studentCreateSchema = studentStaffSchema.extend({
 
 /**
  * Datos que el estudiante actualiza por sí mismo (formulario institucional).
- * Todos son obligatorios salvo el número de cambio de malla; carrera, facultad,
+ * Todos son obligatorios salvo el teléfono convencional (muchos no tienen) y el
+ * número de cambio de malla; carrera, facultad,
  * semestre y año de ingreso los gestiona secretaría.
  */
 export const studentSelfSchema = z.object({
@@ -181,7 +182,7 @@ export const studentSelfSchema = z.object({
   sex: required(sexField),
   personalEmail: required(personalEmailField),
   address: required(addressField),
-  landline: required(landlineField),
+  landline: optional(landlineField),
   phone: required(mobileRequired),
   curriculumChanges: curriculumChangesField,
 });

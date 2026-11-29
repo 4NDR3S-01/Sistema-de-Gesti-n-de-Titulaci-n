@@ -76,3 +76,9 @@ export function shortDateTime(value: Date): string {
     timeZone: "America/Guayaquil",
   }).format(value);
 }
+
+/** Fecha ISO AAAA-MM-DD a DD/MM/AAAA, como en el formato oficial. */
+export function dayMonthYear(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
+}

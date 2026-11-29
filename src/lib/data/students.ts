@@ -216,8 +216,8 @@ export async function updateStudentByStaff(
 /** Actualización hecha por el propio estudiante (formulario institucional). */
 export async function updateStudentSelf(
   userId: number,
-  data: Pick<StudentInput, "cedula" | "name" | "lastname" | "curriculumChanges"> &
-    Required<Pick<StudentInput, "sex" | "personalEmail" | "address" | "landline" | "phone">>,
+  data: Pick<StudentInput, "cedula" | "name" | "lastname" | "curriculumChanges" | "landline"> &
+    Required<Pick<StudentInput, "sex" | "personalEmail" | "address" | "phone">>,
 ): Promise<void> {
   await withTransaction(async (client) => {
     // El correo institucional es la cuenta de acceso: solo lo cambia secretaría.

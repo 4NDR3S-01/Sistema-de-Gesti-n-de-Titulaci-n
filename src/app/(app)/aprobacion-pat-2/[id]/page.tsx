@@ -9,10 +9,14 @@ import { ReviewForm } from "@/components/review-form";
 import { Alert, BackLink, Badge, PageHeader } from "@/components/ui";
 import { getPatDetail } from "@/lib/data/pat";
 import { patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
+import { requireUser } from "@/lib/current-user";
+import { staffRoles } from "@/lib/auth-roles";
 
 export const metadata: Metadata = { title: "Revisión de registro PAT 2" };
 
 export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/[id]">) {
+  // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
+  await requireUser(staffRoles);
   const { id } = await props.params;
   const registrationId = Number(id);
   if (!Number.isInteger(registrationId) || registrationId <= 0) notFound();

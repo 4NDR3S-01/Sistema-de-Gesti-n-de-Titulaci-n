@@ -5,12 +5,16 @@ import { StudentForm } from "@/components/student-form";
 import { BackLink, PageHeader } from "@/components/ui";
 import { listCareers } from "@/lib/data/catalogs";
 import { getStudentById } from "@/lib/data/students";
+import { requireUser } from "@/lib/current-user";
+import { staffRoles } from "@/lib/auth-roles";
 
 export const metadata: Metadata = { title: "Editar estudiante" };
 
 export default async function EditStudentPage(
   props: PageProps<"/estudiantes/[id]/editar">,
 ) {
+  // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
+  await requireUser(staffRoles);
   const { id } = await props.params;
   const studentId = Number(id);
   if (!Number.isInteger(studentId) || studentId <= 0) notFound();

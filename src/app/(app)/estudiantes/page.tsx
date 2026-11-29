@@ -15,6 +15,8 @@ import {
   pageParam,
   searchParam,
 } from "@/components/ui";
+import { requireUser } from "@/lib/current-user";
+import { staffRoles } from "@/lib/auth-roles";
 
 const flashMessages: Record<string, string> = {
   creado: "Estudiante registrado correctamente.",
@@ -24,6 +26,8 @@ const flashMessages: Record<string, string> = {
 export const metadata: Metadata = { title: "Estudiantes" };
 
 export default async function StudentsPage(props: PageProps<"/estudiantes">) {
+  // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
+  await requireUser(staffRoles);
   const params = await props.searchParams;
   const search = searchParam(params.q);
   const facultyId = Number(searchParam(params.facultad)) || undefined;

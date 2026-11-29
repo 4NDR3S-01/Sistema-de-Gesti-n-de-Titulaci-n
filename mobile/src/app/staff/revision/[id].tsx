@@ -10,7 +10,7 @@ import { useResource } from "@/hooks/use-resource";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { openPdf } from "@/lib/documents";
-import { ageFrom, dateTime, statusLabel, statusTone } from "@/lib/format";
+import { ageFrom, dateTime, statusLabel, statusTone, dayMonthYear } from "@/lib/format";
 import { colors } from "@/lib/theme";
 import type { Member, PatDetail } from "@/lib/types";
 
@@ -43,12 +43,12 @@ function MemberData({ member, signedByScan }: { member: Member; signedByScan: bo
               { label: "Cédula", value: member.cedula },
               { label: "Sexo", value: member.sex === "MASCULINO" ? "Masculino" : member.sex === "FEMENINO" ? "Femenino" : null },
               { label: "Nivel y paralelo", value: [x.level, x.parallel && `paralelo ${x.parallel}`].filter(Boolean).join(", ") },
-              { label: "Nacimiento", value: x.birthDate ? `${x.birthDate}${age !== null ? ` (${age} años)` : ""}` : null },
+              { label: "Nacimiento", value: x.birthDate ? `${dayMonthYear(x.birthDate)}${age !== null ? ` (${age} años)` : ""}` : null },
               { label: "Nacionalidad", value: x.nationality },
               { label: "Estado civil", value: x.maritalStatus },
               { label: "Residencia", value: [x.parish, x.canton, x.province].filter(Boolean).join(", "), wide: true },
               { label: "Celular", value: member.phone },
-              { label: "Teléfono", value: member.landline },
+              { label: "Teléfono convencional", value: member.landline },
               { label: "Correo personal", value: member.personal_email, wide: true },
               {
                 label: "Discapacidad",
