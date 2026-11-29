@@ -4031,6 +4031,18 @@ details.disclosure > .disclosure-body {
   transition: border-color 0.15s, background-color 0.15s;
 }
 
+/* Margen propio: en escritorio el contenedor del login no deja espacio entre hijos. */
+.login-page .app-login-link {
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .login-page .app-login-link {
+    margin-top: 14px;
+    padding: 10px 14px;
+  }
+}
+
 .app-login-link:hover {
   border-color: var(--uleam);
   background: var(--uleam-50);
@@ -4248,6 +4260,7 @@ details.disclosure > .disclosure-body {
 
 .app-steps ol {
   display: grid;
+  list-style: decimal;
   gap: 8px;
   margin: 0;
   padding-left: 20px;
