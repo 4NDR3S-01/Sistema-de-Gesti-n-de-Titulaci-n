@@ -15,9 +15,10 @@ export type AppRelease = {
 export const appRelease: AppRelease = {
   version: "1.1.0",
   minVersion: "1.1.0",
-  sizeMb: 0,
-  sha256: "",
-  downloadUrl: "",
+  sizeMb: 35,
+  sha256: "d3746bd32a85fb6045b54a12c20c2b40d6b7ae9ba8efd76b557639a752181b66",
+  downloadUrl:
+    "https://github.com/4NDR3S-01/Sistema-de-Gesti-n-de-Titulaci-n/releases/download/v1.1.0/titulacion-uleam-1.1.0.apk",
   publishedAt: "2026-11-28",
 };
 

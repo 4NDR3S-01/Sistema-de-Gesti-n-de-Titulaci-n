@@ -30,6 +30,18 @@ O levantar solo PostgreSQL con Docker: `docker compose up -d` y luego `npm run d
 3. Cada despliegue aplica las migraciones (`vercel-build`). Para asignar contraseñas, pon la
    `DATABASE_URL` de Neon en `.env.local` y ejecuta `npm run db:password -- correo`.
 
+### App Android
+
+La página pública `/app` ofrece el APK (enlazada desde el login y el panel). Para una versión nueva:
+
+1. Subir `version` y `android.versionCode` en `mobile/app.json`.
+2. `cd mobile && EXPO_PUBLIC_API_URL=https://gestion-titulacion.vercel.app npx expo prebuild -p android --clean --no-install`
+3. `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a` firmando con la clave de
+   `~/.android-keys/` (propiedades `android.injected.signing.*`). **Sin esa clave no se pueden publicar
+   actualizaciones: respáldala.**
+4. Publicar el APK en GitHub Releases y copiar versión, tamaño, SHA-256 y enlace en `src/lib/app-release.ts`.
+   Subir `minVersion` solo si las versiones anteriores dejan de funcionar con el servidor.
+
 Verificación: `npm run lint`, `npm run typecheck` y `npm test` (también corren en GitHub Actions).
 
 Detalles de autenticación, perfiles y rutas en `AUTH_SETUP.md`.
