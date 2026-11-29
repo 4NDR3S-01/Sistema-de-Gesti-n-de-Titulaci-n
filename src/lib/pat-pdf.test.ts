@@ -29,7 +29,7 @@ const base: PatDocumentData = {
   version: "28/11/26",
   participationType: "INDIVIDUAL",
   approvalOption: "Trabajo de Integración Curricular",
-  modality: "Proyectos de investigación",
+  modality: "Sistematización de experiencias",
   requestedTutor: "Ing. Paola Vaca",
   requestedTutorTitle: "Magister en Agronegocios",
   title: "Harina de cascara de platano en galletas",
@@ -62,7 +62,7 @@ describe("buildPatPdf V3", () => {
     const text = pdfText({ ...base, approvalOption: "Unidad de Titulación" });
     expect(text).toContain("palabra1099");
     expect(text).toContain("Proyecto Agrovida");
-    expect(text).toContain("Proyectos de investigaci");
+    expect(text).toContain("Sistematizaci");
     expect(text).not.toContain("No aplica");
   });
 
