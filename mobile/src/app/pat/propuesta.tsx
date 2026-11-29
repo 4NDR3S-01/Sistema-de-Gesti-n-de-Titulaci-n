@@ -8,6 +8,7 @@ import { useCatalog } from "@/hooks/use-catalog";
 import { useForm } from "@/hooks/use-form";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
+import { proposalPayload, proposalValues } from "@/lib/pat-payload";
 import type { StudentPat } from "@/lib/types";
 
 export default function EditProposal() {
@@ -20,20 +21,12 @@ export default function EditProposal() {
   useEffect(() => {
     if (!full) return;
     const r = full.registration;
-    setValues({
-      approvalOption: r.approval_option,
-      modality: r.modality,
-      participationType: r.participation_type,
-      requestedTutor: r.requested_tutor ?? "",
-      title: r.title,
-      problem: r.problem,
-      articulations: r.articulations.join(","),
-    });
+    setValues(proposalValues(r));
     // Solo al cargar el registro.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full?.registration.id]);
 
-  if (!catalog || !full || !form.values.approvalOption || !form.values.modality) return <Loading />;
+  if (!catalog || !full || !form.values.approvalOption) return <Loading />;
   const signed = full.members.some((m) => m.signature) || Boolean(full.scan);
 
   return (
@@ -46,7 +39,7 @@ export default function EditProposal() {
           loading={form.submitting}
           onPress={async () => {
             const ok = await form.submit((values) =>
-              api.put("/api/v1/pat/proposal", { ...values, articulations: (values.articulations ?? "").split(",").filter(Boolean) }),
+              api.put("/api/v1/pat/proposal", proposalPayload(values)),
             );
             if (ok) router.back();
           }}

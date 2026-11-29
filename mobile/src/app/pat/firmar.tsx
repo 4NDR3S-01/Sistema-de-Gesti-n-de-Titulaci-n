@@ -31,6 +31,9 @@ export default function Sign() {
 
   const canvasSize = useRef({ width: 0, height: 0 });
 
+  // El inicializador solo crea los handlers del gesto; canvasSize.current se lee
+  // dentro de ellos (al tocar la pantalla), nunca durante el render.
+  // eslint-disable-next-line react-hooks/refs
   const [responder] = useState(() => {
     // El trazo en curso vive en el cierre de los handlers y se refleja en estado para pintarlo.
     let stroke = "";

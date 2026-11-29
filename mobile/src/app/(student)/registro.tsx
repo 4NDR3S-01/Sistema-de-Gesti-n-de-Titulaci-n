@@ -138,7 +138,7 @@ export default function Registro() {
           </View>
           <Card>
             {[
-              ["Propuesta", "Opción de aprobación, modalidad, tema y problemática."],
+              ["Propuesta", "Opción de aprobación, tema, propuesta y línea de investigación."],
               ["Integrantes", "Si es grupal, invitas a tu compañero/a y acepta."],
               ["Firmas", "Cada uno firma en pantalla, con una foto o con el PDF escaneado."],
               ["Envío", "Secretaría aprueba o devuelve con observaciones."],

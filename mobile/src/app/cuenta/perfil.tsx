@@ -84,7 +84,7 @@ export default function EditProfile() {
             </Field>
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Teléfono" required error={e("landline")}>
+            <Field label="Teléfono convencional" hint="Opcional." error={e("landline")}>
               <Input value={form.values.landline} onChangeText={(v) => form.set("landline", v.replace(/\D/g, ""))} keyboardType="phone-pad" maxLength={10} invalid={Boolean(e("landline"))} />
             </Field>
           </View>

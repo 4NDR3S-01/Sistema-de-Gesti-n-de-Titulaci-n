@@ -1,4 +1,4 @@
-import type { PatExtraData } from "@/lib/pat-options";
+import type { ArticulationDetails, PatExtraData } from "@/lib/pat-options";
 
 /** Datos del formato PAT-04-F-002 (los usa el generador de PDF del servidor). */
 export type PatDocumentMember = {
@@ -20,10 +20,13 @@ export type PatDocumentData = {
   version: string;
   participationType: "INDIVIDUAL" | "GRUPAL";
   approvalOption: string;
-  modality: string;
+  modality: string | null;
   requestedTutor?: string | null;
+  requestedTutorTitle?: string | null;
   title: string;
-  problem: string;
-  articulations: string[];
+  /** Propuesta del trabajo (solo Trabajo de Integración Curricular). */
+  proposal: string | null;
+  researchLine: string | null;
+  articulationDetails: ArticulationDetails;
   members: PatDocumentMember[];
 };

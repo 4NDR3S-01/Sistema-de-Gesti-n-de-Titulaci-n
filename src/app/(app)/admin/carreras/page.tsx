@@ -13,6 +13,7 @@ import {
 import { ConfirmButton, SubmitButton } from "@/components/form-controls";
 import { Alert, Badge, EmptyState, PageHeader, searchParam } from "@/components/ui";
 import { listCareers, listFaculties } from "@/lib/data/catalogs";
+import { requireUser } from "@/lib/current-user";
 
 const flashMessages: Record<string, string> = {
   "facultad-creada": "Facultad creada correctamente.",
@@ -36,6 +37,8 @@ const errorMessages: Record<string, string> = {
 export const metadata: Metadata = { title: "Carreras y facultades" };
 
 export default async function CatalogsPage(props: PageProps<"/admin/carreras">) {
+  // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
+  await requireUser(["ADMIN"]);
   const params = await props.searchParams;
   const ok = searchParam(params.ok);
   const error = searchParam(params.error);

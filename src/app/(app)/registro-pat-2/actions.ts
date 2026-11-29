@@ -53,10 +53,7 @@ function toRedirect(result: ServiceResult, flash: string): never {
   redirect(`${PATH}?ok=${flash}`);
 }
 
-const entries = (formData: FormData) => ({
-  ...Object.fromEntries(formData),
-  articulations: formData.getAll("articulations").map(String),
-});
+const entries = (formData: FormData) => Object.fromEntries(formData);
 
 export async function createPatAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser(["STUDENT"]);

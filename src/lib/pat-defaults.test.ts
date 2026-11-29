@@ -2,24 +2,31 @@ import { describe, expect, it } from "vitest";
 import { personalDefaults } from "@/lib/pat-defaults";
 
 describe("personalDefaults", () => {
-  it("deriva nivel y curso del semestre para un estudiante sin datos previos", () => {
+  it("deriva el nivel del semestre para un estudiante sin datos previos", () => {
     expect(personalDefaults(9, null)).toEqual({
       nationality: "Ecuatoriana",
       province: "Manabí",
       level: "Noveno nivel",
-      curso: "9.º",
     });
   });
 
   it("reutiliza los datos guardados antes, pero el nivel sale de la ficha actual", () => {
-    const saved = { level: "Octavo nivel", curso: "8.º", birthDate: "2001-05-04", canton: "Manta", parish: "" };
+    const saved = {
+      level: "Octavo nivel",
+      birthDate: "2001-05-04",
+      canton: "Manta",
+      parish: "",
+      disabilities: [{ type: "Visual", degree: 30 }],
+      hasNee: false,
+    };
     expect(personalDefaults(10, saved)).toEqual({
       nationality: "Ecuatoriana",
       province: "Manabí",
       level: "Décimo nivel",
-      curso: "10.º",
       birthDate: "2001-05-04",
       canton: "Manta",
+      disabilities: [{ type: "Visual", degree: 30 }],
+      hasNee: false,
     });
   });
 

@@ -42,3 +42,148 @@ describe("passwordChangeSchema", () => {
     ).toBe(false);
   });
 });
+
+import { patPersonalSchema, patProposalSchema } from "@/lib/validation";
+
+const words = (n: number) => Array.from({ length: n }, (_, i) => `palabra${i}`).join(" ");
+
+const ticProposal = (overrides: Record<string, unknown> = {}) => ({
+  approvalOption: "Trabajo de Integración Curricular",
+  modality: "Proyectos de investigación",
+  participationType: "INDIVIDUAL",
+  title: "Sistema web para la gestión de titulación",
+  proposal: words(800),
+  researchLine: "Tecnologías de la Información y las Comunicaciones (TICs)",
+  articulationDetails: { investigacion: "Proyecto TIC 2026" },
+  ...overrides,
+});
+
+describe("patProposalSchema V3", () => {
+  it("acepta una propuesta TIC de 800 palabras", () => {
+    expect(patProposalSchema.safeParse(ticProposal()).success).toBe(true);
+  });
+
+  it("rechaza una propuesta TIC de 799 palabras", () => {
+    const result = patProposalSchema.safeParse(ticProposal({ proposal: words(799) }));
+    expect(result.success).toBe(false);
+    expect(result.error?.flatten().fieldErrors.proposal?.[0]).toContain("799");
+  });
+
+  it("rechaza una propuesta de más de 1.200 palabras", () => {
+    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(1201) })).success).toBe(false);
+  });
+
+  it("rechaza un título de 13 palabras", () => {
+    const result = patProposalSchema.safeParse(ticProposal({ title: words(13) }));
+    expect(result.error?.flatten().fieldErrors.title).toBeDefined();
+  });
+
+  it("exige línea de investigación con TIC", () => {
+    const result = patProposalSchema.safeParse(ticProposal({ researchLine: "" }));
+    expect(result.error?.flatten().fieldErrors.researchLine).toBeDefined();
+  });
+
+  it("la Unidad de Titulación exige lo mismo que el TIC", () => {
+    const result = patProposalSchema.safeParse(
+      ticProposal({ approvalOption: "Unidad de Titulación", modality: "", proposal: "corto", researchLine: "" }),
+    );
+    const errors = result.error?.flatten().fieldErrors;
+    expect(errors?.modality).toBeDefined();
+    expect(errors?.proposal).toBeDefined();
+    expect(errors?.researchLine).toBeDefined();
+  });
+
+  it("la Unidad de Titulación completa se acepta con sus articulaciones", () => {
+    const result = patProposalSchema.safeParse(ticProposal({ approvalOption: "Unidad de Titulación" }));
+    expect(result.success).toBe(true);
+    expect(result.data?.articulationDetails).toEqual({ investigacion: "Proyecto TIC 2026" });
+  });
+
+  it("rechaza opciones de aprobación antiguas", () => {
+    expect(patProposalSchema.safeParse(ticProposal({ approvalOption: "Examen de carácter complexivo" })).success).toBe(false);
+  });
+
+  it("omite articulaciones vacías", () => {
+    const result = patProposalSchema.safeParse(ticProposal({ articulationDetails: { investigacion: "  ", docencia: "Asignatura X" } }));
+    expect(result.data?.articulationDetails).toEqual({ docencia: "Asignatura X" });
+  });
+});
+
+const personal = (overrides: Record<string, unknown> = {}) => ({
+  level: "Octavo nivel",
+  parallel: "A",
+  birthDate: "2000-05-10",
+  nationality: "Ecuatoriana",
+  maritalStatus: "Soltero/a",
+  province: "Manabí",
+  canton: "Manta",
+  hasDisability: false,
+  disabilities: [],
+  hasNee: false,
+  ...overrides,
+});
+
+describe("patPersonalSchema V3", () => {
+  it("acepta datos sin discapacidad ni NEE", () => {
+    expect(patPersonalSchema.safeParse(personal()).success).toBe(true);
+  });
+
+  it("con discapacidad exige al menos un tipo", () => {
+    const result = patPersonalSchema.safeParse(personal({ hasDisability: true }));
+    expect(result.error?.flatten().fieldErrors.disabilities).toBeDefined();
+  });
+
+  it("rechaza un grado fuera de 1-100", () => {
+    const result = patPersonalSchema.safeParse(personal({ hasDisability: true, disabilities: [{ type: "Visual", degree: 0 }] }));
+    expect(result.success).toBe(false);
+  });
+
+  it("acepta varios tipos con su grado", () => {
+    const result = patPersonalSchema.safeParse(
+      personal({ hasDisability: true, disabilities: [{ type: "Visual", degree: 30 }, { type: "Física", degree: 40 }] }),
+    );
+    expect(result.data?.disabilities).toHaveLength(2);
+  });
+
+  it("sin discapacidad descarta los tipos enviados", () => {
+    const result = patPersonalSchema.safeParse(personal({ disabilities: [{ type: "Visual", degree: 30 }] }));
+    expect(result.data?.disabilities).toEqual([]);
+  });
+
+  it("exige responder la pregunta de NEE", () => {
+    const { hasNee: _omit, ...rest } = personal();
+    void _omit;
+    const result = patPersonalSchema.safeParse(rest);
+    expect(result.error?.flatten().fieldErrors.hasNee).toBeDefined();
+    expect(patPersonalSchema.safeParse(personal({ hasNee: "false" })).data?.hasNee).toBe(false);
+  });
+
+  it("con NEE exige indicar cuál", () => {
+    const result = patPersonalSchema.safeParse(personal({ hasNee: true }));
+    expect(result.error?.flatten().fieldErrors.neeDetail).toBeDefined();
+  });
+});
+
+import { studentSelfSchema } from "@/lib/validation";
+
+describe("studentSelfSchema", () => {
+  const self = {
+    cedula: "1311111114",
+    name: "Ana Lucía",
+    lastname: "Zambrano Loor",
+    sex: "FEMENINO",
+    personalEmail: "ana@example.com",
+    address: "Barrio Jocay, Manta",
+    phone: "0987654321",
+  };
+
+  it("el teléfono convencional es opcional", () => {
+    expect(studentSelfSchema.safeParse(self).success).toBe(true);
+  });
+
+  it("el correo personal sigue siendo obligatorio", () => {
+    const { personalEmail: _omit, ...rest } = self;
+    void _omit;
+    expect(studentSelfSchema.safeParse(rest).error?.flatten().fieldErrors.personalEmail).toBeDefined();
+  });
+});

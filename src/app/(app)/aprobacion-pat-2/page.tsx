@@ -13,6 +13,8 @@ import {
 import { countRegistrationsByStatus, listRegistrations } from "@/lib/data/pat";
 import { PAGE_SIZE } from "@/lib/data/users";
 import { patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
+import { requireUser } from "@/lib/current-user";
+import { staffRoles } from "@/lib/auth-roles";
 
 export const metadata: Metadata = { title: "Aprobación de PAT 2" };
 
@@ -29,6 +31,8 @@ const tabs = [
 ] as const;
 
 export default async function PatApprovalPage(props: PageProps<"/aprobacion-pat-2">) {
+  // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
+  await requireUser(staffRoles);
   const params = await props.searchParams;
   const rawStatus = searchParam(params.estado);
   const status = rawStatus === "todos" ? "" : (rawStatus ?? "PENDING");
@@ -113,7 +117,7 @@ export default async function PatApprovalPage(props: PageProps<"/aprobacion-pat-
                       <td data-label="Tema" className="cell-title">
                         <strong>{row.title}</strong>
                         <small>
-                          {row.participation_type === "GRUPAL" ? "Grupal" : "Individual"}
+                          {row.participation_type === "GRUPAL" ? "En pareja" : "Individual"}
                           {" · "}
                           {row.has_scan ? "Escaneado firmado" : "Firma digital"}
                         </small>

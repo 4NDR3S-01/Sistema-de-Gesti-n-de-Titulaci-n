@@ -6,33 +6,41 @@ import type { Registration } from "@/lib/types";
 const articulationLabels: Record<string, string> = {
   investigacion: "Investigación",
   vinculacion: "Vinculación",
-  docencia: "Docencia (asignaturas)",
-  ninguna: "Ninguna",
+  docencia: "Docencia",
 };
 
 /** Propuesta en solo lectura. */
 export function ProposalSummary({ registration: r, collapsed }: { registration: Registration; collapsed?: boolean }) {
+  const articulations = Object.entries(r.articulation_details ?? {}).filter(([, value]) => value);
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 4 }}>
         <T variant="small">{r.approval_option}</T>
-        <T variant="small">{r.modality}</T>
+        <T variant="small">{r.modality || "Modalidad sin registrar"}</T>
         {r.legacy_modality ? <T variant="caption">Modalidad anterior: {r.legacy_modality}</T> : null}
         <T variant="heading">{r.title}</T>
       </View>
-      <View style={{ gap: 4 }}>
-        <T variant="caption">Problemática</T>
-        <T variant="body" color={colors.ink2} numberOfLines={collapsed ? 4 : undefined} style={{ fontSize: 14 }}>
-          {r.problem}
-        </T>
-      </View>
+      <>
+          <View style={{ gap: 4 }}>
+            <T variant="caption">Propuesta del trabajo de titulación</T>
+            <T variant="body" color={colors.ink2} numberOfLines={collapsed ? 4 : undefined} style={{ fontSize: 14 }}>
+              {r.problem || "Sin registrar"}
+            </T>
+          </View>
+          <T variant="small">Línea de investigación: {r.research_line || "sin registrar"}</T>
+          {articulations.map(([key, value]) => (
+            <T key={key} variant="small">
+              Articulación con {articulationLabels[key] ?? key}: {value}
+            </T>
+          ))}
+      </>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Tag text={r.participation_type === "GRUPAL" ? "Grupal" : "Individual"} />
-        {r.articulations.map((value) => (
-          <Tag key={value} text={articulationLabels[value] ?? value} />
-        ))}
+        <Tag text={r.participation_type === "GRUPAL" ? "En pareja" : "Individual"} />
       </View>
-      <T variant="small">Tutor/a sugerido/a: {r.requested_tutor || "sin sugerencia"}</T>
+      <T variant="small">
+        Tutor/a solicitado/a: {r.requested_tutor || "sin sugerencia"}
+        {r.requested_tutor_title ? ` · ${r.requested_tutor_title}` : ""}
+      </T>
     </View>
   );
 }

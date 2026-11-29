@@ -5,12 +5,15 @@ import { BackLink, PageHeader } from "@/components/ui";
 import { UserForm } from "@/components/user-form";
 import { getDbRoleLabel } from "@/lib/auth-roles";
 import { getUserById } from "@/lib/data/users";
+import { requireUser } from "@/lib/current-user";
 
 export const metadata: Metadata = { title: "Editar usuario" };
 
 export default async function EditUserPage(
   props: PageProps<"/admin/usuarios/[id]/editar">,
 ) {
+  // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
+  await requireUser(["ADMIN"]);
   const { id } = await props.params;
   const userId = Number(id);
   if (!Number.isInteger(userId) || userId <= 0) notFound();
