@@ -89,8 +89,11 @@ check("catálogo trae las 10 líneas y 2 opciones", catalog.data.researchLines?.
 check("versión de la app pública", (await call(null, "GET", "/api/v1/app/latest")).data.version !== undefined);
 
 // ---------------------------------------------------------------- Creación
-let r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ proposal: words(799) }), ...personal() });
-check("propuesta de 799 palabras se rechaza con mensaje", r.status === 422 && JSON.stringify(r.data).includes("799"), JSON.stringify(r.data).slice(0, 200));
+// El rango de 800–1.200 palabras es solo una sugerencia; lo que se rechaza es la propuesta vacía.
+let r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ proposal: "   " }), ...personal() });
+check("propuesta vacía se rechaza con mensaje", r.status === 422 && JSON.stringify(r.data).includes("proposal"), JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ articulationDetails: { investigacion: "A", docencia: "B" } }), ...personal() });
+check("dos articulaciones a la vez se rechazan", r.status === 422 && JSON.stringify(r.data).includes("articulationDetails"), JSON.stringify(r.data).slice(0, 200));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ modality: "" }), ...personal() });
 check("Unidad de Titulación sin modalidad se rechaza", r.status === 422 && JSON.stringify(r.data).includes("modality"), JSON.stringify(r.data).slice(0, 200));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal({ hasNee: undefined }) });

@@ -392,8 +392,10 @@ class PatPdf {
 
     this.font("bold", 9.5);
     doc.text("Cuál /es:", x0 + leftW + DATA_PAD, this.y + 4.6);
+    // Se mide antes de elegir la fuente: measure() cambia la fuente activa.
+    const detailX = x0 + leftW + DATA_PAD + this.measure("Cuál /es: ", "bold", 9.5);
     this.font(member.hasNee && member.neeDetail ? "normal" : "bold", 9.5);
-    this.textLines(detail, x0 + leftW + DATA_PAD + this.measure("Cuál /es: ", "bold", 9.5), this.y + 4.6, 4);
+    this.textLines(detail, detailX, this.y + 4.6, 4);
     this.y += height;
   }
 
