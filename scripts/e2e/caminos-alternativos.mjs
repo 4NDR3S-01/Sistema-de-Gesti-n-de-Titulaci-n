@@ -35,7 +35,7 @@ const proposal = (extra = {}) => ({
   articulationDetails: {},
   ...extra,
 });
-const personal = { level: "Noveno nivel", parallel: "B", birthDate: "2000-01-10", nationality: "Ecuatoriana", maritalStatus: "Casado/a", province: "Manabí", canton: "Portoviejo", hasDisability: false, disabilities: [], hasNee: false };
+const personal = { level: "Noveno", parallel: "B", birthDate: "2000-01-10", nationality: "Ecuatoriana", maritalStatus: "Casado/a", province: "Manabí", canton: "Portoviejo", hasDisability: false, disabilities: [], hasNee: false };
 
 const juan = await login("juan.perez@live.uleam.edu.ec", "student");
 const ana = await login("ana.zambrano@live.uleam.edu.ec", "student");

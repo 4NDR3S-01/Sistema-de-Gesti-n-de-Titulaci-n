@@ -7,14 +7,14 @@ describe("valores iniciales del formulario V3", () => {
     const member = {
       semester: 9,
       extra_data: {
-        level: "Noveno nivel",
+        level: "Noveno",
         disabilities: [{ type: "Visual", degree: 30 }],
         hasNee: true,
         neeDetail: "Dislexia",
       },
     } as unknown as PatMember;
     expect(personalFormValues(member)).toMatchObject({
-      level: "Noveno nivel",
+      level: "Noveno",
       hasDisability: "on",
       disability_Visual: "30",
       hasNee: "true",
@@ -23,7 +23,7 @@ describe("valores iniciales del formulario V3", () => {
   });
 
   it("deja sin responder la NEE de un registro anterior al V3", () => {
-    const member = { semester: 9, extra_data: { level: "Noveno nivel" } } as unknown as PatMember;
+    const member = { semester: 9, extra_data: { level: "Noveno" } } as unknown as PatMember;
     expect(personalFormValues(member).hasNee).toBe("");
   });
 

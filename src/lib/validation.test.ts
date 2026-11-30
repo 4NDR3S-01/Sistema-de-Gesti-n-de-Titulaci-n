@@ -78,9 +78,9 @@ describe("patProposalSchema V3", () => {
     expect(result.error?.flatten().fieldErrors.title).toBeDefined();
   });
 
-  it("exige línea de investigación con TIC", () => {
-    const result = patProposalSchema.safeParse(ticProposal({ researchLine: "" }));
-    expect(result.error?.flatten().fieldErrors.researchLine).toBeDefined();
+  it("la línea de investigación es opcional, pero debe ser una del formato", () => {
+    expect(patProposalSchema.safeParse(ticProposal({ researchLine: "" })).success).toBe(true);
+    expect(patProposalSchema.safeParse(ticProposal({ researchLine: "Otra línea" })).success).toBe(false);
   });
 
   it("la Unidad de Titulación exige lo mismo que el TIC", () => {
@@ -90,7 +90,6 @@ describe("patProposalSchema V3", () => {
     const errors = result.error?.flatten().fieldErrors;
     expect(errors?.modality).toBeDefined();
     expect(errors?.proposal).toBeDefined();
-    expect(errors?.researchLine).toBeDefined();
   });
 
   it("la Unidad de Titulación completa se acepta con sus articulaciones", () => {
@@ -110,7 +109,7 @@ describe("patProposalSchema V3", () => {
 });
 
 const personal = (overrides: Record<string, unknown> = {}) => ({
-  level: "Octavo nivel",
+  level: "Octavo",
   parallel: "A",
   birthDate: "2000-05-10",
   nationality: "Ecuatoriana",

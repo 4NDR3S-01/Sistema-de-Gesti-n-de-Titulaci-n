@@ -164,6 +164,7 @@ export type Catalog = {
   modalities: string[];
   articulations: { value: string; label: string }[];
   researchLines: string[];
+  academicPeriods?: string[];
   levels: string[];
   parallels: string[];
   maritalStatuses: string[];

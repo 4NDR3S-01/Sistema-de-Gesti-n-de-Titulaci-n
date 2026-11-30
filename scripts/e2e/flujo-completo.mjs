@@ -58,7 +58,7 @@ const proposal = (extra = {}) => ({
   ...extra,
 });
 const personal = (extra = {}) => ({
-  level: "Noveno nivel",
+  level: "Noveno",
   parallel: "A",
   birthDate: "2001-04-02",
   nationality: "Ecuatoriana",

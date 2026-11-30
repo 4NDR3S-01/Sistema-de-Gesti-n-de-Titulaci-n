@@ -115,7 +115,7 @@ export function MemberRow({
   isYou?: boolean;
   signedByScan?: boolean;
 }) {
-  const name = `${member.name} ${member.lastname}`;
+  const name = `${member.lastname} ${member.name}`;
   const state = memberState(member, signedByScan);
   return (
     <li className="member-row">

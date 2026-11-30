@@ -1,5 +1,6 @@
 import { handler, ok, requireApiUser } from "@/lib/api/http";
 import {
+  academicPeriods,
   disabilityTypes,
   ecuadorProvinces,
   maritalStatuses,
@@ -20,6 +21,7 @@ export const GET = handler(async (request: Request) => {
     modalities: patModalities,
     articulations: patArticulations,
     researchLines: patResearchLines,
+    academicPeriods: academicPeriods(),
     levels: patLevels,
     parallels: patParallels,
     maritalStatuses,

@@ -29,7 +29,7 @@ export function countWords(text: string | null | undefined): number {
 }
 
 export const patModalities = [
-  "Escritura de Artículo Científico o Capítulo de Libro",
+  "Artículo científico",
   "Sistematización de experiencias",
   "Desarrollo o Implementación de proceso, producto, servicio, patente, software.",
 ] as const;
@@ -57,13 +57,17 @@ export const patArticulations = [
 
 export type PatArticulation = (typeof patArticulations)[number]["value"];
 
-export const patLevels = [
-  "Séptimo nivel",
-  "Octavo nivel",
-  "Noveno nivel",
-  "Décimo nivel",
-  "Egresado/a",
-] as const;
+export const patLevels = ["Séptimo", "Octavo", "Noveno", "Décimo", "Egresado/a"] as const;
+
+/** Periodos académicos AAAA-1 / AAAA-2, del más reciente al más antiguo (los últimos 12 años). */
+export function academicPeriods(now = new Date()): string[] {
+  const year = now.getFullYear();
+  const periods: string[] = [];
+  for (let y = year; y > year - 12; y--) periods.push(`${y}-2`, `${y}-1`);
+  return periods;
+}
+
+export const ACADEMIC_PERIOD_PATTERN = /^\d{4}-[12]$/;
 
 export const patParallels = ["A", "B", "C", "D", "Único"] as const;
 
@@ -96,6 +100,7 @@ export const ecuadorProvinces = [
 export type Disability = { type: string; degree: number };
 
 export type PatExtraData = {
+  academicPeriod?: string;
   level?: string;
   parallel?: string;
   birthDate?: string;
