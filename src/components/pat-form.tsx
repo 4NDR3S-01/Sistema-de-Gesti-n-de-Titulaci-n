@@ -258,7 +258,26 @@ const proposalGuide = [
   "Cronograma inicial",
 ];
 
-function WordCounter({ count, min, max, id }: { count: number; min?: number; max: number; id: string }) {
+function WordCounter({
+  count,
+  min,
+  max,
+  id,
+  suggested = false,
+}: {
+  count: number;
+  min?: number;
+  max: number;
+  id: string;
+  suggested?: boolean;
+}) {
+  if (suggested) {
+    return (
+      <span id={id} className="counter field-full tabular" aria-live="polite">
+        {count.toLocaleString("es-EC")} palabras · sugerencia: {(min ?? 0).toLocaleString("es-EC")}–{max.toLocaleString("es-EC")}
+      </span>
+    );
+  }
   const tone = count > max ? " is-over" : min && count > 0 && count < min ? " is-short" : count >= (min ?? 1) ? " is-ok" : "";
   return (
     <span id={id} className={`counter field-full tabular${tone}`} aria-live="polite">
@@ -280,6 +299,11 @@ function ProposalFields({
   const [approval, setApproval] = useState(value("approvalOption") || TIC_OPTION);
   const [titleWords, setTitleWords] = useState(countWords(value("title")));
   const [proposalWords, setProposalWords] = useState(countWords(value("proposal")));
+  // Solo se permite marcar una articulación; no se pide nombre.
+  const legacyArticulation = patArticulations.find((option) => value(`articulation_${option.value}`));
+  const [articulationType, setArticulationType] = useState(
+    value("articulationType") || legacyArticulation?.value || "",
+  );
 
   return (
     <div className="form-grid">
@@ -350,7 +374,14 @@ function ProposalFields({
               <p className="field-hint">Debe evidenciar pertinencia y viabilidad, con relación entre problema, objetivos y resultado.</p>
             </div>
           </details>
-          <Field label="Propuesta del trabajo de titulación" name="proposal" error={errors.proposal} className="field-full" required>
+          <Field
+            label="Propuesta del trabajo de titulación"
+            name="proposal"
+            error={errors.proposal}
+            className="field-full"
+            hint={`Sin límite de palabras. Se sugiere entre ${PROPOSAL_MIN_WORDS} y ${PROPOSAL_MAX_WORDS.toLocaleString("es-EC")}.`}
+            required
+          >
             <textarea
               id="proposal"
               name="proposal"
@@ -361,7 +392,13 @@ function ProposalFields({
               required
             />
           </Field>
-          <WordCounter id="proposal-counter" count={proposalWords} min={PROPOSAL_MIN_WORDS} max={PROPOSAL_MAX_WORDS} />
+          <WordCounter
+            id="proposal-counter"
+            count={proposalWords}
+            min={PROPOSAL_MIN_WORDS}
+            max={PROPOSAL_MAX_WORDS}
+            suggested
+          />
 
           <div className={`field field-full${errors.researchLine?.length ? " has-error" : ""}`} role="radiogroup" aria-labelledby="line-label">
             <span className="field-label" id="line-label">
@@ -384,21 +421,34 @@ function ProposalFields({
           </div>
 
           <div className="field field-full">
-            <span className="field-label">Articulación con funciones sustantivas <span className="text-muted">(opcional)</span></span>
-            <span className="field-hint">Escribe el nombre del proyecto o asignatura con que se articula. Deja vacío lo que no aplique.</span>
+            <span className="field-label" id="articulation-label">
+              Articulación con funciones sustantivas <span className="text-muted">(opcional)</span>
+            </span>
+            <span className="field-hint">
+              Marca una sola opción. Si no aplica, déjalo sin marcar.
+            </span>
+            <div className="choice-list" role="group" aria-labelledby="articulation-label">
+              {patArticulations.map((option) => {
+                const checked = articulationType === option.value;
+                return (
+                  <label className="choice" key={option.value}>
+                    <input
+                      type="checkbox"
+                      name="articulationType"
+                      value={option.value}
+                      checked={checked}
+                      onChange={(event) => setArticulationType(event.target.checked ? option.value : "")}
+                    />
+                    <span>
+                      <strong>{option.label}</strong>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {errors.articulationType?.length ? <span className="field-error">{errors.articulationType[0]}</span> : null}
+            {errors.articulationDetails?.length ? <span className="field-error">{errors.articulationDetails[0]}</span> : null}
           </div>
-          {patArticulations.map((option) => (
-            <Field
-              key={option.value}
-              label={option.label}
-              name={`articulation_${option.value}`}
-              error={errors.articulationDetails}
-              className="field-full"
-            >
-              <input id={`articulation_${option.value}`} name={`articulation_${option.value}`} defaultValue={value(`articulation_${option.value}`)} maxLength={200} placeholder="Nombre del proyecto o asignatura" />
-            </Field>
-          ))}
-
       <div className="field field-full" role="radiogroup" aria-labelledby="participation-label">
         <span className="field-label" id="participation-label">
           Mecanismo de desarrollo y presentación <span className="field-required" aria-hidden="true">*</span>
