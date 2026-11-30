@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ArticulationDetails } from "@/lib/pat-options";
+import type { ArticulationDetails, ArticulationKey } from "@/lib/pat-options";
 import { formResult, type FormState } from "@/lib/form-state";
 import {
   ageFrom,
@@ -7,14 +7,13 @@ import {
   ecuadorProvinces,
   maritalStatuses,
   patApprovalOptions,
+  patArticulations,
   patLevels,
   patModalities,
   ACADEMIC_PERIOD_PATTERN,
   patParallels,
   patResearchLines,
   countWords,
-  PROPOSAL_MAX_WORDS,
-  PROPOSAL_MIN_WORDS,
   TITLE_MAX_WORDS,
 } from "@/lib/pat-options";
 import { ALLOWED_EMAIL_DOMAINS, emailDomain, STUDENT_EMAIL_DOMAIN } from "@/lib/institution";
@@ -346,6 +345,7 @@ export const patPersonalSchema = z
 export type PatPersonalInput = z.infer<typeof patPersonalSchema>;
 
 const articulationText = optionalText(200, "La articulación");
+const articulationKeys = patArticulations.map((option) => option.value) as [ArticulationKey, ...ArticulationKey[]];
 
 /** Propuesta compartida por los integrantes (formato PAT-04-F-002 V3). */
 export const patProposalSchema = z
@@ -364,11 +364,23 @@ export const patProposalSchema = z
         .max(255, "El título no puede superar 255 caracteres.")
         .refine((value) => countWords(value) <= TITLE_MAX_WORDS, `El título no puede superar ${TITLE_MAX_WORDS} palabras.`),
     ),
-    proposal: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+    proposal: z.preprocess(
+      emptyToUndefined,
+      z
+        .string({ required_error: "Escribe la propuesta del trabajo de titulación." })
+        .trim()
+        .min(1, "Escribe la propuesta del trabajo de titulación."),
+    ),
     researchLine: z.preprocess(
       emptyToUndefined,
       z.enum(patResearchLines, { errorMap: () => ({ message: "Selecciona la línea de investigación." }) }).optional(),
     ),
+    // El formulario web y la app envían la opción marcada; el detalle se guarda como selección.
+    articulationType: z.preprocess(
+      emptyToUndefined,
+      z.enum(articulationKeys, { errorMap: () => ({ message: "Selecciona una opción de articulación válida." }) }).optional(),
+    ),
+    // La app y la API también pueden enviar el objeto completo.
     articulationDetails: z
       .object({ investigacion: articulationText, vinculacion: articulationText, docencia: articulationText })
       .default({}),
@@ -376,19 +388,20 @@ export const patProposalSchema = z
   .superRefine((data, ctx) => {
     // Ambas opciones (TIC y Unidad de Titulación) se llenan igual.
     if (!data.modality) ctx.addIssue({ code: "custom", path: ["modality"], message: "Selecciona la modalidad." });
-    const total = countWords(data.proposal);
-    if (total < PROPOSAL_MIN_WORDS || total > PROPOSAL_MAX_WORDS) {
+    if (!data.articulationType && Object.values(data.articulationDetails).filter(Boolean).length > 1) {
       ctx.addIssue({
         code: "custom",
-        path: ["proposal"],
-        message: `La propuesta debe tener entre ${PROPOSAL_MIN_WORDS} y ${PROPOSAL_MAX_WORDS} palabras (lleva ${total}).`,
+        path: ["articulationDetails"],
+        message: "Selecciona solo una opción de articulación.",
       });
     }
   })
   .transform((data) => {
-    const articulationDetails = Object.fromEntries(
-      Object.entries(data.articulationDetails).filter(([, value]) => Boolean(value)),
-    ) as ArticulationDetails;
+    const articulationDetails = data.articulationType
+      ? ({ [data.articulationType]: "Sí" } as ArticulationDetails)
+      : (Object.fromEntries(
+          Object.entries(data.articulationDetails).filter(([, value]) => Boolean(value)),
+        ) as ArticulationDetails);
     return { ...data, articulationDetails };
   });
 

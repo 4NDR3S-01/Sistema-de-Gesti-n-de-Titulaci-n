@@ -77,8 +77,10 @@ describe("proposalComplete", () => {
     expect(proposalComplete(ticProposal)).toBe(true);
   });
 
-  it("una propuesta TIC corta no está lista; sin línea de investigación sí", () => {
-    expect(proposalComplete({ ...ticProposal, problem: words(50) })).toBe(false);
+  it("una propuesta con cualquier cantidad de palabras está lista; sin línea de investigación sí", () => {
+    expect(proposalComplete({ ...ticProposal, problem: words(50) })).toBe(true);
+    expect(proposalComplete({ ...ticProposal, problem: words(1) })).toBe(true);
+    expect(proposalComplete({ ...ticProposal, problem: "" })).toBe(false);
     expect(proposalComplete({ ...ticProposal, research_line: null })).toBe(true);
   });
 
@@ -94,7 +96,7 @@ describe("proposalComplete", () => {
       participationType: "INDIVIDUAL",
       members: [member("Ana")],
       hasScan: false,
-      proposal: { ...ticProposal, problem: "Problemática antigua de unas pocas palabras", research_line: null },
+      proposal: { ...ticProposal, problem: null, research_line: null },
     });
     expect(requirements.find((item) => item.key === "proposal")?.done).toBe(false);
     expect(canSubmit(requirements)).toBe(false);

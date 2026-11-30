@@ -1,9 +1,6 @@
 import {
-  countWords,
   patApprovalOptions,
   patResearchLines,
-  PROPOSAL_MAX_WORDS,
-  PROPOSAL_MIN_WORDS,
   type PatExtraData,
 } from "@/lib/pat-options";
 
@@ -40,13 +37,11 @@ export type ProposalLike = {
 export function proposalComplete(r: ProposalLike): boolean {
   if (!r.title?.trim()) return false;
   if (!patApprovalOptions.includes(r.approval_option as (typeof patApprovalOptions)[number])) return false;
-  const words = countWords(r.problem);
   return (
     Boolean(r.modality) &&
     // La línea de investigación es opcional, pero si se eligió debe ser una del formato.
     (!r.research_line || patResearchLines.includes(r.research_line as (typeof patResearchLines)[number])) &&
-    words >= PROPOSAL_MIN_WORDS &&
-    words <= PROPOSAL_MAX_WORDS
+    Boolean(r.problem?.trim())
   );
 }
 
