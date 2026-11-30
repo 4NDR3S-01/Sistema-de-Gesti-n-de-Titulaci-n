@@ -32,7 +32,7 @@ export function patDocumentData(detail: PatDetail, { withSignatures = true } = {
       .filter((member) => member.status === "ACCEPTED")
       .map((member) => ({
         ...member.extra_data,
-        fullName: `${member.name} ${member.lastname}`,
+        fullName: `${member.lastname} ${member.name}`, // El formato pide apellidos y nombres, en ese orden.
         cedula: member.cedula ?? "",
         sex: member.sex ? sexLabel[member.sex] ?? member.sex : "",
         faculty: member.faculty,

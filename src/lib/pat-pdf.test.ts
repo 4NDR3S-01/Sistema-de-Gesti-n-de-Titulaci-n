@@ -12,7 +12,7 @@ const member: PatDocumentMember = {
   personalEmail: "ana@example.com",
   phone: "0991234567",
   landline: "",
-  level: "Noveno nivel",
+  level: "Noveno",
   parallel: "A",
   birthDate: "2001-04-02",
   nationality: "Ecuatoriana",
@@ -29,7 +29,7 @@ const base: PatDocumentData = {
   version: "28/11/26",
   participationType: "INDIVIDUAL",
   approvalOption: "Trabajo de Integración Curricular",
-  modality: "Proyectos de investigación",
+  modality: "Sistematización de experiencias",
   requestedTutor: "Ing. Paola Vaca",
   requestedTutorTitle: "Magister en Agronegocios",
   title: "Harina de cascara de platano en galletas",
@@ -47,23 +47,55 @@ describe("buildPatPdf V3", () => {
     const text = pdfText(base);
     expect(text).toContain("palabra1099");
     expect(text).toContain("Salud y Calidad de Vida");
-    expect(text).toContain("Proyecto Agrovida");
+    expect(text).toContain("Docencia");
     expect(text).toContain("Magister en Agronegocios");
   });
 
   it("imprime las discapacidades con su grado y las NEE", () => {
     const text = pdfText(base);
     expect(text).toContain("Psicosocial");
-    expect(text).toContain("35 %");
+    expect(text).toContain("(35)");
     expect(text).toContain("Dislexia");
   });
 
-  it("con Unidad de Titulación imprime la misma información", () => {
+  it("con Unidad de Titulación imprime la misma información en la fila 1", () => {
     const text = pdfText({ ...base, approvalOption: "Unidad de Titulación" });
+    expect(text).toContain("Unidad de Titulaci");
     expect(text).toContain("palabra1099");
-    expect(text).toContain("Proyecto Agrovida");
-    expect(text).toContain("Proyectos de investigaci");
+    expect(text).toContain("Sistematizaci");
     expect(text).not.toContain("No aplica");
+  });
+
+  it("la fila 2 es siempre el Examen de carácter complexivo con No Aplica", () => {
+    for (const approvalOption of ["Trabajo de Integración Curricular", "Unidad de Titulación"]) {
+      const text = pdfText({ ...base, approvalOption });
+      expect(text).toContain("Examen de car");
+      expect(text).toContain("No Aplica.");
+    }
+  });
+
+  it("en pareja nombra al otro estudiante en cada copia", () => {
+    const text = pdfText({ ...base, participationType: "GRUPAL", members: [member, { ...member, fullName: "Luis Mero Cede\u00f1o" }] });
+    expect(text).toContain("Grupal con Luis Mero");
+    expect(text).toContain("Grupal con Ana P");
+  });
+
+  it("imprime la cabecera VERSIÓN 3 y la nota del título del tutor", () => {
+    const text = pdfText(base);
+    expect(text).toContain("VERSI");
+    expect(text).not.toContain("REVISI");
+    expect(text).not.toContain("Puede consultar el t");
+  });
+
+  it("imprime los datos informativos como el modelo", () => {
+    const text = pdfText({ ...base, members: [{ ...member, academicPeriod: "2017-1", level: "Octavo nivel" }] });
+    expect(text).toContain("(2017-1)");
+    expect(text).toContain("(Octavo)");
+    expect(text).not.toContain("Octavo nivel");
+    expect(text).toContain("2 de abril del 2001");
+    expect(text).toContain("(Soltera)");
+    expect(text).toContain("(N/A)");
+    expect(text).toContain("Sexo / Genero:");
   });
 
   it("ya no imprime el certificado de votación", () => {

@@ -9,6 +9,7 @@ import {
   patApprovalOptions,
   patLevels,
   patModalities,
+  ACADEMIC_PERIOD_PATTERN,
   patParallels,
   patResearchLines,
   countWords,
@@ -262,6 +263,11 @@ const oneOf = <T extends readonly [string, ...string[]]>(values: T, message: str
 /** Datos informativos del formato que completa cada integrante. */
 export const patPersonalSchema = z
   .object({
+    // Opcional en el servidor para no rechazar versiones anteriores de la app; la web lo pide.
+    academicPeriod: z.preprocess(
+      emptyToUndefined,
+      z.string().regex(ACADEMIC_PERIOD_PATTERN, "Selecciona el periodo académico.").optional(),
+    ),
     level: oneOf(patLevels, "Selecciona tu nivel."),
     parallel: oneOf(patParallels, "Selecciona tu paralelo."),
     birthDate: z.preprocess(
@@ -370,9 +376,6 @@ export const patProposalSchema = z
   .superRefine((data, ctx) => {
     // Ambas opciones (TIC y Unidad de Titulación) se llenan igual.
     if (!data.modality) ctx.addIssue({ code: "custom", path: ["modality"], message: "Selecciona la modalidad." });
-    if (!data.researchLine) {
-      ctx.addIssue({ code: "custom", path: ["researchLine"], message: "Selecciona la línea de investigación." });
-    }
     const total = countWords(data.proposal);
     if (total < PROPOSAL_MIN_WORDS || total > PROPOSAL_MAX_WORDS) {
       ctx.addIssue({
