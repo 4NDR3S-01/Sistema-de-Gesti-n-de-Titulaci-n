@@ -50,9 +50,7 @@ describe("valores iniciales del formulario V3", () => {
       title: "Tema",
       proposal: "Propuesta",
       researchLine: "Salud y Calidad de Vida",
-      articulation_investigacion: "",
-      articulation_vinculacion: "Proyecto B",
-      articulation_docencia: "",
+      articulationType: "vinculacion",
     });
   });
 });

@@ -60,7 +60,6 @@ export function ProposalFields({
 }) {
   const titleWords = countWords(values.title);
   const proposalWords = countWords(values.proposal);
-  const proposalOk = proposalWords >= 800 && proposalWords <= 1200;
 
   return (
     <View style={{ gap: 16 }}>
@@ -103,7 +102,7 @@ export function ProposalFields({
             label="Propuesta del trabajo de titulación"
             required
             error={err(errors, "proposal")}
-            hint={`${proposalGuide} ${proposalWords} de 800–1.200 palabras${proposalOk ? " ✓" : ""}.`}
+            hint={`${proposalGuide} Llevas ${proposalWords} palabras. Sugerencia: 800–1.200, sin límite.`}
           >
             <Input value={values.proposal ?? ""} onChangeText={(v) => set("proposal", v)} multiline style={{ minHeight: 220 }} invalid={Boolean(err(errors, "proposal"))} />
           </Field>
@@ -112,15 +111,31 @@ export function ProposalFields({
             <Select title="Línea de investigación" value={values.researchLine ?? ""} options={catalog.researchLines} onChange={(v) => set("researchLine", v)} invalid={Boolean(err(errors, "researchLine"))} />
           </Field>
 
-          <View style={{ gap: 4 }}>
+          <View style={{ gap: 8 }}>
             <T variant="label">Articulación con funciones sustantivas (opcional)</T>
-            <T variant="small">Escribe el proyecto o asignatura con que se articula. Deja vacío lo que no aplique.</T>
+            <T variant="small">Marca una sola opción. Si no aplica, déjalo sin marcar.</T>
+            {catalog.articulations.map((option) => {
+              const selected = values.articulationType === option.value;
+              return (
+                <Choice
+                  key={option.value}
+                  selected={selected}
+                  onPress={() => set("articulationType", selected ? "" : option.value)}
+                  title={option.label}
+                />
+              );
+            })}
+            {err(errors, "articulationType") ? (
+              <T variant="small" color={colors.danger}>
+                {err(errors, "articulationType")}
+              </T>
+            ) : null}
+            {err(errors, "articulationDetails") ? (
+              <T variant="small" color={colors.danger}>
+                {err(errors, "articulationDetails")}
+              </T>
+            ) : null}
           </View>
-          {catalog.articulations.map((option) => (
-            <Field key={option.value} label={option.label} error={err(errors, "articulationDetails")}>
-              <Input value={values[`articulation_${option.value}`] ?? ""} onChangeText={(v) => set(`articulation_${option.value}`, v)} maxLength={200} />
-            </Field>
-          ))}
       </>
 
       <View style={{ gap: 8 }}>

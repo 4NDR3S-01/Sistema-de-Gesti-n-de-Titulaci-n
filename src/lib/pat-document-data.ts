@@ -50,6 +50,7 @@ export function patDocumentData(detail: PatDetail, { withSignatures = true } = {
 export function proposalFormValues(detail: PatDetail): Record<string, string> {
   const r = detail.registration;
   const details = r.articulation_details ?? {};
+  const selected = patArticulations.find(({ value }) => details[value]);
   return {
     approvalOption: r.approval_option,
     modality: r.modality ?? "",
@@ -59,7 +60,7 @@ export function proposalFormValues(detail: PatDetail): Record<string, string> {
     title: r.title,
     proposal: r.problem ?? "",
     researchLine: r.research_line ?? "",
-    ...Object.fromEntries(patArticulations.map(({ value }) => [`articulation_${value}`, details[value] ?? ""])),
+    articulationType: selected?.value ?? "",
   };
 }
 

@@ -19,7 +19,7 @@ export const patResearchLines = [
   "Salud y Calidad de Vida",
 ] as const;
 
-/** Límites del formato. */
+/** Límites del formato. El rango de la propuesta es solo una sugerencia. */
 export const TITLE_MAX_WORDS = 12;
 export const PROPOSAL_MIN_WORDS = 800;
 export const PROPOSAL_MAX_WORDS = 1200;
