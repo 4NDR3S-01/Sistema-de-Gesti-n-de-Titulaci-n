@@ -6,6 +6,7 @@ import { ChevronRight, GraduationCap, NotebookPen, Save, Users, User } from "luc
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import {
+  academicPeriods,
   ageFrom,
   countWords,
   disabilityTypes,
@@ -79,6 +80,11 @@ function PersonalFields({
 
   return (
     <div className="form-grid">
+      <Field label="Periodo académico" name="academicPeriod" error={errors.academicPeriod} required>
+        <select id="academicPeriod" name="academicPeriod" defaultValue={value("academicPeriod")} required>
+          <Options values={academicPeriods()} placeholder="Selecciona el periodo" />
+        </select>
+      </Field>
       <Field label="Nivel" name="level" error={errors.level} required>
         <select id="level" name="level" defaultValue={value("level")} required>
           <Options values={patLevels} placeholder="Selecciona tu nivel" />
@@ -359,9 +365,13 @@ function ProposalFields({
 
           <div className={`field field-full${errors.researchLine?.length ? " has-error" : ""}`} role="radiogroup" aria-labelledby="line-label">
             <span className="field-label" id="line-label">
-              Línea de investigación ULEAM <span className="field-required" aria-hidden="true">*</span>
+              Línea de investigación ULEAM <span className="text-muted">(opcional)</span>
             </span>
             <div className="choice-list">
+              <label className="choice">
+                <input type="radio" name="researchLine" value="" defaultChecked={!value("researchLine")} />
+                <span>Sin línea de investigación</span>
+              </label>
               {patResearchLines.map((line) => (
                 <label className="choice" key={line}>
                   <input type="radio" name="researchLine" value={line} defaultChecked={value("researchLine") === line} />
@@ -374,7 +384,7 @@ function ProposalFields({
           </div>
 
           <div className="field field-full">
-            <span className="field-label">Articulación con funciones sustantivas</span>
+            <span className="field-label">Articulación con funciones sustantivas <span className="text-muted">(opcional)</span></span>
             <span className="field-hint">Escribe el nombre del proyecto o asignatura con que se articula. Deja vacío lo que no aplique.</span>
           </div>
           {patArticulations.map((option) => (
@@ -385,7 +395,7 @@ function ProposalFields({
               error={errors.articulationDetails}
               className="field-full"
             >
-              <input id={`articulation_${option.value}`} name={`articulation_${option.value}`} defaultValue={value(`articulation_${option.value}`)} maxLength={200} />
+              <input id={`articulation_${option.value}`} name={`articulation_${option.value}`} defaultValue={value(`articulation_${option.value}`)} maxLength={200} placeholder="Nombre del proyecto o asignatura" />
             </Field>
           ))}
 

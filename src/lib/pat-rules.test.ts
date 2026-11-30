@@ -5,7 +5,7 @@ const words = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`).join("
 
 const ticProposal = {
   approval_option: "Trabajo de Integración Curricular",
-  modality: "Proyectos de investigación",
+  modality: "Sistematización de experiencias",
   title: "Sistema web para la gestión de titulación",
   problem: words(900),
   research_line: "Salud y Calidad de Vida",
@@ -77,9 +77,9 @@ describe("proposalComplete", () => {
     expect(proposalComplete(ticProposal)).toBe(true);
   });
 
-  it("una propuesta TIC corta o sin línea no está lista", () => {
+  it("una propuesta TIC corta no está lista; sin línea de investigación sí", () => {
     expect(proposalComplete({ ...ticProposal, problem: words(50) })).toBe(false);
-    expect(proposalComplete({ ...ticProposal, research_line: null })).toBe(false);
+    expect(proposalComplete({ ...ticProposal, research_line: null })).toBe(true);
   });
 
   it("Unidad de Titulación exige lo mismo que el TIC", () => {

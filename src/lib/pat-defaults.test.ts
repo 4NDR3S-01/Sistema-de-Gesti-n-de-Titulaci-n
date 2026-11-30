@@ -6,13 +6,13 @@ describe("personalDefaults", () => {
     expect(personalDefaults(9, null)).toEqual({
       nationality: "Ecuatoriana",
       province: "Manabí",
-      level: "Noveno nivel",
+      level: "Noveno",
     });
   });
 
   it("reutiliza los datos guardados antes, pero el nivel sale de la ficha actual", () => {
     const saved = {
-      level: "Octavo nivel",
+      level: "Octavo",
       birthDate: "2001-05-04",
       canton: "Manta",
       parish: "",
@@ -22,7 +22,7 @@ describe("personalDefaults", () => {
     expect(personalDefaults(10, saved)).toEqual({
       nationality: "Ecuatoriana",
       province: "Manabí",
-      level: "Décimo nivel",
+      level: "Décimo",
       birthDate: "2001-05-04",
       canton: "Manta",
       disabilities: [{ type: "Visual", degree: 30 }],

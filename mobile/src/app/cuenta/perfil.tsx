@@ -62,11 +62,11 @@ export default function EditProfile() {
         <Field label="Cédula" required error={e("cedula")}>
           <Input value={form.values.cedula} onChangeText={(v) => form.set("cedula", v.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={10} invalid={Boolean(e("cedula"))} />
         </Field>
-        <Field label="Nombres" required error={e("name")}>
-          <Input value={form.values.name} onChangeText={(v) => form.set("name", v)} autoComplete="given-name" invalid={Boolean(e("name"))} />
-        </Field>
         <Field label="Apellidos" required error={e("lastname")}>
           <Input value={form.values.lastname} onChangeText={(v) => form.set("lastname", v)} autoComplete="family-name" invalid={Boolean(e("lastname"))} />
+        </Field>
+        <Field label="Nombres" required error={e("name")}>
+          <Input value={form.values.name} onChangeText={(v) => form.set("name", v)} autoComplete="given-name" invalid={Boolean(e("name"))} />
         </Field>
         <Field label="Sexo" required error={e("sex")}>
           <Select title="Sexo" value={form.values.sex} options={[{ value: "MASCULINO", label: "Masculino" }, { value: "FEMENINO", label: "Femenino" }]} onChange={(v) => form.set("sex", v)} invalid={Boolean(e("sex"))} />

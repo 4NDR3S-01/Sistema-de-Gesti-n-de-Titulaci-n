@@ -43,7 +43,8 @@ export function proposalComplete(r: ProposalLike): boolean {
   const words = countWords(r.problem);
   return (
     Boolean(r.modality) &&
-    patResearchLines.includes(r.research_line as (typeof patResearchLines)[number]) &&
+    // La línea de investigación es opcional, pero si se eligió debe ser una del formato.
+    (!r.research_line || patResearchLines.includes(r.research_line as (typeof patResearchLines)[number])) &&
     words >= PROPOSAL_MIN_WORDS &&
     words <= PROPOSAL_MAX_WORDS
   );

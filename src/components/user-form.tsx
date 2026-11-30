@@ -33,11 +33,11 @@ export function UserForm({
           <p>Nombre, correo de acceso y rol dentro del sistema.</p>
         </div>
         <div className="form-grid">
-          <Field label="Nombres" name="name" error={errors.name}>
-            <input id="name" name="name" defaultValue={value("name")} required maxLength={100} />
-          </Field>
           <Field label="Apellidos" name="lastname" error={errors.lastname}>
             <input id="lastname" name="lastname" defaultValue={value("lastname")} required maxLength={100} />
+          </Field>
+          <Field label="Nombres" name="name" error={errors.name}>
+            <input id="name" name="name" defaultValue={value("name")} required maxLength={100} />
           </Field>
           <Field label="Correo institucional" name="email" error={errors.email} hint="Cuenta @uleam.edu.ec del funcionario.">
             <input id="email" name="email" type="email" defaultValue={value("email")} required maxLength={150} placeholder="nombre.apellido@uleam.edu.ec" />
