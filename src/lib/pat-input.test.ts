@@ -15,6 +15,12 @@ describe("proposalInput", () => {
   it("ignora articulaciones en formato antiguo", () => {
     expect(proposalInput({ articulations: ["investigacion"] }).articulationDetails).toEqual({});
   });
+
+  it("conserva la opción de articulación del formulario web", () => {
+    const result = proposalInput({ articulationType: "vinculacion" });
+    expect(result.articulationDetails).toEqual({});
+    expect(result.articulationType).toBe("vinculacion");
+  });
 });
 
 describe("personalInput", () => {
