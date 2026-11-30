@@ -48,9 +48,12 @@ export function personalPayload(values: Values, disabilityTypes: string[]) {
 /** Valores del formulario al JSON que espera /api/v1/pat/proposal. */
 export function proposalPayload(values: Values) {
   const { approvalOption, modality, participationType, requestedTutor, requestedTutorTitle, title, proposal, researchLine } = values;
+  const legacyType = articulationKeys.find((key) => values[`articulation_${key}`]);
+  const articulationType = values.articulationType || legacyType || "";
   return {
     approvalOption, modality, participationType, requestedTutor, requestedTutorTitle, title, proposal, researchLine,
-    articulationDetails: Object.fromEntries(articulationKeys.map((key) => [key, values[`articulation_${key}`] ?? ""])),
+    articulationType,
+    articulationDetails: articulationType ? { [articulationType]: "Sí" } : {},
   };
 }
 
@@ -66,6 +69,7 @@ export function proposalValues(r: {
   research_line: string | null;
   articulation_details: Partial<Record<string, string>> | null;
 }): Values {
+  const selected = articulationKeys.find((key) => r.articulation_details?.[key]) ?? "";
   return {
     approvalOption: r.approval_option,
     modality: r.modality ?? "",
@@ -75,6 +79,6 @@ export function proposalValues(r: {
     title: r.title,
     proposal: r.problem ?? "",
     researchLine: r.research_line ?? "",
-    ...Object.fromEntries(articulationKeys.map((key) => [`articulation_${key}`, r.articulation_details?.[key] ?? ""])),
+    articulationType: selected,
   };
 }

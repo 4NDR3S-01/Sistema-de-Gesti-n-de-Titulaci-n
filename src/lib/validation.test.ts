@@ -63,14 +63,15 @@ describe("patProposalSchema V3", () => {
     expect(patProposalSchema.safeParse(ticProposal()).success).toBe(true);
   });
 
-  it("rechaza una propuesta TIC de 799 palabras", () => {
-    const result = patProposalSchema.safeParse(ticProposal({ proposal: words(799) }));
-    expect(result.success).toBe(false);
-    expect(result.error?.flatten().fieldErrors.proposal?.[0]).toContain("799");
+  it("acepta propuestas fuera del rango sugerido de palabras", () => {
+    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(799) })).success).toBe(true);
+    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(1201) })).success).toBe(true);
   });
 
-  it("rechaza una propuesta de más de 1.200 palabras", () => {
-    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(1201) })).success).toBe(false);
+  it("rechaza una propuesta vacía", () => {
+    const result = patProposalSchema.safeParse(ticProposal({ proposal: "   " }));
+    expect(result.success).toBe(false);
+    expect(result.error?.flatten().fieldErrors.proposal?.[0]).toContain("propuesta");
   });
 
   it("rechaza un título de 13 palabras", () => {
@@ -83,13 +84,21 @@ describe("patProposalSchema V3", () => {
     expect(patProposalSchema.safeParse(ticProposal({ researchLine: "Otra línea" })).success).toBe(false);
   });
 
-  it("la Unidad de Titulación exige lo mismo que el TIC", () => {
-    const result = patProposalSchema.safeParse(
-      ticProposal({ approvalOption: "Unidad de Titulación", modality: "", proposal: "corto", researchLine: "" }),
+  it("la Unidad de Titulación exige modalidad y propuesta, sin límite de palabras", () => {
+    const withoutModality = patProposalSchema.safeParse(
+      ticProposal({ approvalOption: "Unidad de Titulación", modality: "", researchLine: "" }),
     );
-    const errors = result.error?.flatten().fieldErrors;
-    expect(errors?.modality).toBeDefined();
-    expect(errors?.proposal).toBeDefined();
+    expect(withoutModality.error?.flatten().fieldErrors.modality).toBeDefined();
+    expect(
+      patProposalSchema.safeParse(
+        ticProposal({ approvalOption: "Unidad de Titulación", proposal: "" }),
+      ).success,
+    ).toBe(false);
+    expect(
+      patProposalSchema.safeParse(
+        ticProposal({ approvalOption: "Unidad de Titulación", proposal: "corto", researchLine: "" }),
+      ).success,
+    ).toBe(true);
   });
 
   it("la Unidad de Titulación completa se acepta con sus articulaciones", () => {
@@ -105,6 +114,36 @@ describe("patProposalSchema V3", () => {
   it("omite articulaciones vacías", () => {
     const result = patProposalSchema.safeParse(ticProposal({ articulationDetails: { investigacion: "  ", docencia: "Asignatura X" } }));
     expect(result.data?.articulationDetails).toEqual({ docencia: "Asignatura X" });
+  });
+
+  it("rechaza más de una articulación", () => {
+    const result = patProposalSchema.safeParse(
+      ticProposal({ articulationDetails: { investigacion: "Proyecto A", docencia: "Asignatura X" } }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.flatten().fieldErrors.articulationDetails?.[0]).toContain("solo una");
+  });
+
+  it("acepta la articulación marcada y guarda la selección", () => {
+    const result = patProposalSchema.safeParse(
+      ticProposal({
+        articulationType: "vinculacion",
+        articulationDetails: {},
+      }),
+    );
+    expect(result.success).toBe(true);
+    expect(result.data?.articulationDetails).toEqual({ vinculacion: "Sí" });
+  });
+
+  it("la opción marcada reemplaza cualquier detalle anterior", () => {
+    const result = patProposalSchema.safeParse(
+      ticProposal({
+        articulationType: "docencia",
+        articulationDetails: { investigacion: "Proyecto anterior" },
+      }),
+    );
+    expect(result.success).toBe(true);
+    expect(result.data?.articulationDetails).toEqual({ docencia: "Sí" });
   });
 });
 
