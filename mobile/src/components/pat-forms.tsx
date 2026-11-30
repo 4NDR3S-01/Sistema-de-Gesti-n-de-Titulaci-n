@@ -108,12 +108,12 @@ export function ProposalFields({
             <Input value={values.proposal ?? ""} onChangeText={(v) => set("proposal", v)} multiline style={{ minHeight: 220 }} invalid={Boolean(err(errors, "proposal"))} />
           </Field>
 
-          <Field label="Línea de investigación ULEAM" required error={err(errors, "researchLine")} hint="La que guarde relación directa con tu tema.">
+          <Field label="Línea de investigación ULEAM (opcional)" error={err(errors, "researchLine")} hint="La que guarde relación directa con tu tema.">
             <Select title="Línea de investigación" value={values.researchLine ?? ""} options={catalog.researchLines} onChange={(v) => set("researchLine", v)} invalid={Boolean(err(errors, "researchLine"))} />
           </Field>
 
           <View style={{ gap: 4 }}>
-            <T variant="label">Articulación con funciones sustantivas</T>
+            <T variant="label">Articulación con funciones sustantivas (opcional)</T>
             <T variant="small">Escribe el proyecto o asignatura con que se articula. Deja vacío lo que no aplique.</T>
           </View>
           {catalog.articulations.map((option) => (
@@ -162,6 +162,9 @@ export function PersonalFields({ catalog, values, set, errors }: { catalog: Cata
 
   return (
     <View style={{ gap: 16 }}>
+      <Field label="Periodo académico" required error={err(errors, "academicPeriod")}>
+        <Select title="Periodo académico" value={values.academicPeriod ?? ""} options={catalog.academicPeriods ?? []} onChange={(v) => set("academicPeriod", v)} placeholder="Elegir" invalid={Boolean(err(errors, "academicPeriod"))} />
+      </Field>
       <View style={{ flexDirection: "row", gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Field label="Nivel" required error={err(errors, "level")}>

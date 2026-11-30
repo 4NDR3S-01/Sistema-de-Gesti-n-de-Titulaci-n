@@ -31,9 +31,9 @@ export function personalValues(extra: Record<string, unknown> | null | undefined
 /** Valores del formulario al JSON que espera /api/v1/pat/personal. */
 export function personalPayload(values: Values, disabilityTypes: string[]) {
   const hasDisability = values.hasDisability === "true";
-  const { hasNee, neeDetail, level, parallel, birthDate, nationality, maritalStatus, province, canton, parish } = values;
+  const { hasNee, neeDetail, academicPeriod, level, parallel, birthDate, nationality, maritalStatus, province, canton, parish } = values;
   return {
-    level, parallel, birthDate, nationality, maritalStatus, province, canton, parish,
+    academicPeriod, level, parallel, birthDate, nationality, maritalStatus, province, canton, parish,
     hasDisability,
     disabilities: hasDisability
       ? disabilityTypes

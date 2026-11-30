@@ -57,11 +57,11 @@ function PersonalFields({
         <Field label="Cédula" name="cedula" error={errors.cedula} hint="10 dígitos, sin guiones." required>
           <input id="cedula" name="cedula" defaultValue={value("cedula")} required inputMode="numeric" pattern="\d{10}" maxLength={10} />
         </Field>
-        <Field label="Nombres" name="name" error={errors.name} required>
-          <input id="name" name="name" defaultValue={value("name")} required maxLength={100} autoComplete="given-name" />
-        </Field>
-        <Field label="Apellidos" name="lastname" error={errors.lastname} required>
+        <Field label="Apellidos" name="lastname" error={errors.lastname} hint="Primero los apellidos (ej.: Pérez Loor)." required>
           <input id="lastname" name="lastname" defaultValue={value("lastname")} required maxLength={100} autoComplete="family-name" />
+        </Field>
+        <Field label="Nombres" name="name" error={errors.name} hint="Luego los nombres (ej.: Ana María)." required>
+          <input id="name" name="name" defaultValue={value("name")} required maxLength={100} autoComplete="given-name" />
         </Field>
         <Field
           label="Correo institucional"

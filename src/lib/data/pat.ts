@@ -363,6 +363,7 @@ async function resetSignatures(client: PoolClient, registrationId: number, actor
 
 function personalData(data: PatPersonalInput): PatExtraData {
   return {
+    academicPeriod: data.academicPeriod,
     level: data.level,
     parallel: data.parallel,
     birthDate: data.birthDate,

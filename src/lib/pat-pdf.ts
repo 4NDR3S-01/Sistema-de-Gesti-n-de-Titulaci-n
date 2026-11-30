@@ -35,31 +35,50 @@ function logo(): string {
   return logoCache;
 }
 
-/** Fecha ISO AAAA-MM-DD a DD/MM/AAAA. */
+const MONTHS = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** Fecha ISO AAAA-MM-DD como en el formato: «10 de agosto del 2003». */
 function formatDate(value?: string | null): string {
   if (!value) return "";
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
+  if (!match) return value;
+  const month = MONTHS[Number(match[2]) - 1];
+  return month ? `${Number(match[3])} de ${month} del ${match[1]}` : value;
 }
+
+/** «Soltero/a» → «Soltera» o «Soltero» según el sexo. */
+function genderedStatus(status: string | undefined, sex: string): string {
+  if (!status) return "";
+  if (!status.includes("o/a")) return status;
+  if (sex === "Femenino") return status.replace("o/a", "a");
+  if (sex === "Masculino") return status.replace("o/a", "o");
+  return status;
+}
+
+/** El nivel se imprime sin la palabra «nivel» (registros antiguos la traían). */
+const levelText = (level?: string) => (level ?? "").replace(/ nivel$/i, "");
 
 /** Etiqueta y valor que comparten una misma celda (etiqueta en negrita). */
 type DataCell = {
   label: string;
   value: string;
   w: number;
-  labelSize?: number;
-  valueSize?: number;
-  valueBold?: boolean;
-  padX?: number;
+  minHeight?: number;
 };
 
 type PreparedCell = DataCell & {
   labelWidth: number;
-  labelSize: number;
   valueLines: string[];
-  valueSize: number;
+  /** El valor no cabe junto a la etiqueta y va en la línea siguiente. */
+  below: boolean;
   rowHeight: number;
 };
+
+const DATA_SIZE = 10;
+const DATA_LINE = 4.3;
 
 type ApprovalCell = {
   text: string;
@@ -145,7 +164,7 @@ class PatPdf {
 
     this.font("bold", 9);
     doc.text("CÓDIGO: PAT-04-F-002", codeX + 2.1, y + 7.9);
-    doc.text("REVISIÓN:   3", codeX + 2.1, y + 16.1);
+    doc.text("VERSIÓN:   3", codeX + 2.1, y + 16.1);
 
     this.y = y + HEADER_H;
   }
@@ -170,36 +189,23 @@ class PatPdf {
   /* ------------------------------------------------------- Datos personales */
 
   private prepareDataCell(cell: DataCell): PreparedCell {
-    const padX = cell.padX ?? DATA_PAD;
-    const labelSize = Math.min(cell.labelSize ?? 10, 10);
-    const labelWidth = this.measure(cell.label, "bold", labelSize);
-    const available = Math.max(8, cell.w - padX * 2 - labelWidth - 1.4);
-
-    let valueSize = cell.valueSize ?? 10;
+    const labelWidth = cell.label ? this.measure(cell.label, "bold", DATA_SIZE) : 0;
+    const inline = cell.w - DATA_PAD * 2 - (cell.label ? labelWidth + 1.4 : 0);
+    const full = cell.w - DATA_PAD * 2;
     let valueLines: string[] = [];
+    let below = false;
     if (cell.value) {
-      let width = this.measure(cell.value, cell.valueBold ? "bold" : "normal", valueSize);
-      while (width > available && valueSize > 7) {
-        valueSize = Math.max(7, valueSize - 0.25);
-        width = this.measure(cell.value, cell.valueBold ? "bold" : "normal", valueSize);
-      }
-      if (width <= available) {
+      const width = this.measure(cell.value, "normal", DATA_SIZE);
+      if (width <= inline) {
         valueLines = [cell.value];
       } else {
-        valueSize = 7;
-        valueLines = this.wrap(cell.value, available, cell.valueBold ? "bold" : "normal", valueSize);
+        below = true;
+        valueLines = width <= full ? [cell.value] : this.wrap(cell.value, full, "normal", DATA_SIZE);
       }
     }
-    const rowHeight = Math.max(ROW_H, 2.5 + valueLines.length * LINE);
-
-    return {
-      ...cell,
-      labelSize,
-      labelWidth,
-      valueLines,
-      valueSize,
-      rowHeight,
-    };
+    const textH = below ? 4.8 + valueLines.length * DATA_LINE + 2 : ROW_H;
+    const rowHeight = Math.max(ROW_H, cell.minHeight ?? 0, textH);
+    return { ...cell, labelWidth, valueLines, below, rowHeight };
   }
 
   private dataRow(cells: DataCell[]) {
@@ -211,14 +217,18 @@ class PatPdf {
     doc.rect(MARGIN, y, CONTENT_W, height);
     let cellX = MARGIN;
     prepared.forEach((cell, index) => {
-      const padX = cell.padX ?? DATA_PAD;
       const baseline = y + 4.8;
-      this.font("bold", cell.labelSize);
-      doc.text(cell.label, cellX + padX, baseline);
+      if (cell.label) {
+        this.font("bold", DATA_SIZE);
+        doc.text(cell.label, cellX + DATA_PAD, baseline);
+      }
       if (cell.valueLines.length > 0) {
-        this.font(cell.valueBold ? "bold" : "normal", cell.valueSize);
-        const valueX = cellX + padX + cell.labelWidth + 1.4;
-        this.textLines(cell.valueLines, valueX, baseline, LINE);
+        this.font("normal", DATA_SIZE);
+        if (cell.below) {
+          this.textLines(cell.valueLines, cellX + DATA_PAD, baseline + DATA_LINE, DATA_LINE);
+        } else {
+          this.textLines(cell.valueLines, cellX + DATA_PAD + (cell.label ? cell.labelWidth + 1.4 : 0), baseline, DATA_LINE);
+        }
       }
       cellX += cell.w;
       if (index < prepared.length - 1) doc.line(cellX, y, cellX, y + height);
@@ -238,38 +248,44 @@ class PatPdf {
 
   private dataTable(member: PatDocumentMember) {
     const age = ageFrom(member.birthDate);
+    // Columnas del modelo: 66 / 52.5 / 56.5 mm (y 66 / 109 en las filas de dos celdas).
+    const [c1, c2, c3] = [66, 52.5, 56.5];
+    const rest = c2 + c3;
     this.dataHeader();
 
     this.dataRow([{ label: "Unidad Académica:", value: member.faculty, w: CONTENT_W }]);
     this.dataRow([{ label: "Carrera:", value: member.career, w: CONTENT_W }]);
     this.dataRow([{ label: "Apellidos y nombres del estudiante:", value: member.fullName, w: CONTENT_W }]);
     this.dataRow([
-      { label: "Periodo académico:", value: "", w: 60 },
-      { label: "Nivel:", value: member.level ?? "", w: 60 },
-      { label: "Paralelo:", value: member.parallel ?? "", w: 55 },
+      { label: "Periodo académico:", value: member.academicPeriod ?? "", w: c1 },
+      { label: "Nivel:", value: levelText(member.level), w: c2 },
+      { label: "Paralelo:", value: member.parallel ?? "", w: c3 },
     ]);
     this.dataRow([
-      { label: "Cédula de Ciudadanía / Pasaporte:", value: member.cedula, w: 95 },
-      { label: "Fecha de Nacimiento:", value: formatDate(member.birthDate), w: 80 },
+      { label: "Cédula de Ciudadanía / Pasaporte:", value: member.cedula, w: c1 },
+      { label: "Fecha de Nacimiento:", value: formatDate(member.birthDate), w: rest },
     ]);
     this.dataRow([
-      { label: "Edad:", value: age !== null ? String(age) : "", w: 50 },
-      { label: "Sexo / Género:", value: member.sex, w: 65 },
-      { label: "Nacionalidad:", value: member.nationality ?? "", w: 60 },
-    ]);
-    this.dataRow([{ label: "Estado Civil:", value: member.maritalStatus ?? "", w: CONTENT_W }]);
-    this.dataRow([
-      { label: "Provincia de residencia:", value: member.province ?? "", w: 60 },
-      { label: "Cantón de residencia:", value: member.canton ?? "", w: 56.5 },
-      { label: "Parroquia de residencia:", value: member.parish ?? "", w: 58.5 },
+      { label: "Edad:", value: age !== null ? String(age) : "", w: c1 },
+      { label: "Sexo / Genero:", value: member.sex, w: c2 },
+      { label: "Nacionalidad:", value: member.nationality ?? "", w: c3 },
     ]);
     this.dataRow([
-      { label: "1) Correo institucional:", value: member.institutionalEmail, w: 95 },
-      { label: "2) Correo personal:", value: member.personalEmail, w: 80 },
+      { label: "Estado Civil:", value: genderedStatus(member.maritalStatus, member.sex), w: c1 },
+      { label: "", value: "", w: rest },
     ]);
     this.dataRow([
-      { label: "Teléfono Celular:", value: member.phone, w: 80 },
-      { label: "Teléfono Convencional:", value: member.landline, w: 95 },
+      { label: "Provincia de residencia:", value: member.province ?? "", w: c1, minHeight: 12 },
+      { label: "Cantón de residencia:", value: member.canton ?? "", w: c2, minHeight: 12 },
+      { label: "Parroquia de residencia:", value: member.parish ?? "", w: c3, minHeight: 12 },
+    ]);
+    this.dataRow([
+      { label: "1) Correo institucional:", value: member.institutionalEmail, w: 90, minHeight: 12 },
+      { label: "2) Correo personal:", value: member.personalEmail, w: CONTENT_W - 90, minHeight: 12 },
+    ]);
+    this.dataRow([
+      { label: "Teléfono Celular:", value: member.phone, w: c1 },
+      { label: "Teléfono Convencional:", value: member.landline || "N/A", w: rest },
     ]);
   }
 
@@ -300,9 +316,11 @@ class PatPdf {
     const { doc } = this;
     const x0 = MARGIN;
     const y0 = this.y;
-    const leftW = 60;
-    const cellW = 57.5;
-    const rowH = 12;
+    const leftW = 66;
+    const cellW = (CONTENT_W - leftW) / 2;
+    const rowH = 12.5;
+    const boxW = 6;
+    const boxH = 4.6;
     const disabilities = member.disabilities ?? [];
     const totalH = rowH * 4;
     const rows: string[][] = [["Visual", "Física"], ["Auditiva", "Intelectual"], ["Psicosocial", "Lenguaje"], ["Múltiple"]];
@@ -313,23 +331,31 @@ class PatPdf {
       doc.line(x0 + leftW, y0 + index * rowH, x0 + CONTENT_W, y0 + index * rowH);
     }
 
-    this.font("bold", 9);
-    doc.text("¿Posee discapacidad?:", x0 + DATA_PAD, y0 + totalH / 2 - 1.5);
-    this.yesNo(x0 + DATA_PAD, y0 + totalH / 2 + 4, disabilities.length > 0);
+    this.font("bold", 9.5);
+    doc.text("¿Posee discapacidad?:", x0 + DATA_PAD, y0 + totalH / 2);
+    this.yesNo(x0 + DATA_PAD, y0 + totalH / 2 + 7, disabilities.length > 0);
 
     rows.forEach((row, index) => {
       const rowY = y0 + index * rowH;
-      if (row.length === 2) doc.line(x0 + leftW + cellW, rowY, x0 + leftW + cellW, rowY + rowH);
+      doc.line(x0 + leftW + cellW, rowY, x0 + leftW + cellW, rowY + rowH);
       row.forEach((type, column) => {
         const cellX = x0 + leftW + column * cellW;
         const found = disabilities.find((item) => item.type === type);
-        this.font("bold", 8);
-        doc.text(`${type}:`, cellX + DIS_PAD, rowY + 4.6);
-        this.checkBox(cellX + cellW - 8, rowY + 1.9, Boolean(found));
-        doc.text("Grado de Discapacidad %:", cellX + DIS_PAD, rowY + 9.6);
+        // Dos casillas apiladas: el tipo (X) y su grado (%).
+        const boxX = cellX + cellW - 3.5 - boxW;
+        const topY = rowY + (rowH - boxH * 2) / 2;
+        doc.rect(boxX, topY, boxW, boxH);
+        doc.rect(boxX, topY + boxH, boxW, boxH);
+        this.font("bold", 7.5);
+        doc.text(`${type}:`, cellX + DIS_PAD, topY + 3.2);
+        doc.text("Grado de Discapacidad %:", cellX + DIS_PAD, topY + boxH + 3.2);
         if (found) {
-          this.font("normal", 8.5);
-          doc.text(`${found.degree} %`, cellX + cellW - 3, rowY + 9.6, { align: "right" });
+          doc.setLineWidth(0.35);
+          doc.line(boxX + 1.5, topY + 0.9, boxX + boxW - 1.5, topY + boxH - 0.9);
+          doc.line(boxX + boxW - 1.5, topY + 0.9, boxX + 1.5, topY + boxH - 0.9);
+          doc.setLineWidth(0.2);
+          this.font("normal", 7.5);
+          doc.text(String(found.degree), boxX + boxW / 2, topY + boxH + 3.3, { align: "center" });
         }
       });
     });
@@ -337,24 +363,37 @@ class PatPdf {
 
     // Necesidades Educativas Especiales no asociadas a la discapacidad.
     const label = this.wrap(
-      "Posee Necesidades Educativas Especiales (NEE) no asociadas a la discapacidad (Legalmente reconocida)",
-      leftW + cellW - 30,
+      "Posee Necesidades Educativas Especiales (NEE) no asociadas a la discapacidad",
+      leftW - DATA_PAD * 2,
       "bold",
-      8,
+      9.5,
     );
-    const detail = member.hasNee ? this.wrap(member.neeDetail ?? "", cellW - 6, "normal", 8.5) : [];
-    const height = Math.max(12, 3 + Math.max(label.length, detail.length + 1) * LINE);
+    const note = "(Legalmente reconocida)";
+    const lastW = this.measure(label[label.length - 1] ?? "", "bold", 9.5);
+    const noteInline = lastW + 1.2 + this.measure(note, "normal", 9.5) <= leftW - DATA_PAD * 2;
+    const labelLines = label.length + (noteInline ? 0 : 1);
+    const detailText = member.hasNee && member.neeDetail ? member.neeDetail : "……………";
+    const detail = this.wrap(detailText, cellW * 2 - DATA_PAD * 2 - 18, "normal", 9.5);
+    const height = Math.max(4.6 + labelLines * 4 + 7, 4.6 + detail.length * 4 + 2);
+
     doc.rect(x0, this.y, CONTENT_W, height);
-    doc.line(x0 + leftW + cellW, this.y, x0 + leftW + cellW, this.y + height);
-    this.font("bold", 8);
-    this.textLines(label, x0 + DATA_PAD, this.y + 4.2, LINE);
-    this.yesNo(x0 + leftW + cellW - 24, this.y + height / 2 + 1.2, member.hasNee);
-    this.font("bold", 8);
-    doc.text("Cuál /es:", x0 + leftW + cellW + DIS_PAD, this.y + 4.2);
-    if (detail.length) {
-      this.font("normal", 8.5);
-      this.textLines(detail, x0 + leftW + cellW + DIS_PAD, this.y + 4.2 + LINE, LINE);
+    doc.line(x0 + leftW, this.y, x0 + leftW, this.y + height);
+    this.font("bold", 9.5);
+    this.textLines(label, x0 + DATA_PAD, this.y + 4.6, 4);
+    doc.setTextColor(160, 160, 160);
+    this.font("normal", 9.5);
+    if (noteInline) {
+      doc.text(note, x0 + DATA_PAD + lastW + 1.2, this.y + 4.6 + (label.length - 1) * 4);
+    } else {
+      doc.text(note, x0 + DATA_PAD, this.y + 4.6 + label.length * 4);
     }
+    doc.setTextColor(0, 0, 0);
+    this.yesNo(x0 + DATA_PAD, this.y + height - 2.6, member.hasNee);
+
+    this.font("bold", 9.5);
+    doc.text("Cuál /es:", x0 + leftW + DATA_PAD, this.y + 4.6);
+    this.font(member.hasNee && member.neeDetail ? "normal" : "bold", 9.5);
+    this.textLines(detail, x0 + leftW + DATA_PAD + this.measure("Cuál /es: ", "bold", 9.5), this.y + 4.6, 4);
     this.y += height;
   }
 
@@ -398,8 +437,8 @@ class PatPdf {
   private approvalTable() {
     const { doc } = this;
     const widths = [10, 62.6, 57.5, 44.9];
-    // Marca la fila de la opción elegida con su modalidad y su tema.
-    const tic = this.data.approvalOption === TIC_OPTION;
+    // Fila 1: la opción elegida (TIC o Unidad de Titulación) con su modalidad y su tema.
+    // Fila 2: el examen de carácter complexivo, fijo, como trae el formato.
     const modality = this.data.modality ?? "";
     const x0 = MARGIN;
     const headerH = 16.4;
@@ -442,16 +481,16 @@ class PatPdf {
     const rows: ApprovalRow[] = [
       {
         no: "1",
-        label: "Trabajo de Integración Curricular",
-        modality: tic ? modality : "",
-        title: tic ? this.data.title : "",
+        label: this.data.approvalOption || TIC_OPTION,
+        modality,
+        title: this.data.title,
         minHeight: 8,
       },
       {
         no: "2",
-        label: "Unidad de Titulación",
-        modality: tic ? "" : modality,
-        title: tic ? "" : this.data.title,
+        label: "Examen de carácter complexivo",
+        modality: "No Aplica.",
+        title: "",
         minHeight: 8,
       },
     ];
@@ -470,6 +509,7 @@ class PatPdf {
         {
           text: row.title,
           w: widths[3],
+          bold: false,
           size: 10,
           valign: row.top ? "top" : "middle",
         },
@@ -558,7 +598,9 @@ class PatPdf {
     const noteLines = this.wrap(note, CONTENT_W - 4, "italic", 7.5);
     const noteH = 2.6 + noteLines.length * LINE;
     doc.rect(MARGIN, this.y, CONTENT_W, noteH);
+    doc.setTextColor(160, 160, 160);
     this.textLines(noteLines, MARGIN + DATA_PAD, this.y + 4, LINE);
+    doc.setTextColor(0, 0, 0);
     this.y += noteH;
   }
 
@@ -566,42 +608,55 @@ class PatPdf {
 
   private articulationBlock() {
     const { doc } = this;
-    const labelW = 98;
-    this.ensure(BAND_H + 30);
+    const lineH = 4.6;
+    const boxW = 17;
+    const padY = 3.5;
+    const height = padY * 2 + lineH * patArticulations.length;
+    this.ensure(BAND_H + 2.5 + height);
     this.y += 2.5;
     this.band("ARTICULACIÓN DEL TRABAJO DE INTEGRACIÓN CURRICULAR CON FUNCIONES SUSTANTIVAS");
-    for (const option of patArticulations) {
-      const label = this.wrap(option.pdfLabel, labelW - 4, "bold", 8);
-      const value = this.data.articulationDetails[option.value] ?? "";
-      const valueLines = this.wrap(value, CONTENT_W - labelW - 4, "normal", 8.5);
-      const height = Math.max(8, 2.6 + Math.max(label.length, valueLines.length) * LINE);
-      doc.rect(MARGIN, this.y, CONTENT_W, height);
-      doc.line(MARGIN + labelW, this.y, MARGIN + labelW, this.y + height);
-      this.font("bold", 8);
-      this.textLines(label, MARGIN + DATA_PAD, this.y + 4.2, LINE);
-      this.font("normal", 8.5);
-      this.textLines(valueLines, MARGIN + labelW + DATA_PAD, this.y + 4.2, LINE);
-      this.y += height;
-    }
+    doc.rect(MARGIN, this.y, CONTENT_W, height);
+    const boxX = MARGIN + CONTENT_W - 3.5 - boxW;
+    patArticulations.forEach((option, index) => {
+      const rowY = this.y + padY + index * lineH;
+      this.font("normal", 9);
+      doc.text(option.pdfLabel, MARGIN + 3.5, rowY + 3.4);
+      doc.rect(boxX, rowY, boxW, lineH);
+      // Se marca la casilla de cada articulación que el estudiante indicó.
+      if (this.data.articulationDetails[option.value]?.trim()) {
+        const cx = boxX + boxW / 2;
+        const cy = rowY + lineH / 2;
+        doc.setLineWidth(0.35);
+        doc.line(cx - 1.5, cy - 1.5, cx + 1.5, cy + 1.5);
+        doc.line(cx + 1.5, cy - 1.5, cx - 1.5, cy + 1.5);
+        doc.setLineWidth(0.2);
+      }
+    });
+    this.y += height;
   }
 
-  private mechanismBlock() {
+  private mechanismBlock(member: PatDocumentMember) {
     const { doc } = this;
-    this.ensure(BAND_H + 18);
+    this.ensure(BAND_H + 2.5 + 13 + 8.1);
     this.y += 2.5;
     this.band("MECANISMO DE DESARROLLO Y PRESENTACIÓN");
-    const inquiryH = 9;
+    const inquiry = this.wrap(
+      "Se especifica aquí si la propuesta será desarrollada de forma: individual o en pareja. En caso de ser grupal indicar el nombre del otro estudiante.",
+      CONTENT_W - 2 * DATA_PAD,
+      "normal",
+      9,
+    );
+    const inquiryH = 4.6 + inquiry.length * 3.9;
     doc.rect(MARGIN, this.y, CONTENT_W, inquiryH);
     this.font("normal", 9);
-    doc.text(
-      "Se especifica aquí si la propuesta será desarrollada de forma individual o en pareja:",
-      MARGIN + DATA_PAD,
-      this.y + 5.4,
-    );
+    this.textLines(inquiry, MARGIN + DATA_PAD, this.y + 5.4, 3.9);
     this.y += inquiryH;
 
     const answerH = 8.1;
-    const answer = this.data.participationType === "GRUPAL" ? "En pareja" : "Individual";
+    // En pareja, cada copia nombra al otro integrante, como pide el formato.
+    const partner = this.data.members.find((m) => m !== member)?.fullName;
+    const answer =
+      this.data.participationType === "GRUPAL" ? (partner ? `Grupal con ${partner}` : "Grupal") : "Individual";
     doc.rect(MARGIN, this.y, CONTENT_W, answerH);
     this.font("normal", 9);
     doc.text(answer, MARGIN + DATA_PAD, this.y + 5.3);
@@ -609,16 +664,20 @@ class PatPdf {
   }
 
   private tutorBlock() {
-    this.ensure(BAND_H + 18);
+    const { doc } = this;
+    this.ensure(BAND_H + 2.5 + ROW_H + 14);
     this.y += 2.5;
     this.band("TUTOR/A SOLICITADO/A");
-    const rows: [string, string][] = [
-      ["Nombres y apellidos del docente:", this.data.requestedTutor || ""],
-      ["Título del docente:", this.data.requestedTutorTitle || ""],
-    ];
-    for (const [label, value] of rows) {
-      this.dataRow([{ label, value, w: CONTENT_W }]);
-    }
+    this.dataRow([{ label: "", value: this.data.requestedTutor || "", w: CONTENT_W }]);
+
+    const title = this.wrap(this.data.requestedTutorTitle || "", CONTENT_W - DATA_PAD * 2, "normal", DATA_SIZE);
+    const height = Math.max(13, 4.8 + (title.length + 1) * DATA_LINE + 1.5);
+    doc.rect(MARGIN, this.y, CONTENT_W, height);
+    this.font("bold", DATA_SIZE);
+    doc.text("Título del docente:", MARGIN + DATA_PAD, this.y + 4.8);
+    this.font("normal", DATA_SIZE);
+    this.textLines(title, MARGIN + DATA_PAD, this.y + 4.8 + DATA_LINE + 1, DATA_LINE);
+    this.y += height;
   }
 
   private signatureBlock(member: PatDocumentMember) {
@@ -717,7 +776,7 @@ class PatPdf {
     this.textSection("PROPUESTA DEL TRABAJO DE TITULACIÓN", this.data.proposal ?? "");
     this.researchLineBlock();
     this.articulationBlock();
-    this.mechanismBlock();
+    this.mechanismBlock(member);
     this.tutorBlock();
     this.signatureBlock(member);
     this.notes();

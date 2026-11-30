@@ -1,10 +1,10 @@
 import { patLevels, type PatExtraData } from "@/lib/pat-options";
 
 const levelBySemester: Record<number, (typeof patLevels)[number]> = {
-  7: "Séptimo nivel",
-  8: "Octavo nivel",
-  9: "Noveno nivel",
-  10: "Décimo nivel",
+  7: "Séptimo",
+  8: "Octavo",
+  9: "Noveno",
+  10: "Décimo",
 };
 
 /**

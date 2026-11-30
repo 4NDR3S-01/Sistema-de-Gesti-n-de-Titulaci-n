@@ -74,3 +74,21 @@ con la elegida marcada, articulaciones, mecanismo, tutor y título, firma y nota
 La Comisión aclaró que **la Unidad de Titulación se llena igual que el Trabajo de Integración
 Curricular**: modalidad, propuesta de 800–1.200 palabras, línea de investigación y articulaciones son
 obligatorios (articulaciones opcionales) para ambas opciones. Ya no hay «No aplica».
+
+## Cambio posterior (2026-11-29)
+
+La Comisión entregó el modelo definitivo `PAT-04-F-002 ... V3-2.pdf`, que se implementa tal cual:
+
+- El estudiante elige **Trabajo de Integración Curricular** o **Unidad de Titulación** (ambas se llenan
+  igual). En el PDF la fila 1 muestra la opción elegida con su modalidad y su tema; la fila 2 es fija:
+  «Examen de carácter complexivo» con «No Aplica.».
+- Solo tres modalidades: Artículo científico, Sistematización de experiencias y Desarrollo o
+  Implementación de proceso, producto, servicio, patente, software (migración 010).
+- PDF: cabecera «VERSIÓN: 3»; el mecanismo nombra al otro estudiante cuando es en pareja; el tutor
+  lleva la nota sobre la relación de su título con el tema.
+- Unidad académica: Facultad de Ciencias de la Vida y Tecnologías; carreras: Software y Tecnologías de
+  la Información (migración 011; las demás quedan inactivas).
+- «Apellidos y nombres del estudiante» se imprime con los apellidos primero; los formularios piden
+  primero los apellidos.
+- Línea de investigación y articulación son opcionales.
+- Mecanismo en el PDF: «Individual» o «Grupal con <nombre del compañero/a>».
