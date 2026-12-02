@@ -104,21 +104,29 @@ export type Member = {
   student_id: number;
   role: "LEADER" | "MEMBER";
   status: "INVITED" | "ACCEPTED" | "DECLINED";
-  extra_data: ExtraData;
-  signature: string | null;
-  signature_method: "DRAW" | "PHOTO" | null;
+  /** Del compañero/a no llegan sus datos, su firma ni su cédula: solo el estado. */
+  extra_data?: ExtraData;
+  signature?: string | null;
+  signature_method?: "DRAW" | "PHOTO" | null;
   signed_at: string | null;
+  invited_at?: string;
+  responded_at?: string | null;
   name: string;
   lastname: string;
   email: string;
-  cedula: string | null;
-  sex: string | null;
-  personal_email: string | null;
-  phone: string | null;
-  landline: string | null;
-  semester: number | null;
+  cedula?: string | null;
+  sex?: string | null;
+  personal_email?: string | null;
+  phone?: string | null;
+  landline?: string | null;
+  semester?: number | null;
   career: string;
   faculty: string;
+  /** Estado visible del compañero/a. */
+  signed?: boolean;
+  data_complete?: boolean;
+  /** Subió su propio formato escaneado. */
+  scanned?: boolean;
 };
 
 export type PatEvent = {
@@ -169,6 +177,8 @@ export type PatDetail = {
   registration: Registration;
   members: Member[];
   scan: ScanMeta | null;
+  /** Un escaneado por integrante. */
+  scans?: (ScanMeta & { student_id: number })[];
   events: PatEvent[];
   requirements: Requirement[];
 };

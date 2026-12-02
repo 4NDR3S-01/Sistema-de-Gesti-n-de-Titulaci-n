@@ -118,7 +118,7 @@ export default function StudentHome() {
                 </View>
                 <ChevronRight color={colors.faint} size={20} />
               </Pressable>
-              {full!.members.length > 1 ? <Members members={full!.members} youStudentId={full!.me.studentId} signedByScan={Boolean(full!.scan)} /> : null}
+              {full!.members.length > 1 ? <Members members={full!.members} youStudentId={full!.me.studentId} /> : null}
             </>
           ) : (
             <View style={{ padding: 16, gap: 12 }}>

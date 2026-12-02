@@ -20,7 +20,7 @@ import {
   UserPlus,
   X,
 } from "lucide-react-native";
-import { Defense, Members, Requirements, Timeline, personalComplete } from "@/components/pat";
+import { Defense, Members, Requirements, TeammateCard, Timeline, personalComplete } from "@/components/pat";
 import { ProposalSummary } from "@/components/proposal-summary";
 import { Badge, Banner, Button, Card, CardHeader, EmptyState, Loading, Screen, T } from "@/components/ui";
 import { useResource } from "@/hooks/use-resource";
@@ -173,6 +173,8 @@ export default function Registro() {
     const me = members.find((m) => m.student_id === full.me.studentId)!;
     const leader = members.find((m) => m.role === "LEADER");
     const teammate = members.find((m) => m.role === "MEMBER");
+    // El otro integrante, visto desde quien mira.
+    const partner = members.find((m) => m.student_id !== full.me.studentId);
     const isLeader = membership.role === "LEADER";
     const membersDone = r.participation_type === "INDIVIDUAL" || (Boolean(teammate) && members.every((m) => m.status === "ACCEPTED"));
     const myDataDone = personalComplete(me);
@@ -252,7 +254,7 @@ export default function Registro() {
           </Card>
           <Card padded={false}>
             <CardHeader title="Integrantes" />
-            <Members members={members} youStudentId={full.me.studentId} signedByScan={Boolean(scan)} />
+            <Members members={members} youStudentId={full.me.studentId} />
           </Card>
           <Card padded={false}>
             <CardHeader title="Historial" />
@@ -295,8 +297,14 @@ export default function Registro() {
 
           <Step number={2} title="Integrantes" done={membersDone}>
             <View style={s.inner}>
-              <Members members={members} youStudentId={full.me.studentId} signedByScan={Boolean(scan)} />
+              <Members members={[me]} youStudentId={full.me.studentId} />
             </View>
+            {partner ? (
+              <View style={[s.inner, { padding: 14, marginTop: 10 }]}>
+                <T variant="caption">Tu compañero/a</T>
+                <TeammateCard teammate={partner} />
+              </View>
+            ) : null}
             {isLeader && r.participation_type === "GRUPAL" ? (
               teammate ? (
                 <View style={{ flexDirection: "row", gap: 8 }}>
@@ -384,7 +392,7 @@ export default function Registro() {
                 <T variant="label" color={colors.ink}>
                   ¿Prefieres firmar a mano?
                 </T>
-                <T variant="small">Descarga el formato, fírmenlo, escanéenlo en un solo PDF (máx. 5 MB) y súbelo.</T>
+                <T variant="small">Abre tu formato sin firmas, fírmalo, escanéalo en PDF (máx. 5 MB) y súbelo. Tu compañero/a sube el suyo.</T>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   <Button title="Descargar" icon={Download} variant="secondary" size="sm" style={{ flex: 1 }} loading={busy === "pdf-unsigned"} onPress={() => download(r.id, true)} />
                   <Button title={scan ? "Reemplazar" : "Subir PDF"} icon={FileUp} variant="secondary" size="sm" style={{ flex: 1 }} loading={busy === "scan"} onPress={uploadScan} />

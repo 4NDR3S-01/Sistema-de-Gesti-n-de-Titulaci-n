@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { ChevronDown, ChevronUp, CircleCheck, Download, Eye, Gavel, Undo2 } from "lucide-react-native";
+import { ChevronDown, ChevronUp, CircleCheck, Eye, Gavel, Undo2 } from "lucide-react-native";
 import { Members, Timeline } from "@/components/pat";
 import { ProposalSummary } from "@/components/proposal-summary";
 import { Badge, Banner, Button, Card, CardHeader, Choice, EmptyState, Field, Input, KeyValue, Loading, Screen, T } from "@/components/ui";
@@ -80,7 +80,9 @@ export default function Review() {
 
   if (error && !data) return <EmptyState icon={Eye} title="No se pudo abrir el registro">{error.message}</EmptyState>;
   if (!data) return <Loading />;
-  const { registration: r, members, scan } = data;
+  const { registration: r, members } = data;
+  const scans = data.scans ?? [];
+  const scanOf = (studentId: number) => scans.find((item) => item.student_id === studentId);
   const accepted = members.filter((m) => m.status === "ACCEPTED");
 
   async function decide() {
@@ -173,10 +175,24 @@ export default function Review() {
       )}
 
       <Card padded={false}>
-        <CardHeader title="Documento" subtitle={scan ? "Formato firmado a mano y escaneado" : "Firma digital de cada integrante"} />
-        <View style={{ padding: 16, gap: 8 }}>
-          <Button title="Descargar formato PDF" icon={Download} variant="secondary" loading={busy === "pdf"} onPress={() => pdf(`/api/pat/${r.id}/pdf`, `PAT-04-F-002_registro-${r.id}.pdf`, "pdf")} />
-          {scan ? <Button title="Ver escaneado" icon={Eye} variant="ghost" loading={busy === "scan"} onPress={() => pdf(`/api/pat/${r.id}/escaneado`, scan.file_name, "scan")} /> : null}
+        <CardHeader title="Documentos" subtitle="Cada integrante presenta su propio formato." />
+        <View style={{ padding: 16, gap: 14 }}>
+          {accepted.map((member) => {
+            const scan = scanOf(member.student_id);
+            const name = `${member.lastname} ${member.name}`;
+            return (
+              <View key={member.id} style={{ gap: 8 }}>
+                <T variant="label" color={colors.ink}>
+                  {name}
+                </T>
+                <T variant="small">{scan ? "Subió su formato escaneado" : member.signature ? "Firmó en el sistema" : "Sin firma"}</T>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <Button title="Ver formato" icon={Eye} variant="secondary" size="sm" style={{ flex: 1 }} loading={busy === `pdf-${member.student_id}`} onPress={() => pdf(`/api/pat/${r.id}/pdf?integrante=${member.student_id}`, `PAT-04-F-002_registro-${r.id}_${member.student_id}.pdf`, `pdf-${member.student_id}`)} />
+                  {scan ? <Button title="Ver escaneado" icon={Eye} variant="ghost" size="sm" style={{ flex: 1 }} loading={busy === `scan-${member.student_id}`} onPress={() => pdf(`/api/pat/${r.id}/escaneado?integrante=${member.student_id}`, scan.file_name, `scan-${member.student_id}`)} /> : null}
+                </View>
+              </View>
+            );
+          })}
         </View>
       </Card>
 
@@ -186,7 +202,7 @@ export default function Review() {
 
       <T variant="heading">Integrantes</T>
       {accepted.map((member) => (
-        <MemberData key={member.id} member={member} signedByScan={Boolean(scan)} />
+        <MemberData key={member.id} member={member} signedByScan={Boolean(scanOf(member.student_id))} />
       ))}
       {members.some((m) => m.status === "INVITED") ? (
         <Card padded={false}>

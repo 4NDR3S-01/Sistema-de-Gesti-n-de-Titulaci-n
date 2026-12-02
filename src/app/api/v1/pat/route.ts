@@ -19,7 +19,10 @@ export const GET = handler(async (request: Request) => {
 
   const { registration, members, membership, scans, events, requirements } = detail;
   // Del compañero/a solo se envía lo necesario para saber quién es y en qué va.
-  const visible = members.map((member) => (member.student_id === student.id ? member : teammateView(member)));
+  const visible = members.map((member) => ({
+    ...(member.student_id === student.id ? member : teammateView(member)),
+    scanned: scans.some((item) => item.student_id === member.student_id),
+  }));
   return ok({
     registration,
     members: visible,
