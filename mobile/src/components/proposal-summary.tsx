@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { COMPLEXIVO_OPTION } from "@/components/pat-forms";
 import { T } from "@/components/ui";
 import { colors, radius } from "@/lib/theme";
 import type { Registration } from "@/lib/types";
@@ -12,6 +13,14 @@ const articulationLabels: Record<string, string> = {
 /** Propuesta en solo lectura. */
 export function ProposalSummary({ registration: r, collapsed }: { registration: Registration; collapsed?: boolean }) {
   const articulations = Object.entries(r.articulation_details ?? {}).filter(([, value]) => value);
+  if (r.approval_option === COMPLEXIVO_OPTION) {
+    return (
+      <View style={{ gap: 6 }}>
+        <T variant="heading">{r.approval_option}</T>
+        <T variant="small">Individual. Sin tema, propuesta, línea de investigación ni tutor: en el formato dicen «No aplica».</T>
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 4 }}>

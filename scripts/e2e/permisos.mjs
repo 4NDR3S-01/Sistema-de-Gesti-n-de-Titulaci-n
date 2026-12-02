@@ -11,7 +11,7 @@ if (session?.user?.role !== "STUDENT") {
   console.error("✘ no se pudo iniciar sesión como estudiante: la prueba no sería válida");
   process.exit(1);
 }
-for (const p of ["/estudiantes", "/estudiantes/2/editar", "/estudiantes/nuevo", "/admin/usuarios", "/admin/usuarios/5/editar", "/admin/carreras", "/aprobacion-pat-2", "/aprobacion-pat-2/1", "/tribunales"]) {
+for (const p of ["/estudiantes", "/estudiantes/2/editar", "/estudiantes/nuevo", "/admin/usuarios", "/admin/usuarios/5/editar", "/admin/carreras", "/aprobacion-pat-2", "/aprobacion-pat-2/1", "/tribunales", "/opciones-titulacion"]) {
   const html = await (await fetch(BASE + p, { headers: { Cookie: jar } })).text();
   const redirect = /NEXT_REDIRECT|http-equiv="refresh"|"\/panel"/.test(html);
   const leak = /ana\.zambrano|secretaria@uleam|1311111114|Zambrano Loor|admin@uleam|Agrovida|Auditorio Agropecuaria|Facultad de Ingenier/.test(html);

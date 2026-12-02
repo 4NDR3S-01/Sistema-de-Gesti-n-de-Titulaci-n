@@ -34,12 +34,12 @@ const student = await session("juan.perez@live.uleam.edu.ec", "student");
 for (const p of ["/panel", "/perfil", "/registro-pat-2", "/registro-pat-2?editar=propuesta", "/registro-pat-2?editar=datos", "/cuenta", "/app"]) await visit(student, p);
 
 const secretary = await session("secretaria@uleam.edu.ec", "staff");
-for (const p of ["/panel", "/estudiantes", "/estudiantes/nuevo", "/estudiantes/1/editar", "/aprobacion-pat-2", "/aprobacion-pat-2?estado=APPROVED", "/tribunales", "/cuenta"]) await visit(secretary, p);
+for (const p of ["/panel", "/estudiantes", "/estudiantes/nuevo", "/estudiantes/1/editar", "/aprobacion-pat-2", "/aprobacion-pat-2?estado=APPROVED", "/tribunales", "/opciones-titulacion", "/cuenta"]) await visit(secretary, p);
 const firstReg = process.argv[3];
 if (firstReg) await visit(secretary, `/aprobacion-pat-2/${firstReg}`);
 
 const admin = await session("admin@uleam.edu.ec", "staff");
-for (const p of ["/panel", "/admin/usuarios", "/admin/usuarios/nuevo", "/admin/usuarios/1/editar", "/admin/carreras", "/estudiantes", "/aprobacion-pat-2", "/tribunales"]) await visit(admin, p);
+for (const p of ["/panel", "/admin/usuarios", "/admin/usuarios/nuevo", "/admin/usuarios/1/editar", "/admin/carreras", "/estudiantes", "/aprobacion-pat-2", "/tribunales", "/opciones-titulacion"]) await visit(admin, p);
 
 await visit("", "/panel", 307);
 await visit("", "/app");

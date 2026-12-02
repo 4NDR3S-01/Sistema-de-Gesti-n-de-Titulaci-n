@@ -16,6 +16,9 @@ export type CareerRow = {
   faculty_id: number;
   faculty: string;
   student_count: number;
+  /** Opción de aprobación de sus estudiantes y si ofrece el examen complexivo. */
+  approval_option: string;
+  offers_complexivo: boolean;
 };
 
 export async function listFaculties(): Promise<FacultyRow[]> {
@@ -34,6 +37,7 @@ export async function listFaculties(): Promise<FacultyRow[]> {
 export async function listCareers(options: { onlyActive?: boolean } = {}): Promise<CareerRow[]> {
   return query<CareerRow>(
     `SELECT c.id, c.name, c.is_active, f.id AS faculty_id, f.name AS faculty,
+            c.approval_option, c.offers_complexivo,
             COUNT(s.id)::int AS student_count
      FROM careers c
      JOIN faculties f ON f.id = c.faculty_id
@@ -80,4 +84,13 @@ export async function setCareerActive(id: number, isActive: boolean): Promise<vo
 /** Elimina la carrera; falla con 23503 si tiene estudiantes asociados. */
 export async function deleteCareer(id: number): Promise<void> {
   await query("DELETE FROM careers WHERE id = $1", [id]);
+}
+
+/** Opción de aprobación de la carrera (fila 1 del formato) y si ofrece el examen complexivo. */
+export async function updateCareerApproval(id: number, approvalOption: string, offersComplexivo: boolean): Promise<boolean> {
+  const rows = await query(
+    "UPDATE careers SET approval_option = $1, offers_complexivo = $2 WHERE id = $3 RETURNING id",
+    [approvalOption, offersComplexivo, id],
+  );
+  return rows.length > 0;
 }

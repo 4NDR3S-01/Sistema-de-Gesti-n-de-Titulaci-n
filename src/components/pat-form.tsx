@@ -12,7 +12,7 @@ import {
   disabilityTypes,
   ecuadorProvinces,
   maritalStatuses,
-  patApprovalOptions,
+  isComplexivo,
   patArticulations,
   patLevels,
   patModalities,
@@ -20,7 +20,6 @@ import {
   patResearchLines,
   PROPOSAL_MAX_WORDS,
   PROPOSAL_MIN_WORDS,
-  TIC_OPTION,
   TITLE_MAX_WORDS,
 } from "@/lib/pat-options";
 
@@ -290,13 +289,19 @@ function ProposalFields({
   value,
   errors,
   warnGroupChange,
+  approvalOptions,
 }: {
   value: (name: string) => string;
   errors: Errors;
   warnGroupChange?: boolean;
+  /** Opciones que ofrece la carrera del estudiante. */
+  approvalOptions: string[];
 }) {
   const [participation, setParticipation] = useState(value("participationType") || "INDIVIDUAL");
-  const [approval, setApproval] = useState(value("approvalOption") || TIC_OPTION);
+  // Un registro con una opción que su carrera ya no ofrece debe elegir una vigente.
+  const saved = value("approvalOption");
+  const [approval, setApproval] = useState(approvalOptions.includes(saved) ? saved : approvalOptions[0]);
+  const complexivo = isComplexivo(approval);
   const [titleWords, setTitleWords] = useState(countWords(value("title")));
   const [proposalWords, setProposalWords] = useState(countWords(value("proposal")));
   // Solo se permite marcar una articulación; no se pide nombre.
@@ -312,8 +317,8 @@ function ProposalFields({
           Opción de aprobación previo a titulación <span className="field-required" aria-hidden="true">*</span>
         </span>
         <div className="choice-segmented">
-          {patApprovalOptions.map((option) => {
-            const Icon = option === TIC_OPTION ? NotebookPen : GraduationCap;
+          {approvalOptions.map((option) => {
+            const Icon = isComplexivo(option) ? GraduationCap : NotebookPen;
             return (
               <label className="choice" key={option}>
                 <input
@@ -326,7 +331,7 @@ function ProposalFields({
                 <Icon aria-hidden="true" className="choice-icon" />
                 <span>
                   <strong>{option}</strong>
-                  <small>{option === TIC_OPTION ? "Proyecto, artículo, emprendimiento u otra modalidad" : "Mismo formato: modalidad, propuesta y línea"}</small>
+                  <small>{isComplexivo(option) ? "Examen individual, sin tema ni propuesta" : "Modalidad, tema, propuesta y línea de investigación"}</small>
                 </span>
               </label>
             );
@@ -334,6 +339,20 @@ function ProposalFields({
         </div>
         {errors.approvalOption?.length ? <span className="field-error">{errors.approvalOption[0]}</span> : null}
       </div>
+
+      {complexivo ? (
+        <div className="field field-full">
+          <p className="form-note">
+            El examen complexivo es individual y no lleva tema, propuesta, línea de investigación ni tutor.
+            En el formato esas secciones dirán «No aplica».
+          </p>
+          <input type="hidden" name="participationType" value="INDIVIDUAL" />
+          {warnGroupChange && (
+            <span className="field-error">Para elegir el examen complexivo, primero quita a tu compañero/a.</span>
+          )}
+        </div>
+      ) : (
+        <>
 
         <Field label="Modalidad" name="modality" error={errors.modality} className="field-full" hint="Una sola modalidad, aprobada por tu carrera." required>
           <select id="modality" name="modality" defaultValue={value("modality")} required>
@@ -498,6 +517,8 @@ function ProposalFields({
       >
         <input id="requestedTutorTitle" name="requestedTutorTitle" defaultValue={value("requestedTutorTitle")} maxLength={200} placeholder="Ej. Magíster en Ingeniería de Software" />
       </Field>
+        </>
+      )}
     </div>
   );
 }
@@ -505,7 +526,7 @@ function ProposalFields({
 /* --------------------------------------------------------------- Formularios */
 
 /** Primer paso: crea el borrador con la propuesta y los datos de quien lo inicia. */
-export function PatCreateForm({ action }: { action: Action }) {
+export function PatCreateForm({ action, approvalOptions }: { action: Action; approvalOptions: string[] }) {
   const { state, formAction, value, has, errors } = useFormValues(action, {});
   return (
     <form className="form-card" action={formAction} key={state.submittedAt} noValidate>
@@ -514,7 +535,7 @@ export function PatCreateForm({ action }: { action: Action }) {
         <GroupIntro title="Propuesta">
           Opción de aprobación, tema y propuesta del formato V3. Si trabajas en pareja, tu compañero/a verá esta misma propuesta.
         </GroupIntro>
-        <ProposalFields value={value} errors={errors} />
+        <ProposalFields value={value} errors={errors} approvalOptions={approvalOptions} />
       </fieldset>
       <fieldset className="form-group">
         <GroupIntro title="Tus datos informativos">
@@ -542,11 +563,13 @@ export function PatProposalForm({
   initial,
   hasTeammate,
   signed,
+  approvalOptions,
 }: {
   action: Action;
   initial: Values;
   hasTeammate: boolean;
   signed: boolean;
+  approvalOptions: string[];
 }) {
   const { state, formAction, value, errors } = useFormValues(action, initial);
   return (
@@ -559,7 +582,7 @@ export function PatProposalForm({
       )}
       <fieldset className="form-group">
         <GroupIntro title="Propuesta">Lo que cambies aquí lo verán todos los integrantes.</GroupIntro>
-        <ProposalFields value={value} errors={errors} warnGroupChange={hasTeammate} />
+        <ProposalFields value={value} errors={errors} warnGroupChange={hasTeammate} approvalOptions={approvalOptions} />
       </fieldset>
       <div className="form-actions">
         <Link className="btn btn-ghost" href="/registro-pat-2">

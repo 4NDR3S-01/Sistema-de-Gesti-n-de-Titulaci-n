@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Building2, GraduationCap, Plus } from "lucide-react";
 import {
   createCareerAction,
@@ -173,6 +174,11 @@ export default async function CatalogsPage(props: PageProps<"/admin/carreras">) 
                       <strong>{career.name}</strong>
                       <small>
                         {career.faculty} · {career.student_count} estudiantes
+                      </small>
+                      <small>
+                        {career.approval_option}
+                        {career.offers_complexivo ? " · ofrece complexivo" : ""} ·{" "}
+                        <Link href="/opciones-titulacion">Cambiar opciones de titulación</Link>
                       </small>
                     </div>
                     {!career.is_active && <Badge tone="danger">Inactiva</Badge>}

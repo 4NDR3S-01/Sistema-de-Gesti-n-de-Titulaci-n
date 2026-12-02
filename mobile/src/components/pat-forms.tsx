@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { extractTextFromImage, isSupported as ocrSupported } from "expo-text-extractor";
@@ -45,6 +45,8 @@ function YesNo({ label, value, onChange, error, hint }: { label: string; value?:
   );
 }
 
+export const COMPLEXIVO_OPTION = "Examen de carácter complexivo";
+
 export function ProposalFields({
   catalog,
   values,
@@ -60,6 +62,14 @@ export function ProposalFields({
 }) {
   const titleWords = countWords(values.title);
   const proposalWords = countWords(values.proposal);
+  // El examen complexivo es individual y no lleva tema, propuesta, línea, articulación ni tutor.
+  const complexivo = values.approvalOption === COMPLEXIVO_OPTION;
+  // Si la opción guardada ya no la ofrece la carrera (o no hay ninguna), se propone la primera vigente.
+  const options = catalog.approvalOptions;
+  const current = values.approvalOption;
+  useEffect(() => {
+    if (options.length && !options.includes(current ?? "")) set("approvalOption", options[0]);
+  }, [options, current, set]);
 
   return (
     <View style={{ gap: 16 }}>
@@ -72,9 +82,12 @@ export function ProposalFields({
             key={option}
             type="radio"
             selected={values.approvalOption === option}
-            onPress={() => set("approvalOption", option)}
+            onPress={() => {
+              set("approvalOption", option);
+              if (option === COMPLEXIVO_OPTION) set("participationType", "INDIVIDUAL");
+            }}
             title={option}
-            subtitle={option === "Trabajo de Integración Curricular" ? "Proyecto, artículo, emprendimiento u otra modalidad" : "Mismo formato: modalidad, propuesta y línea"}
+            subtitle={option === COMPLEXIVO_OPTION ? "Examen individual, sin tema ni propuesta" : "Modalidad, tema, propuesta y línea de investigación"}
           />
         ))}
         {err(errors, "approvalOption") ? (
@@ -84,6 +97,19 @@ export function ProposalFields({
         ) : null}
       </View>
 
+      {complexivo ? (
+        <View style={{ gap: 6 }}>
+          <T variant="small">
+            El examen complexivo es individual y no lleva tema, propuesta, línea de investigación ni tutor. En el formato esas secciones dirán «No aplica».
+          </T>
+          {warnGroupChange ? (
+            <T variant="small" color={colors.danger}>
+              Para elegir el examen complexivo, primero quita a tu compañero/a.
+            </T>
+          ) : null}
+        </View>
+      ) : (
+        <>
       <Field label="Modalidad" required error={err(errors, "modality")} hint="Una sola modalidad, aprobada por tu carrera.">
         <Select title="Modalidad" value={values.modality ?? ""} options={catalog.modalities} onChange={(v) => set("modality", v)} invalid={Boolean(err(errors, "modality"))} />
       </Field>
@@ -166,6 +192,8 @@ export function ProposalFields({
       <Field label="Título del docente" hint="Debe guardar relación con tu tema." error={err(errors, "requestedTutorTitle")}>
         <Input value={values.requestedTutorTitle ?? ""} onChangeText={(v) => set("requestedTutorTitle", v)} placeholder="Ej. Magíster en Software" maxLength={200} />
       </Field>
+        </>
+      )}
     </View>
   );
 }

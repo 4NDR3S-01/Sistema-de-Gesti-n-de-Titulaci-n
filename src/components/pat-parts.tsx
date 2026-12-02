@@ -11,7 +11,7 @@ import {
 import { Badge } from "@/components/ui";
 import type { PatDetail, PatEvent, PatMember } from "@/lib/data/pat";
 import { dayMonthYear, shortDateTime } from "@/lib/labels";
-import { ageFrom, patArticulations } from "@/lib/pat-options";
+import { ageFrom, isComplexivo, patArticulations } from "@/lib/pat-options";
 import { eventLabels, personalDataComplete, type Requirement } from "@/lib/pat-rules";
 
 const sexLabel: Record<string, string> = { MASCULINO: "Masculino", FEMENINO: "Femenino" };
@@ -32,6 +32,18 @@ export function ProposalSummary({ detail }: { detail: PatDetail }) {
   const details = r.articulation_details ?? {};
   const articulations = patArticulations.filter((option) => details[option.value] !== undefined);
   const missing = <span className="text-muted">Sin registrar</span>;
+
+  // El examen complexivo no lleva tema, propuesta, línea, articulación ni tutor.
+  if (isComplexivo(r.approval_option)) {
+    return (
+      <section className="review-section">
+        <p className="review-title">{r.approval_option}</p>
+        <p className="text-muted" style={{ fontSize: 14, marginTop: 6 }}>
+          Individual. Sin tema, propuesta, línea de investigación ni tutor: en el formato dicen «No aplica».
+        </p>
+      </section>
+    );
+  }
 
   return (
     <>

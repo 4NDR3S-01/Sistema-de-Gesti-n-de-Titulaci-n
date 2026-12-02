@@ -18,7 +18,7 @@ const toPayload = (values: Record<string, string>, disabilityTypes: string[]) =>
 export default function CreatePat() {
   const catalog = useCatalog();
   const { me, refresh } = useAuth();
-  const form = useForm({ approvalOption: "Trabajo de Integración Curricular", participationType: "INDIVIDUAL", nationality: "Ecuatoriana", province: "Manabí" });
+  const form = useForm({ participationType: "INDIVIDUAL", nationality: "Ecuatoriana", province: "Manabí" });
   const [prefilled, setPrefilled] = useState(false);
   const { setValues } = form;
 

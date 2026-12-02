@@ -37,6 +37,7 @@ import { Alert, Badge, BackLink, PageHeader, searchParam } from "@/components/ui
 import { requireUser } from "@/lib/current-user";
 import { getPatDetailForStudent } from "@/lib/data/pat";
 import { getStudentByUserId } from "@/lib/data/students";
+import { studentApprovalOptions } from "@/lib/services/pat-student";
 import { getTribunalByStudent } from "@/lib/data/tribunals";
 import { patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
 import { personalFormValues, proposalFormValues } from "@/lib/pat-document-data";
@@ -163,7 +164,7 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
             Agrégala en <Link href="/perfil">Mis datos</Link>; es obligatoria en el formato oficial.
           </Alert>
         )}
-        <PatCreateForm action={createPatAction} />
+        <PatCreateForm action={createPatAction} approvalOptions={studentApprovalOptions(student)} />
       </div>
     );
   }
@@ -231,6 +232,7 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
           initial={proposalFormValues(detail)}
           hasTeammate={Boolean(teammate)}
           signed={anySigned}
+          approvalOptions={studentApprovalOptions(student)}
         />
       </div>
     );
