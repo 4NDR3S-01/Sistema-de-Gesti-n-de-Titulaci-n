@@ -732,6 +732,20 @@ export async function submitRegistration(
   });
 }
 
+/** El autor retira su registro antes de que secretaría lo revise: vuelve a borrador con sus firmas. */
+export async function withdrawSubmission(registrationId: number, leaderStudentId: number, actorId: number): Promise<boolean> {
+  return withTransaction(async (client) => {
+    const updated = await client.query(
+      `UPDATE pat_registrations SET status = 'DRAFT', submitted_at = NULL
+       WHERE id = $1 AND student_id = $2 AND status = 'PENDING'`,
+      [registrationId, leaderStudentId],
+    );
+    if (!updated.rowCount) return false;
+    await logEvent(client, registrationId, actorId, "WITHDRAWN");
+    return true;
+  });
+}
+
 export async function deleteDraft(registrationId: number, leaderStudentId: number): Promise<boolean> {
   const rows = await query(
     "DELETE FROM pat_registrations WHERE id = $1 AND student_id = $2 AND status = 'DRAFT' RETURNING id",

@@ -146,6 +146,17 @@ r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ participationType: "
 await call(juan, "POST", "/api/v1/pat/scan", undefined, scanForm("juan.pdf"));
 r = await call(juan, "POST", "/api/v1/pat/submit");
 check("enviar un registro para luego eliminarlo", r.status === 200, JSON.stringify(r.data).slice(0, 150));
+// Retirar de revisión: vuelve a borrador sin perder las firmas y secretaría deja de verlo.
+const withdrawnId = (await call(juan, "GET", "/api/v1/pat")).data.registration.id;
+check("solo el autor puede retirar de revisión", (await call(sec, "POST", "/api/v1/pat/withdraw")).status === 403);
+r = await call(juan, "POST", "/api/v1/pat/withdraw");
+check("retirar el registro de revisión", r.status === 200, JSON.stringify(r.data).slice(0, 150));
+me = await call(juan, "GET", "/api/v1/pat");
+check("vuelve a borrador y conserva su escaneado", me.data.registration?.status === "DRAFT" && Boolean(me.data.scan) && me.data.canSubmit === true, JSON.stringify(me.data.registration?.status));
+check("secretaría ya no lo ve en la bandeja", !JSON.stringify((await call(sec, "GET", "/api/v1/registrations")).data).includes(`"id":${withdrawnId}`));
+check("retirar un borrador no aplica", (await call(juan, "POST", "/api/v1/pat/withdraw")).status === 409);
+r = await call(juan, "POST", "/api/v1/pat/submit");
+check("volver a enviarlo después de retirarlo", r.status === 200, JSON.stringify(r.data).slice(0, 150));
 const toDelete = (await call(juan, "GET", "/api/v1/pat")).data.registration.id;
 check("secretaría no puede eliminar registros", (await call(sec, "DELETE", `/api/v1/registrations/${toDelete}`)).status === 403);
 check("un estudiante no puede eliminar registros ajenos por esta vía", (await call(ana, "DELETE", `/api/v1/registrations/${toDelete}`)).status >= 400);

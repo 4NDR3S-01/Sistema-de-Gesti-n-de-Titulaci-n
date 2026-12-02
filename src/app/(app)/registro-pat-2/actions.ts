@@ -17,6 +17,7 @@ import {
   submit,
   unsign,
   uploadScan,
+  withdraw,
 } from "@/lib/services/pat-student";
 import type { ServiceResult } from "@/lib/services/result";
 import { formValues } from "@/lib/validation";
@@ -112,4 +113,8 @@ export async function deleteScanAction(): Promise<void> {
 
 export async function submitPatAction(): Promise<void> {
   toRedirect(await submit(await requireUser(["STUDENT"])), "enviado");
+}
+
+export async function withdrawPatAction(): Promise<void> {
+  toRedirect(await withdraw(await requireUser(["STUDENT"])), "retirado");
 }
