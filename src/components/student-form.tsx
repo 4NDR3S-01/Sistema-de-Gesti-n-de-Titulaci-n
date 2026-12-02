@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { NewPasswordInput } from "@/components/new-password-input";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import { STUDENT_EMAIL_DOMAIN } from "@/lib/institution";
@@ -203,8 +204,8 @@ export function StudentForm({
             <p>Contraseña con la que el estudiante iniciará sesión la primera vez.</p>
           </div>
           <div className="form-grid">
-            <Field label="Contraseña inicial" name="password" error={errors.password} hint="Mínimo 8 caracteres. Compártela de forma segura con el estudiante." required>
-              <input id="password" name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" />
+            <Field label="Contraseña inicial" name="password" error={errors.password} required>
+              <NewPasswordInput name="password" required invalid={Boolean(errors.password?.length)} />
             </Field>
           </div>
         </fieldset>

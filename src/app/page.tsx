@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { microsoftConfigured } from "@/auth";
+import { Alert } from "@/components/ui";
 import { LoginForm } from "@/components/login-form";
 import { AppLoginLink } from "@/components/app-promo";
-import { LoginFooter } from "@/components/login-footer";
 import { getCurrentUser } from "@/lib/current-user";
 
 export const metadata: Metadata = {
@@ -85,6 +85,11 @@ export default async function LoginPage(props: PageProps<"/">) {
               <h2>Bienvenido/a</h2>
               <p>Ingresa al sistema de gestión de titulación.</p>
             </div>
+            {params.password === "updated" && (
+              <Alert tone="success" title="Contraseña actualizada">
+                Inicia sesión con tu nueva contraseña.
+              </Alert>
+            )}
             <LoginForm
               passwordEnabled={process.env.NEXT_PUBLIC_PASSWORD_AUTH_ENABLED === "true"}
               microsoftEnabled={microsoftConfigured}
@@ -95,7 +100,6 @@ export default async function LoginPage(props: PageProps<"/">) {
         </div>
       </section>
       </main>
-      <LoginFooter />
     </div>
   );
 }

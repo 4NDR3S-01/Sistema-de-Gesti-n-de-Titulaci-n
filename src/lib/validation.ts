@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { passwordIssues } from "@/lib/password-policy.mjs";
 import type { ArticulationDetails, ArticulationKey } from "@/lib/pat-options";
 import { formResult, type FormState } from "@/lib/form-state";
 import {
@@ -125,10 +126,11 @@ const required = <T extends z.ZodTypeAny>(field: T) => z.preprocess(emptyToUndef
 const optional = <T extends z.ZodTypeAny>(field: T) =>
   z.preprocess(emptyToUndefined, field.optional());
 
-const passwordField = z
-  .string()
-  .min(8, "La contraseña debe tener al menos 8 caracteres.")
-  .max(72, "La contraseña no puede superar 72 caracteres.");
+const passwordField = z.string().superRefine((value, ctx) => {
+  for (const issue of passwordIssues(value)) {
+    ctx.addIssue({ code: "custom", message: `Requisito pendiente: ${issue}.` });
+  }
+});
 
 const idField = (message: string) =>
   z.coerce.number({ invalid_type_error: message }).int(message).positive(message);
@@ -572,11 +574,7 @@ export const tribunalSchema = z
 export const passwordChangeSchema = z
   .object({
     currentPassword: z.string().min(1, "Ingresa tu contraseña actual."),
-    newPassword: z
-      .string()
-      .min(8, "La contraseña debe tener al menos 8 caracteres.")
-      .max(72, "La contraseña no puede superar 72 caracteres.")
-      .refine((value) => /[A-Za-z]/.test(value) && /\d/.test(value), "Combina letras y números."),
+    newPassword: passwordField,
     confirmPassword: z.string(),
   })
   .superRefine((data, ctx) => {

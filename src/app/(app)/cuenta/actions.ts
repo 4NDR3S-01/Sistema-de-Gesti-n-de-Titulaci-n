@@ -1,5 +1,6 @@
 "use server";
 
+import { signOut } from "@/auth";
 import { requireUser } from "@/lib/current-user";
 import { changeOwnPassword } from "@/lib/data/users";
 import { formResult, type FormState } from "@/lib/form-state";
@@ -20,5 +21,5 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   if (result === "no-password") {
     return formResult({ status: "error", message: "Tu cuenta no usa contraseña propia." });
   }
-  return formResult({ status: "success", message: "Contraseña actualizada. Úsala la próxima vez que inicies sesión." });
+  return signOut({ redirectTo: "/?password=updated" });
 }

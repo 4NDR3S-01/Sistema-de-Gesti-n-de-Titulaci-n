@@ -35,7 +35,7 @@ export default function ChangePassword() {
         )
       }
     >
-      <T variant="small">Mínimo 8 caracteres, combinando letras y números. No la compartas con nadie.</T>
+      <T variant="small">Entre 8 y 15 caracteres, con una mayúscula, una minúscula, un número y un símbolo.</T>
       {done ? <Banner tone="success" title="Contraseña actualizada">Úsala la próxima vez que inicies sesión, en la app o en la web. Las sesiones de la app en otros dispositivos se cerraron.</Banner> : null}
       <FormError message={done ? undefined : form.message} />
       <Card style={{ gap: 16 }}>
