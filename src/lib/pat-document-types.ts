@@ -13,7 +13,7 @@ export type PatDocumentMember = {
   landline: string;
   semester?: number | null;
   signature?: string | null;
-  /** En pareja, apellidos y nombres del otro integrante («Grupal con …»). */
+  /** En pareja, apellidos y nombres del otro integrante (va debajo de «Grupal»). */
   partnerName?: string;
 } & PatExtraData;
 

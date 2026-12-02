@@ -652,19 +652,20 @@ class PatPdf {
 
   private mechanismBlock(member: PatDocumentMember) {
     const { doc } = this;
-    this.ensure(BAND_H + 2.5 + 8.1);
+    this.ensure(BAND_H + 2.5 + 12.4);
     this.y += 2.5;
     this.band("MECANISMO DE DESARROLLO Y PRESENTACIÓN");
     // La instrucción del modelo («Se especifica aquí si…») no se imprime: solo la respuesta.
 
-    const answerH = 8.1;
-    // En pareja, cada copia nombra al otro integrante, como pide el formato.
+    // En pareja, cada copia nombra al otro integrante: «Grupal» y, en la línea siguiente, su nombre.
     const partner = member.partnerName ?? this.data.members.find((m) => m !== member)?.fullName;
-    const answer =
-      this.data.participationType === "GRUPAL" ? (partner ? `Grupal con ${partner}` : "Grupal") : "Individual";
+    const lines =
+      this.data.participationType === "GRUPAL" ? (partner ? ["Grupal", partner] : ["Grupal"]) : ["Individual"];
+    const answerH = Math.max(8.1, 3.2 + lines.length * 4.6);
+    this.ensure(answerH);
     doc.rect(MARGIN, this.y, CONTENT_W, answerH);
     this.font("normal", 9);
-    doc.text(answer, MARGIN + DATA_PAD, this.y + 5.3);
+    this.textLines(lines, MARGIN + DATA_PAD, this.y + 5.3, 4.6);
     this.y += answerH;
   }
 
