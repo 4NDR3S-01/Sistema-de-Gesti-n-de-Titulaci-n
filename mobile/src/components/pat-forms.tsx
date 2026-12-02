@@ -115,9 +115,9 @@ export function ProposalFields({
         label="Título del tema propuesto"
         required
         error={err(errors, "title")}
-        hint={`Oración enunciativa que concrete el tema. ${titleWords}/12 palabras.`}
+        hint={`Oración enunciativa que concrete el tema. ${titleWords}/25 palabras.`}
       >
-        <Input value={values.title ?? ""} onChangeText={(v) => set("title", v)} maxLength={255} multiline style={{ minHeight: 80 }} invalid={Boolean(err(errors, "title")) || titleWords > 12} />
+        <Input value={values.title ?? ""} onChangeText={(v) => set("title", v)} maxLength={255} multiline style={{ minHeight: 80 }} invalid={Boolean(err(errors, "title")) || titleWords > 25} />
       </Field>
 
       <>
@@ -125,9 +125,9 @@ export function ProposalFields({
             label="Propuesta del trabajo de titulación"
             required
             error={err(errors, "proposal")}
-            hint={`${proposalGuide} Llevas ${proposalWords} palabras. Sugerencia: 800–1.200, sin límite.`}
+            hint={`${proposalGuide} Llevas ${proposalWords} de 1.200 palabras como máximo (se sugieren al menos 800).`}
           >
-            <Input value={values.proposal ?? ""} onChangeText={(v) => set("proposal", v)} multiline style={{ minHeight: 220 }} invalid={Boolean(err(errors, "proposal"))} />
+            <Input value={values.proposal ?? ""} onChangeText={(v) => set("proposal", v)} multiline style={{ minHeight: 220 }} invalid={Boolean(err(errors, "proposal")) || proposalWords > 1200} />
           </Field>
 
           <Field label="Línea de investigación ULEAM (opcional)" error={err(errors, "researchLine")} hint="La que guarde relación directa con tu tema.">

@@ -90,9 +90,11 @@ describe("patProposalSchema V3", () => {
     expect(patProposalSchema.safeParse(ticProposal()).success).toBe(true);
   });
 
-  it("acepta propuestas fuera del rango sugerido de palabras", () => {
-    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(799) })).success).toBe(true);
-    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(1201) })).success).toBe(true);
+  it("800 palabras es solo una sugerencia: acepta menos, pero no más de 1.200", () => {
+    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(50) })).success).toBe(true);
+    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(1200) })).success).toBe(true);
+    const over = patProposalSchema.safeParse(ticProposal({ proposal: words(1201) }));
+    expect(over.error?.flatten().fieldErrors.proposal?.[0]).toContain("1.200");
   });
 
   it("rechaza una propuesta vacía", () => {
@@ -101,9 +103,11 @@ describe("patProposalSchema V3", () => {
     expect(result.error?.flatten().fieldErrors.proposal?.[0]).toContain("propuesta");
   });
 
-  it("rechaza un título de 13 palabras", () => {
-    const result = patProposalSchema.safeParse(ticProposal({ title: words(13) }));
-    expect(result.error?.flatten().fieldErrors.title).toBeDefined();
+  it("acepta un título de hasta 25 palabras y rechaza uno de 26", () => {
+    const short = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`).join(" ");
+    expect(patProposalSchema.safeParse(ticProposal({ title: `Tema ${short(24)}` })).success).toBe(true);
+    const result = patProposalSchema.safeParse(ticProposal({ title: `Tema ${short(25)}` }));
+    expect(result.error?.flatten().fieldErrors.title?.[0]).toContain("25");
   });
 
   it("la línea de investigación es opcional, pero debe ser una del formato", () => {
