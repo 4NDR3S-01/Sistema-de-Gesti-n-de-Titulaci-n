@@ -3,6 +3,8 @@ import { query } from "@/lib/db";
 import { appUrl, sendMail } from "@/lib/mail";
 import { mailTemplates, type Mail } from "@/lib/mail-templates";
 import { sendPush } from "@/lib/push";
+import { calendarTokenForUser, getTribunalByRegistration } from "@/lib/data/tribunals";
+import { buildCalendar, defenseEvent, fromTribunalRow } from "@/lib/ics";
 
 /**
  * Avisos por correo de cada paso del trámite. Se llaman después de que el cambio quedó
@@ -115,13 +117,25 @@ export const notify = {
   tribunalAssigned: (registrationId: number) =>
     safely(async () => {
       const r = await registration(registrationId);
-      const [tribunal] = await query<{ date: string; time: string; place: string }>(
-        "SELECT to_char(defense_date, 'YYYY-MM-DD') AS date, to_char(defense_time, 'HH24:MI') AS time, place FROM tribunals WHERE registration_id = $1",
-        [registrationId],
-      );
-      if (!r || !tribunal) return;
+      const row = await getTribunalByRegistration(registrationId);
+      if (!r || !row) return;
+      const ics = buildCalendar("Defensa de titulación", [defenseEvent(fromTribunalRow(row), appUrl())]);
       const accepted = r.people.filter((person) => person.status === "ACCEPTED");
-      await deliver(accepted, mailTemplates.tribunalAssigned({ base: appUrl(), title: r.title, ...tribunal }));
+      // Cada estudiante recibe su propio enlace de suscripción (es personal).
+      await Promise.all(
+        accepted.map(async (person) => {
+          const token = await calendarTokenForUser(person.user_id);
+          const mail = mailTemplates.tribunalAssigned({
+            base: appUrl(),
+            title: r.title,
+            date: row.defense_date,
+            time: row.defense_time,
+            place: row.place,
+            subscribeUrl: token ? `${appUrl()}/api/calendario/${token}.ics` : undefined,
+          });
+          await deliver([person], { ...mail, attachments: [{ filename: "defensa.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] });
+        }),
+      );
     }),
 
   tribunalRemoved: (registrationId: number) =>

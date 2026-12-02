@@ -47,7 +47,10 @@ export async function sendMail(to: string[], mail: Mail): Promise<MailResult> {
 
   const outbox = process.env.MAIL_OUTBOX_FILE;
   if (outbox) {
-    appendFileSync(outbox, `${JSON.stringify({ to: recipients, subject: mail.subject, text: mail.text })}\n`);
+    appendFileSync(
+      outbox,
+      `${JSON.stringify({ to: recipients, subject: mail.subject, text: mail.text, attachments: mail.attachments?.map((file) => file.filename) ?? [] })}\n`,
+    );
     return "sent";
   }
 
@@ -69,6 +72,7 @@ export async function sendMail(to: string[], mail: Mail): Promise<MailResult> {
           subject: mail.subject,
           text: mail.text,
           html: mail.html,
+          attachments: mail.attachments,
         });
         return true;
       } catch (error) {

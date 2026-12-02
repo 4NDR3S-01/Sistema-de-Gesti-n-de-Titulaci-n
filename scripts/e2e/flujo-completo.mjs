@@ -1,3 +1,6 @@
+import { execSync } from "node:child_process";
+
+const DB = process.env.E2E_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/sistema_titulacion_e2e";
 // Recorrido de punta a punta del trámite PAT contra el servidor LOCAL (base desechable e2e).
 // Uso: node flujo-completo.mjs <raíz del proyecto> <contraseña de prueba>
 import { createRequire } from "node:module";
@@ -236,6 +239,25 @@ r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
 check("no se asignan dos tribunales al mismo tema", r.status >= 400, `${r.status}`);
 anaPat = await call(ana, "GET", "/api/v1/pat");
 check("la compañera ve su convocatoria", anaPat.data.tribunal?.place === "Auditorio Agropecuaria", JSON.stringify(anaPat.data.tribunal));
+// ---------------------------------------------------------------- Calendario (.ics)
+const asText = (res) => (res.data instanceof ArrayBuffer ? new TextDecoder().decode(res.data) : JSON.stringify(res.data));
+let ics = await call(juan, "GET", `/api/pat/${id}/defensa`);
+check(
+  "«Agregar a mi calendario» descarga la defensa en .ics",
+  ics.status === 200 && ics.type.includes("text/calendar") && asText(ics).includes("BEGIN:VEVENT") && asText(ics).includes("Auditorio Agropecuaria"),
+  `${ics.status} ${ics.type}`,
+);
+check("la defensa del .ics dura 1 hora (11:00 → 16:00–17:00 UTC)", asText(ics).includes("T160000Z") && asText(ics).includes("T170000Z"));
+check("sin sesión no se descarga la defensa", (await call(null, "GET", `/api/pat/${id}/defensa`)).status === 401);
+const juanToken = execSync(`psql "${DB}" -tAc "SELECT calendar_token FROM users WHERE email = 'juan.perez@live.uleam.edu.ec'"`).toString().trim();
+ics = await call(null, "GET", `/api/calendario/${juanToken}.ics`);
+check("la suscripción de Juan trae su defensa sin iniciar sesión", ics.status === 200 && asText(ics).includes("Defensa: "), `${ics.status}`);
+check("un enlace de calendario inventado no expone nada", (await call(null, "GET", "/api/calendario/00000000-0000-4000-8000-000000000000.ics")).status === 404);
+check("un enlace mal formado se rechaza", (await call(null, "GET", "/api/calendario/hola.ics")).status === 404);
+const teacherToken = execSync(`psql "${DB}" -tAc "SELECT calendar_token FROM teachers WHERE name = 'Ing. Valter Mero Rosado'"`).toString().trim();
+ics = await call(null, "GET", `/api/calendario/${teacherToken}.ics`);
+check("el calendario del docente presidente trae la defensa", ics.status === 200 && asText(ics).includes("Auditorio Agropecuaria"), `${ics.status}`);
+
 const summary = await call(sec, "GET", "/api/v1/staff/summary");
 check("resumen de secretaría responde", summary.status === 200, `${summary.status}`);
 

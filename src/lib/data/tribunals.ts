@@ -55,6 +55,11 @@ export async function getTribunalByStudent(studentId: number): Promise<TribunalR
   return row ?? null;
 }
 
+export async function getTribunalByRegistration(registrationId: number): Promise<TribunalRow | null> {
+  const [row] = await query<TribunalRow>(`${tribunalSelect} WHERE t.registration_id = $1`, [registrationId]);
+  return row ?? null;
+}
+
 export async function listApprovedWithoutTribunal(): Promise<ApprovedWithoutTribunal[]> {
   return query<ApprovedWithoutTribunal>(
     `SELECT r.id AS registration_id, (SELECT string_agg(mu.name || ' ' || mu.lastname, ' y ' ORDER BY m.role, m.id)
@@ -123,4 +128,35 @@ export async function deleteTribunal(id: number, actorId: number): Promise<numbe
   if (!rows[0]) return null;
   await addEvent(rows[0].registration_id, actorId, "TRIBUNAL_REMOVED");
   return rows[0].registration_id;
+}
+
+/** Defensas de quien tiene este enlace de calendario: un estudiante (por su usuario) o un docente. */
+export async function tribunalsForCalendarToken(
+  token: string,
+): Promise<{ owner: string; rows: TribunalRow[] } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
+  const [student] = await query<{ student_id: number; owner: string }>(
+    `SELECT s.id AS student_id, u.name || ' ' || u.lastname AS owner
+     FROM users u JOIN students s ON s.user_id = u.id WHERE u.calendar_token = $1 AND u.is_active`,
+    [token],
+  );
+  if (student) {
+    const row = await getTribunalByStudent(student.student_id);
+    return { owner: student.owner, rows: row ? [row] : [] };
+  }
+  const [teacher] = await query<{ name: string }>("SELECT name FROM teachers WHERE calendar_token = $1 AND is_active", [token]);
+  if (!teacher) return null;
+  const rows = await query<TribunalRow>(
+    `${tribunalSelect}
+     WHERE LOWER($1) IN (LOWER(t.tutor), LOWER(t.president), LOWER(t.member_one), LOWER(t.member_two))
+     ORDER BY t.defense_date, t.defense_time`,
+    [teacher.name],
+  );
+  return { owner: teacher.name, rows };
+}
+
+/** Enlace privado de calendario del usuario. */
+export async function calendarTokenForUser(userId: number): Promise<string | null> {
+  const [row] = await query<{ calendar_token: string }>("SELECT calendar_token FROM users WHERE id = $1", [userId]);
+  return row?.calendar_token ?? null;
 }

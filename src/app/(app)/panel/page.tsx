@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { appUrl } from "@/lib/mail";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -30,6 +31,7 @@ import {
 } from "@/lib/data/pat";
 import { getStudentByUserId, type StudentRow } from "@/lib/data/students";
 import {
+  calendarTokenForUser,
   getTribunalByStudent,
   listApprovedWithoutTribunal,
   listTribunals,
@@ -242,7 +244,12 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
     );
   }
 
-  const [detail, tribunal] = await Promise.all([getPatDetailForStudent(student.id), getTribunalByStudent(student.id)]);
+  const [detail, tribunal, calendarToken] = await Promise.all([
+    getPatDetailForStudent(student.id),
+    getTribunalByStudent(student.id),
+    calendarTokenForUser(user.id),
+  ]);
+  const calendarUrl = calendarToken ? `${appUrl()}/api/calendario/${calendarToken}.ics` : null;
   const { steps, next } = studentJourney(student, detail, tribunal);
   const r = detail?.registration;
   const invited = detail?.membership.status === "INVITED";
@@ -329,7 +336,7 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
               <h2 id="defense-title">Mi defensa</h2>
             </header>
             {tribunal ? (
-              <DefenseDetails tribunal={tribunal} />
+              <DefenseDetails tribunal={tribunal} downloadHref={`/api/pat/${tribunal.registration_id}/defensa`} subscribeUrl={calendarUrl ?? undefined} />
             ) : (
               <div className="panel-card-body">
                 <p className="text-muted">

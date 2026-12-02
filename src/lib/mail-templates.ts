@@ -4,7 +4,14 @@ import { longDate } from "@/lib/labels";
  * Un aviso listo para enviar: el correo (asunto, texto plano y HTML sencillo) y su versión
  * corta para la notificación del teléfono (`push`, con la ruta que abre).
  */
-export type Mail = { subject: string; text: string; html: string; push: { title: string; body: string; href: string } };
+export type Mail = {
+  subject: string;
+  text: string;
+  html: string;
+  push: { title: string; body: string; href: string };
+  /** Archivos adjuntos (p. ej. la defensa en .ics para agregarla al calendario). */
+  attachments?: { filename: string; content: string; contentType: string }[];
+};
 
 const escape = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -151,11 +158,18 @@ export const mailTemplates = {
       action: registro(base),
     }),
 
-  tribunalAssigned: ({ base, title, date, time, place }: Base & { title: string; date: string; time: string; place: string }) =>
+  tribunalAssigned: ({ base, title, date, time, place, subscribeUrl }: Base & { title: string; date: string; time: string; place: string; subscribeUrl?: string }) =>
     compose("Tu tribunal de defensa fue asignado", {
       tag: { label: "Defensa programada", tone: "success" },
       heading: "Convocatoria a la defensa",
-      lines: [`Defensa de «${title}»:`, `Fecha: ${longDate(date)}`, `Hora: ${time.slice(0, 5)}`, `Lugar: ${place}`],
+      lines: [
+        `Defensa de «${title}»:`,
+        `Fecha: ${longDate(date)}`,
+        `Hora: ${time.slice(0, 5)} (1 hora)`,
+        `Lugar: ${place}`,
+        "Abre el archivo adjunto «defensa.ics» para agregarla a tu calendario de Google u Outlook.",
+        ...(subscribeUrl ? [`Para que se actualice sola si cambia, suscríbete con tu enlace personal: ${subscribeUrl}`] : []),
+      ],
       action: { label: "Ver la convocatoria", href: `${base}/registro-pat-2` },
     }),
 
