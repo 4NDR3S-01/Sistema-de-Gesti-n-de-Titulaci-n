@@ -170,12 +170,12 @@ r = await call(ana, "PUT", "/api/v1/me/profile", { cedula: "1311111114", name: "
 check("celular inválido en el perfil se rechaza", r.status === 422, `${r.status}`);
 r = await call(ana, "PUT", "/api/v1/me/profile", { cedula: "1311111114", name: "Ana Lucía", lastname: "Zambrano Loor", sex: "FEMENINO", phone: "0987654321", address: "Barrio Jocay, Manta", personalEmail: "ana@example.com" });
 check("actualizar el perfil", r.status === 200, JSON.stringify(r.data));
-r = await call(ana, "POST", "/api/v1/me/password", { currentPassword: "otra-cosa-1", newPassword: "Nueva-Clave-2026", confirmPassword: "Nueva-Clave-2026" });
+r = await call(ana, "POST", "/api/v1/me/password", { currentPassword: "otra-cosa-1", newPassword: "Nueva-Clave-26!", confirmPassword: "Nueva-Clave-26!" });
 check("cambiar contraseña con la actual equivocada falla", r.status >= 400, `${r.status}`);
-r = await call(ana, "POST", "/api/v1/me/password", { currentPassword: password, newPassword: "Nueva-Clave-2026", confirmPassword: "Nueva-Clave-2026" });
+r = await call(ana, "POST", "/api/v1/me/password", { currentPassword: password, newPassword: "Nueva-Clave-26!", confirmPassword: "Nueva-Clave-26!" });
 check("cambiar la contraseña", r.status === 200 && Boolean(r.data.token), JSON.stringify(r.data).slice(0, 100));
 check("el token anterior queda revocado", (await call(ana, "GET", "/api/v1/me")).status === 401);
-check("entrar con la contraseña nueva", Boolean(await login("ana.zambrano@live.uleam.edu.ec", "student", "Nueva-Clave-2026")));
+check("entrar con la contraseña nueva", Boolean(await login("ana.zambrano@live.uleam.edu.ec", "student", "Nueva-Clave-26!")));
 
 // Tribunal: eliminar
 check("secretaría sin tribunales pendientes no falla", (await call(sec, "GET", "/api/v1/tribunals")).status === 200);
