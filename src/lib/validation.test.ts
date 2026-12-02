@@ -58,6 +58,33 @@ const ticProposal = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+describe("patProposalSchema con examen complexivo", () => {
+  const complexivo = { approvalOption: "Examen de carácter complexivo", participationType: "INDIVIDUAL" };
+
+  it("acepta el complexivo sin tema ni propuesta y descarta lo que no aplica", () => {
+    const result = patProposalSchema.safeParse({ ...complexivo, modality: "Artículo científico", proposal: "algo" });
+    expect(result.success).toBe(true);
+    expect(result.data?.title).toBe("Examen de carácter complexivo");
+    expect(result.data?.modality).toBeUndefined();
+    expect(result.data?.proposal).toBeUndefined();
+    expect(result.data?.articulationDetails).toEqual({});
+  });
+
+  it("rechaza el complexivo en pareja", () => {
+    const result = patProposalSchema.safeParse({ ...complexivo, participationType: "GRUPAL" });
+    expect(result.error?.flatten().fieldErrors.participationType?.[0]).toContain("individual");
+  });
+
+  it("la opción de la carrera sigue exigiendo tema, modalidad y propuesta", () => {
+    const errors = patProposalSchema
+      .safeParse({ approvalOption: "Unidad de Titulación", participationType: "INDIVIDUAL" })
+      .error?.flatten().fieldErrors;
+    expect(errors?.title).toBeDefined();
+    expect(errors?.modality).toBeDefined();
+    expect(errors?.proposal).toBeDefined();
+  });
+});
+
 describe("patProposalSchema V3", () => {
   it("acepta una propuesta TIC de 800 palabras", () => {
     expect(patProposalSchema.safeParse(ticProposal()).success).toBe(true);
@@ -108,7 +135,7 @@ describe("patProposalSchema V3", () => {
   });
 
   it("rechaza opciones de aprobación antiguas", () => {
-    expect(patProposalSchema.safeParse(ticProposal({ approvalOption: "Examen de carácter complexivo" })).success).toBe(false);
+    expect(patProposalSchema.safeParse(ticProposal({ approvalOption: "NA" })).success).toBe(false);
   });
 
   it("omite articulaciones vacías", () => {

@@ -11,6 +11,8 @@ import {
   patLevels,
   patModalities,
   ACADEMIC_PERIOD_PATTERN,
+  COMPLEXIVO_OPTION,
+  isComplexivo,
   patParallels,
   patResearchLines,
   countWords,
@@ -355,22 +357,18 @@ export const patProposalSchema = z
     participationType: oneOf(["INDIVIDUAL", "GRUPAL"] as const, "Selecciona el mecanismo de desarrollo y presentación."),
     requestedTutor: optionalText(150, "El nombre del tutor/a"),
     requestedTutorTitle: optionalText(200, "El título del docente"),
+    // Obligatorios salvo con el examen complexivo (se comprueba abajo).
     title: z.preprocess(
       emptyToUndefined,
       z
-        .string({ required_error: "Ingresa el título del tema propuesto." })
+        .string()
         .trim()
         .min(15, "El título debe tener al menos 15 caracteres.")
         .max(255, "El título no puede superar 255 caracteres.")
-        .refine((value) => countWords(value) <= TITLE_MAX_WORDS, `El título no puede superar ${TITLE_MAX_WORDS} palabras.`),
+        .refine((value) => countWords(value) <= TITLE_MAX_WORDS, `El título no puede superar ${TITLE_MAX_WORDS} palabras.`)
+        .optional(),
     ),
-    proposal: z.preprocess(
-      emptyToUndefined,
-      z
-        .string({ required_error: "Escribe la propuesta del trabajo de titulación." })
-        .trim()
-        .min(1, "Escribe la propuesta del trabajo de titulación."),
-    ),
+    proposal: z.preprocess(emptyToUndefined, z.string().trim().optional()),
     researchLine: z.preprocess(
       emptyToUndefined,
       z.enum(patResearchLines, { errorMap: () => ({ message: "Selecciona la línea de investigación." }) }).optional(),
@@ -386,7 +384,18 @@ export const patProposalSchema = z
       .default({}),
   })
   .superRefine((data, ctx) => {
-    // Ambas opciones (TIC y Unidad de Titulación) se llenan igual.
+    // El examen complexivo no lleva tema ni propuesta y es individual.
+    if (isComplexivo(data.approvalOption)) {
+      if (data.participationType === "GRUPAL") {
+        ctx.addIssue({ code: "custom", path: ["participationType"], message: "El examen complexivo es individual." });
+      }
+      return;
+    }
+    // TIC y Unidad de Titulación se llenan igual.
+    if (!data.title) ctx.addIssue({ code: "custom", path: ["title"], message: "Ingresa el título del tema propuesto." });
+    if (!data.proposal) {
+      ctx.addIssue({ code: "custom", path: ["proposal"], message: "Escribe la propuesta del trabajo de titulación." });
+    }
     if (!data.modality) ctx.addIssue({ code: "custom", path: ["modality"], message: "Selecciona la modalidad." });
     if (!data.articulationType && Object.values(data.articulationDetails).filter(Boolean).length > 1) {
       ctx.addIssue({
@@ -397,12 +406,28 @@ export const patProposalSchema = z
     }
   })
   .transform((data) => {
+    if (isComplexivo(data.approvalOption)) {
+      // El título de la base no admite vacío: guarda el nombre de la opción (el PDF no lo imprime).
+      return {
+        ...data,
+        participationType: "INDIVIDUAL" as const,
+        title: COMPLEXIVO_OPTION,
+        modality: undefined,
+        proposal: undefined,
+        researchLine: undefined,
+        requestedTutor: undefined,
+        requestedTutorTitle: undefined,
+        articulationType: undefined,
+        articulationDetails: {} as ArticulationDetails,
+      };
+    }
+    const title = data.title as string; // obligatorio fuera del complexivo (superRefine)
     const articulationDetails = data.articulationType
       ? ({ [data.articulationType]: "Sí" } as ArticulationDetails)
       : (Object.fromEntries(
           Object.entries(data.articulationDetails).filter(([, value]) => Boolean(value)),
         ) as ArticulationDetails);
-    return { ...data, articulationDetails };
+    return { ...data, title, articulationDetails };
   });
 
 export type PatProposalInput = z.infer<typeof patProposalSchema>;

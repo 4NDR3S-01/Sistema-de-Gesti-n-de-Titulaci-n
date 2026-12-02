@@ -77,6 +77,18 @@ describe("proposalComplete", () => {
     expect(proposalComplete(ticProposal)).toBe(true);
   });
 
+  it("el complexivo está completo sin propuesta ni modalidad", () => {
+    expect(
+      proposalComplete({
+        approval_option: "Examen de carácter complexivo",
+        modality: null,
+        title: "Examen de carácter complexivo",
+        problem: null,
+        research_line: null,
+      }),
+    ).toBe(true);
+  });
+
   it("una propuesta con cualquier cantidad de palabras está lista; sin línea de investigación sí", () => {
     expect(proposalComplete({ ...ticProposal, problem: words(50) })).toBe(true);
     expect(proposalComplete({ ...ticProposal, problem: words(1) })).toBe(true);

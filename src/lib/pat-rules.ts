@@ -1,4 +1,5 @@
 import {
+  isComplexivo,
   patApprovalOptions,
   patResearchLines,
   type PatExtraData,
@@ -37,6 +38,8 @@ export type ProposalLike = {
 export function proposalComplete(r: ProposalLike): boolean {
   if (!r.title?.trim()) return false;
   if (!patApprovalOptions.includes(r.approval_option as (typeof patApprovalOptions)[number])) return false;
+  // El examen complexivo no lleva modalidad, propuesta ni línea.
+  if (isComplexivo(r.approval_option)) return true;
   return (
     Boolean(r.modality) &&
     // La línea de investigación es opcional, pero si se eligió debe ser una del formato.
