@@ -140,6 +140,20 @@ check("con los dos escaneados se puede enviar", me.data.canSubmit === true, JSON
 check("Ana ve su propio escaneado", (await call(ana, "GET", `/api/pat/${pairId}/escaneado`)).status === 200);
 await call(juan, "DELETE", "/api/v1/pat");
 
+// Administración elimina un registro (aunque esté enviado); secretaría no puede
+const admin = await login("admin@uleam.edu.ec", "staff");
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ participationType: "INDIVIDUAL" }), ...personal });
+await call(juan, "POST", "/api/v1/pat/scan", undefined, scanForm("juan.pdf"));
+r = await call(juan, "POST", "/api/v1/pat/submit");
+check("enviar un registro para luego eliminarlo", r.status === 200, JSON.stringify(r.data).slice(0, 150));
+const toDelete = (await call(juan, "GET", "/api/v1/pat")).data.registration.id;
+check("secretaría no puede eliminar registros", (await call(sec, "DELETE", `/api/v1/registrations/${toDelete}`)).status === 403);
+check("un estudiante no puede eliminar registros ajenos por esta vía", (await call(ana, "DELETE", `/api/v1/registrations/${toDelete}`)).status >= 400);
+r = await call(admin, "DELETE", `/api/v1/registrations/${toDelete}`);
+check("administración elimina el registro enviado", r.status === 200, JSON.stringify(r.data).slice(0, 150));
+check("el estudiante queda sin registro y puede crear otro", (await call(juan, "GET", "/api/v1/pat")).data.registration === null);
+check("eliminar dos veces responde 404", (await call(admin, "DELETE", `/api/v1/registrations/${toDelete}`)).status === 404);
+
 // Perfil y contraseña
 r = await call(ana, "PUT", "/api/v1/me/profile", { cedula: "1311111114", name: "Ana Lucía", lastname: "Zambrano Loor", sex: "FEMENINO", phone: "12", address: "Manta" });
 check("celular inválido en el perfil se rechaza", r.status === 422, `${r.status}`);

@@ -779,6 +779,38 @@ export async function reviewRegistration(
   });
 }
 
+export type DeletedRegistration = {
+  title: string;
+  members: { name: string; lastname: string; email: string; personal_email: string | null }[];
+};
+
+/**
+ * Elimina un registro en cualquier estado (solo administración): sus integrantes, firmas,
+ * escaneados, historial y tribunal se van con él, y también el proyecto de titulación que se
+ * creó al aprobarlo. Los estudiantes siguen en el sistema y pueden registrar otro tema.
+ */
+export async function deleteRegistration(registrationId: number): Promise<DeletedRegistration | null> {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query<{ title: string }>(
+      "SELECT title FROM pat_registrations WHERE id = $1 FOR UPDATE",
+      [registrationId],
+    );
+    if (!rows[0]) return null;
+    const { rows: members } = await client.query<DeletedRegistration["members"][number] & { student_id: number }>(
+      `SELECT m.student_id, u.name, u.lastname, u.email, s.personal_email
+       FROM pat_members m JOIN students s ON s.id = m.student_id JOIN users u ON u.id = s.user_id
+       WHERE m.registration_id = $1 AND m.status <> 'DECLINED'`,
+      [registrationId],
+    );
+    await client.query("DELETE FROM projects_theses WHERE title = $1 AND student_id = ANY($2::int[])", [
+      rows[0].title.slice(0, 255),
+      members.map((member) => member.student_id),
+    ]);
+    await client.query("DELETE FROM pat_registrations WHERE id = $1", [registrationId]);
+    return { title: rows[0].title, members: members.map(({ student_id: _omit, ...member }) => member) };
+  });
+}
+
 /** Registra en el historial un evento ajeno al registro en sí (p. ej. tribunal). */
 export async function addEvent(
   registrationId: number,

@@ -33,8 +33,8 @@ const roleFilters = [
   { value: "ADMIN", label: "Administración" },
   { value: "SECRETARY", label: "Secretaría" },
   { value: "STUDENT", label: "Estudiante" },
-  { value: "COORDINATOR", label: "Coordinación" },
-  { value: "ADVISOR", label: "Docente asesor" },
+  { value: "COORDINATOR", label: "Coordinación (sin acceso)" },
+  { value: "ADVISOR", label: "Docente asesor (sin acceso)" },
 ];
 
 export const metadata: Metadata = { title: "Usuarios" };

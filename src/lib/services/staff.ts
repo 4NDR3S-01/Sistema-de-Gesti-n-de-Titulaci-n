@@ -2,7 +2,7 @@ import "server-only";
 import { staffRoles } from "@/lib/auth-roles";
 import type { CurrentUser } from "@/lib/current-user";
 import { pgErrorCode } from "@/lib/db";
-import { reviewRegistration } from "@/lib/data/pat";
+import { deleteRegistration, reviewRegistration } from "@/lib/data/pat";
 import { getStudentByUserId, updateStudentSelf } from "@/lib/data/students";
 import { createTribunal, deleteTribunal } from "@/lib/data/tribunals";
 import { changeOwnPassword } from "@/lib/data/users";
@@ -19,6 +19,15 @@ export async function review(user: CurrentUser, registrationId: number, input: R
   const done = await reviewRegistration(registrationId, user.id, parsed.data.decision, parsed.data.observations);
   if (!done) return failure(409, "already_reviewed", "Este registro ya fue revisado o no está pendiente.");
   return success({ decision: parsed.data.decision });
+}
+
+/** Solo administración elimina un registro (por ejemplo, uno de prueba o uno duplicado). */
+export async function removeRegistration(user: CurrentUser, registrationId: number): Promise<ServiceResult<{ title: string }>> {
+  if (user.role !== "ADMIN") return failure(403, "forbidden", "Solo administración puede eliminar registros.");
+  if (!Number.isInteger(registrationId) || registrationId <= 0) return failure(404, "not_found", "Registro no encontrado.");
+  const deleted = await deleteRegistration(registrationId);
+  if (!deleted) return failure(404, "not_found", "Registro no encontrado.");
+  return success({ title: deleted.title });
 }
 
 export async function assignTribunal(user: CurrentUser, input: Record<string, unknown>): Promise<ServiceResult> {
