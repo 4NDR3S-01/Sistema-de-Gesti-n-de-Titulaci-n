@@ -18,7 +18,8 @@ export const POST = handler(async (request: Request) => {
 export const DELETE = handler(async (request: Request) => {
   const user = await requireApiUser(request);
   if (user instanceof Response) return user;
-  const body = await readJson(request);
-  if (validToken(body.token)) await removePushDevice(user.id, body.token);
+  // El token llega en la URL (?token=) o en el cuerpo.
+  const token = new URL(request.url).searchParams.get("token") ?? (await readJson(request)).token;
+  if (validToken(token)) await removePushDevice(user.id, token);
   return ok();
 });

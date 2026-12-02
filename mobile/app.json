@@ -20,7 +20,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 8
+      "versionCode": 8,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -57,7 +58,14 @@
           }
         }
       ],
-      "./plugins/with-transparent-navigation-bar"
+      "./plugins/with-transparent-navigation-bar",
+      [
+        "expo-notifications",
+        {
+          "color": "#00578A",
+          "defaultChannel": "avisos"
+        }
+      ]
     ],
     "scheme": "uleamtitulacion",
     "experiments": {

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, ApiError, setUnauthorizedHandler, tokenStore } from "@/lib/api";
 import type { Me, User } from "@/lib/types";
+import { registerForPush, unregisterForPush } from "@/lib/push";
 
 type AuthState = {
   status: "loading" | "signedOut" | "signedIn";
@@ -18,6 +19,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
 
   const signOut = useCallback(async () => {
+    // Antes de borrar la sesión: este teléfono deja de recibir avisos de esta cuenta.
+    await unregisterForPush();
     await tokenStore.clear();
     setMe(null);
     setStatus("signedOut");
@@ -27,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const data = await api.get<Me>("/api/v1/me");
     setMe(data);
     setStatus("signedIn");
+    void registerForPush();
   }, []);
 
   useEffect(() => {

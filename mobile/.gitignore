@@ -42,3 +42,6 @@ yarn-error.*
 
 # variables locales
 .env*.local
+
+# Configuración de Firebase (se descarga de la consola)
+google-services.json
