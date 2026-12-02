@@ -77,6 +77,12 @@ export async function removePushDevice(userId: number, token: string): Promise<v
   await query("DELETE FROM push_devices WHERE token = $1 AND user_id = $2", [token, userId]);
 }
 
+/** Cuántos teléfonos tiene registrados el usuario (para la prueba de Administración). */
+export async function countPushDevices(userId: number): Promise<number> {
+  const [row] = await query<{ total: number }>("SELECT COUNT(*)::int AS total FROM push_devices WHERE user_id = $1", [userId]);
+  return row?.total ?? 0;
+}
+
 /** Envía el aviso a todos los teléfonos de esos usuarios. Nunca lanza. */
 export async function sendPush(userIds: number[], notice: PushNotice): Promise<void> {
   const ids = [...new Set(userIds)].filter(Number.isInteger);
