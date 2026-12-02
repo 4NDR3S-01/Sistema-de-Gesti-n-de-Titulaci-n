@@ -6,6 +6,7 @@ import { deleteRegistration, reviewRegistration } from "@/lib/data/pat";
 import { getStudentByUserId, updateStudentSelf } from "@/lib/data/students";
 import { createTribunal, deleteTribunal } from "@/lib/data/tribunals";
 import { changeOwnPassword } from "@/lib/data/users";
+import { notify } from "@/lib/notify";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
 import { passwordChangeSchema, patReviewSchema, studentSelfSchema, tribunalSchema } from "@/lib/validation";
 
@@ -18,6 +19,7 @@ export async function review(user: CurrentUser, registrationId: number, input: R
   if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
   const done = await reviewRegistration(registrationId, user.id, parsed.data.decision, parsed.data.observations);
   if (!done) return failure(409, "already_reviewed", "Este registro ya fue revisado o no está pendiente.");
+  await notify.reviewed(registrationId, parsed.data.decision, parsed.data.observations);
   return success({ decision: parsed.data.decision });
 }
 
@@ -27,6 +29,7 @@ export async function removeRegistration(user: CurrentUser, registrationId: numb
   if (!Number.isInteger(registrationId) || registrationId <= 0) return failure(404, "not_found", "Registro no encontrado.");
   const deleted = await deleteRegistration(registrationId);
   if (!deleted) return failure(404, "not_found", "Registro no encontrado.");
+  await notify.registrationDeleted(deleted.title, deleted.members);
   return success({ title: deleted.title });
 }
 
@@ -46,12 +49,14 @@ export async function assignTribunal(user: CurrentUser, input: Record<string, un
     if (pgErrorCode(error) === "23505") return invalid({ registrationId: ["Este estudiante ya tiene un tribunal asignado."] });
     throw error;
   }
+  await notify.tribunalAssigned(parsed.data.registrationId);
   return success();
 }
 
 export async function removeTribunal(user: CurrentUser, id: number): Promise<ServiceResult> {
   if (!isStaff(user)) return FORBIDDEN;
-  await deleteTribunal(id, user.id);
+  const registrationId = await deleteTribunal(id, user.id);
+  if (registrationId) await notify.tribunalRemoved(registrationId);
   return success();
 }
 

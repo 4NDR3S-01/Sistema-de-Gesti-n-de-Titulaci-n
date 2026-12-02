@@ -114,10 +114,13 @@ export async function createTribunal(
   return rows.length > 0;
 }
 
-export async function deleteTribunal(id: number, actorId: number): Promise<void> {
+/** Anula la convocatoria; devuelve el registro al que pertenecía (o null si ya no existía). */
+export async function deleteTribunal(id: number, actorId: number): Promise<number | null> {
   const rows = await query<{ registration_id: number }>(
     "DELETE FROM tribunals WHERE id = $1 RETURNING registration_id",
     [id],
   );
-  if (rows[0]) await addEvent(rows[0].registration_id, actorId, "TRIBUNAL_REMOVED");
+  if (!rows[0]) return null;
+  await addEvent(rows[0].registration_id, actorId, "TRIBUNAL_REMOVED");
+  return rows[0].registration_id;
 }

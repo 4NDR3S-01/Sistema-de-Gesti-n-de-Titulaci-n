@@ -3,7 +3,7 @@
 # PostgreSQL local. Nunca apunta a producción.
 #
 # Antes, en otra terminal:
-#   DATABASE_URL=postgres://postgres:postgres@localhost:5432/sistema_titulacion_e2e npm run dev
+#   DATABASE_URL=postgres://postgres:postgres@localhost:5432/sistema_titulacion_e2e MAIL_OUTBOX_FILE=$PWD/.e2e-correos.jsonl npm run dev
 # Luego:  npm run e2e
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -24,3 +24,4 @@ node "$E/paginas.mjs" "$PASS" 1
 node "$E/permisos.mjs" "$PASS"
 sh "$E/reiniciar-base.sh" "$ROOT" "$PASS" >/dev/null
 node "$E/caminos-alternativos.mjs" "$ROOT" "$PASS"
+node "$E/correos.mjs" "$OUTBOX"
