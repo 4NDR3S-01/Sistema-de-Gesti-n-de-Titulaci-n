@@ -61,7 +61,10 @@ export async function sendMail(to: string[], mail: Mail): Promise<MailResult> {
     recipients.map(async (address) => {
       try {
         await smtp.sendMail({
-          from: process.env.MAIL_FROM ?? `"Titulación ULEAM" <${process.env.SMTP_USER}>`,
+          // Nombre propio del sistema: un Gmail que firma con el nombre de la universidad
+          // parece suplantación para Microsoft 365, que lo retiene sin avisar.
+          from: process.env.MAIL_FROM ?? `"Sistema de Gestión de Titulación" <${process.env.SMTP_USER}>`,
+          replyTo: process.env.MAIL_REPLY_TO ?? process.env.SMTP_USER,
           to: address,
           subject: mail.subject,
           text: mail.text,
