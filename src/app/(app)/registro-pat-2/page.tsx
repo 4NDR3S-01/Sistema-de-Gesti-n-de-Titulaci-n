@@ -44,7 +44,8 @@ import { getPatDetailForStudent } from "@/lib/data/pat";
 import { getStudentByUserId } from "@/lib/data/students";
 import { listTeachers } from "@/lib/data/teachers";
 import { studentApprovalOptions } from "@/lib/services/pat-student";
-import { getTribunalByStudent } from "@/lib/data/tribunals";
+import { calendarTokenForUser, getTribunalByStudent } from "@/lib/data/tribunals";
+import { appUrl } from "@/lib/mail";
 import { patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
 import { proposalFormValues } from "@/lib/pat-document-data";
 import { canSubmit, isEditable, personalDataComplete } from "@/lib/pat-rules";
@@ -262,6 +263,8 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
   if (!editable) {
     const approved = r.status === "APPROVED";
     const tribunal = approved ? await getTribunalByStudent(student.id) : null;
+    const calendarToken = tribunal ? await calendarTokenForUser(user.id) : null;
+    const calendarUrl = calendarToken ? `${appUrl()}/api/calendario/${calendarToken}.ics` : null;
     return (
       <div className="stack">
         <PageHeader eyebrow="Formato PAT-04-F-002" title="Registro de modalidad y tema" />
@@ -309,7 +312,7 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
                 <header className="panel-card-head">
                   <h2>Convocatoria a la defensa</h2>
                 </header>
-                <DefenseDetails tribunal={tribunal} />
+                <DefenseDetails tribunal={tribunal} downloadHref={`/api/pat/${tribunal.registration_id}/defensa`} subscribeUrl={calendarUrl ?? undefined} />
               </section>
             )}
             <section className="panel-card">

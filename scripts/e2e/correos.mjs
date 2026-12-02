@@ -27,6 +27,10 @@ check("correo al estudiante al enviar", sent("se envió a revisión", juan));
 check("correo de devolución con observaciones", mails.some((m) => m.subject.includes("devuelto") && m.text.includes("oración enunciativa")));
 check("correo de tema aprobado", sent("fue aprobado", juan));
 check("correo de tribunal asignado con lugar", mails.some((m) => m.subject.includes("tribunal de defensa fue asignado") && m.text.includes("Lugar:")));
+check(
+  "el correo de tribunal trae el .ics y el enlace de suscripción",
+  mails.some((m) => m.subject.includes("tribunal de defensa fue asignado") && m.attachments?.includes("defensa.ics") && m.text.includes("/api/calendario/")),
+);
 check("correo de registro eliminado por administración", sent("fue eliminado", juan));
 check("el correo personal también recibe el aviso", mails.some((m) => m.to.includes("juan.perez@example.com")));
 check("ningún correo va a destinatarios vacíos", mails.every((m) => m.to.length > 0 && m.to.every((a) => a.includes("@"))));
