@@ -4507,3 +4507,152 @@ details.disclosure > .disclosure-body {
   color: var(--ink-2);
   cursor: default;
 }
+
+/* ------------------------------------------------------------------ Avisos */
+.toaster {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  display: grid;
+  gap: 10px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--uleam);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgb(4 31 51 / 0.16);
+  animation: toast-in 0.22s ease-out;
+}
+.toast-success {
+  border-left-color: var(--success);
+}
+.toast-error {
+  border-left-color: var(--danger);
+}
+.toast-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 1px;
+}
+.toast-success .toast-icon {
+  color: var(--success);
+}
+.toast-error .toast-icon {
+  color: var(--danger);
+}
+.toast-info .toast-icon {
+  color: var(--uleam);
+}
+.toast-text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+.toast-text span {
+  color: var(--ink-2);
+}
+.toast-close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 2px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.toast-close svg {
+  width: 16px;
+  height: 16px;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 640px) {
+  .toaster {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: auto;
+  }
+}
+
+/* ------------------------------------------------------- Ventana de confirmación */
+.confirm-dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgb(4 31 51 / 0.28);
+}
+.confirm-dialog[open] {
+  animation: toast-in 0.18s ease-out;
+}
+.confirm-dialog::backdrop {
+  background: rgb(4 31 51 / 0.5);
+}
+.confirm-dialog-body {
+  display: flex;
+  gap: 14px;
+  padding: 22px 22px 8px;
+}
+.confirm-dialog-body h2 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+.confirm-dialog-body p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.confirm-dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--uleam-50);
+  color: var(--uleam);
+}
+.confirm-dialog.is-danger .confirm-dialog-icon {
+  background: var(--danger-50);
+  color: var(--danger);
+}
+.confirm-dialog-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.confirm-dialog-type {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 22px 20px;
+}

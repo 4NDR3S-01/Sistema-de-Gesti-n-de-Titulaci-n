@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import { FlashToast } from "@/components/toast";
 import Link from "next/link";
 import { ClipboardCheck, Search } from "lucide-react";
 import {
-  Alert,
   Badge,
   EmptyState,
   PageHeader,
@@ -21,6 +21,11 @@ export const metadata: Metadata = { title: "Aprobación de PAT 2" };
 const flashMessages: Record<string, string> = {
   aprobado: "Tema aprobado. El estudiante ya puede ver su aprobación y el registro pasa a tribunales.",
   devuelto: "Registro devuelto. El estudiante verá tus observaciones en su panel.",
+  eliminado: "Registro eliminado. Los estudiantes ya pueden registrar un tema nuevo.",
+};
+
+const errorMessages: Record<string, string> = {
+  "no-eliminado": "No se pudo eliminar el registro: ya no existe o no tienes permiso.",
 };
 
 const tabs = [
@@ -39,6 +44,7 @@ export default async function PatApprovalPage(props: PageProps<"/aprobacion-pat-
   const search = searchParam(params.q);
   const page = pageParam(params.pagina);
   const ok = searchParam(params.ok);
+  const error = searchParam(params.error);
 
   const [{ rows, total }, counts] = await Promise.all([
     listRegistrations({ status: status || undefined, search, page }),
@@ -54,7 +60,8 @@ export default async function PatApprovalPage(props: PageProps<"/aprobacion-pat-
         description="Revisa cada registro y apruébalo o devuélvelo con observaciones para que el estudiante lo corrija."
       />
 
-      {ok && flashMessages[ok] && <Alert tone="success">{flashMessages[ok]}</Alert>}
+      <FlashToast message={ok ? flashMessages[ok] : undefined} />
+      <FlashToast message={error ? errorMessages[error] : undefined} tone="error" />
 
       <section className="panel-card" style={{ marginTop: ok ? 20 : 0 }}>
         <nav className="tabs" aria-label="Estado del registro">

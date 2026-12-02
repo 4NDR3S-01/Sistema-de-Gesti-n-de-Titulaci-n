@@ -16,6 +16,7 @@ import {
   patParallels,
   patResearchLines,
   countWords,
+  PROPOSAL_MAX_WORDS,
   TITLE_MAX_WORDS,
 } from "@/lib/pat-options";
 import { ALLOWED_EMAIL_DOMAINS, emailDomain, STUDENT_EMAIL_DOMAIN } from "@/lib/institution";
@@ -386,7 +387,19 @@ export const patProposalSchema = z
         .refine((value) => countWords(value) <= TITLE_MAX_WORDS, `El título no puede superar ${TITLE_MAX_WORDS} palabras.`)
         .optional(),
     ),
-    proposal: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+    proposal: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .refine(
+          (value) => countWords(value) <= PROPOSAL_MAX_WORDS,
+          (value) => ({
+            message: `La propuesta no puede superar ${PROPOSAL_MAX_WORDS.toLocaleString("es-EC")} palabras (lleva ${countWords(value).toLocaleString("es-EC")}).`,
+          }),
+        )
+        .optional(),
+    ),
     researchLine: z.preprocess(
       emptyToUndefined,
       z.enum(patResearchLines, { errorMap: () => ({ message: "Selecciona la línea de investigación." }) }).optional(),

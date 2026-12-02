@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { GraduationCap } from "lucide-react";
 import { updateCareerApprovalAction } from "@/app/(app)/opciones-titulacion/actions";
 import { SubmitButton } from "@/components/form-controls";
-import { Alert, Badge, EmptyState, PageHeader, searchParam } from "@/components/ui";
+import { FlashToast } from "@/components/toast";
+import { Badge, EmptyState, PageHeader, searchParam } from "@/components/ui";
 import { staffRoles } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
 import { listCareers } from "@/lib/data/catalogs";
@@ -25,15 +26,15 @@ export default async function TitlingOptionsPage(props: PageProps<"/opciones-tit
         title="Opciones de titulación"
         description="Lo que ve cada estudiante al registrar su PAT: la opción de aprobación de su carrera y, si la carrera lo ofrece, el examen de carácter complexivo."
       />
-      {ok && <Alert tone="success">Cambios guardados. Los estudiantes ya ven las opciones nuevas.</Alert>}
-      {error && <Alert tone="error">No se pudo guardar. Revisa la opción elegida.</Alert>}
+      <FlashToast message={ok ? "Cambios guardados. Los estudiantes ya ven las opciones nuevas." : undefined} />
+      <FlashToast message={error ? "No se pudo guardar. Revisa la opción elegida." : undefined} tone="error" />
 
       {careers.length === 0 ? (
         <EmptyState icon={GraduationCap} title="Sin carreras activas">
           Administración debe crear o activar las carreras.
         </EmptyState>
       ) : (
-        <ul className="stack" style={{ marginTop: ok || error ? 20 : 0 }}>
+        <ul className="stack">
           {careers.map((career) => (
             <li key={career.id} className="panel-card">
               <header className="panel-card-head">

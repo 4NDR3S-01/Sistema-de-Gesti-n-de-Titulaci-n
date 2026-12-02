@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import { FlashToast } from "@/components/toast";
 import Link from "next/link";
 import { Search, UserPlus, Users } from "lucide-react";
 import { setUserActiveAction } from "@/app/(app)/admin/usuarios/actions";
 import { ConfirmButton } from "@/components/form-controls";
 import {
-  Alert,
   Badge,
   EmptyState,
   PageHeader,
@@ -33,8 +33,8 @@ const roleFilters = [
   { value: "ADMIN", label: "Administración" },
   { value: "SECRETARY", label: "Secretaría" },
   { value: "STUDENT", label: "Estudiante" },
-  { value: "COORDINATOR", label: "Coordinación" },
-  { value: "ADVISOR", label: "Docente asesor" },
+  { value: "COORDINATOR", label: "Coordinación (sin acceso)" },
+  { value: "ADVISOR", label: "Docente asesor (sin acceso)" },
 ];
 
 export const metadata: Metadata = { title: "Usuarios" };
@@ -65,8 +65,8 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
         }
       />
 
-      {ok && flashMessages[ok] && <Alert tone="success">{flashMessages[ok]}</Alert>}
-      {error && errorMessages[error] && <Alert tone="error">{errorMessages[error]}</Alert>}
+      <FlashToast message={ok ? flashMessages[ok] : undefined} />
+      <FlashToast message={error ? errorMessages[error] : undefined} tone="error" />
 
       <section className="panel-card" style={{ marginTop: ok || error ? 20 : 0 }}>
         <form className="toolbar" role="search">
