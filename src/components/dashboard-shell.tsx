@@ -76,7 +76,7 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
       links: [
         { href: "/admin/usuarios", label: "Usuarios", icon: Users },
         { href: "/admin/carreras", label: "Carreras y facultades", icon: Building2 },
-        { href: "/admin/correo", label: "Correo", icon: Mail },
+        { href: "/admin/correo", label: "Correo y notificaciones", icon: Mail },
       ],
     });
   }

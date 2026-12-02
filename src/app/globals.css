@@ -4702,3 +4702,53 @@ select {
 .inline-form > select {
   flex: 1 1 160px;
 }
+
+/* ---------------------------------------------- Administración → Correo y notificaciones */
+.channel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.channel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.channel-title svg {
+  width: 18px;
+  height: 18px;
+  color: var(--uleam);
+}
+.channel-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.test-send {
+  display: grid;
+  gap: 8px;
+}
+.test-send-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.test-send-row > input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.test-send-row > .btn {
+  flex: 0 0 auto;
+}
+@media (max-width: 960px) {
+  .channel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .test-send-row > .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}

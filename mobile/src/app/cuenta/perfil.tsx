@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { View } from "react-native";
 import { router } from "expo-router";
 import { Save } from "lucide-react-native";
 import { FormScreen } from "@/components/form-screen";
@@ -104,18 +103,29 @@ export default function EditProfile() {
         <Field label="Domicilio" required error={e("address")}>
           <Input value={form.values.address} onChangeText={(v) => form.set("address", v)} autoComplete="street-address" invalid={Boolean(e("address"))} />
         </Field>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Field label="Celular" required error={e("phone")}>
-              <Input value={form.values.phone} onChangeText={(v) => form.set("phone", v.replace(/\D/g, ""))} keyboardType="phone-pad" maxLength={10} placeholder="09XXXXXXXX" invalid={Boolean(e("phone"))} />
-            </Field>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Field label="Teléfono convencional" hint="Opcional." error={e("landline")}>
-              <Input value={form.values.landline} onChangeText={(v) => form.set("landline", v.replace(/\D/g, ""))} keyboardType="phone-pad" maxLength={10} invalid={Boolean(e("landline"))} />
-            </Field>
-          </View>
-        </View>
+        {/* Un campo por fila: en el celular dos teléfonos lado a lado desalinean las etiquetas. */}
+        <Field label="Celular" required error={e("phone")} hint="10 dígitos, empieza con 09.">
+          <Input
+            value={form.values.phone}
+            onChangeText={(v) => form.set("phone", v.replace(/\D/g, ""))}
+            keyboardType="phone-pad"
+            textContentType="telephoneNumber"
+            autoComplete="tel"
+            maxLength={10}
+            placeholder="09XXXXXXXX"
+            invalid={Boolean(e("phone"))}
+          />
+        </Field>
+        <Field label="Teléfono convencional (opcional)" error={e("landline")} hint="Entre 7 y 10 dígitos, con el código de provincia. Ej.: 052620000.">
+          <Input
+            value={form.values.landline}
+            onChangeText={(v) => form.set("landline", v.replace(/\D/g, ""))}
+            keyboardType="phone-pad"
+            maxLength={10}
+            placeholder="05XXXXXXX"
+            invalid={Boolean(e("landline"))}
+          />
+        </Field>
         <Field label="Número de cambio de malla" hint="Opcional." error={e("curriculumChanges")}>
           <Input value={form.values.curriculumChanges} onChangeText={(v) => form.set("curriculumChanges", v.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={2} />
         </Field>

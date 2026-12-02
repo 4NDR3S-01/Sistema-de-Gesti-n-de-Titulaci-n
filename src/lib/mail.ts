@@ -53,21 +53,28 @@ export async function sendMail(to: string[], mail: Mail): Promise<MailResult> {
 
   const smtp = transport();
   if (!smtp) return "skipped";
-  try {
-    await smtp.sendMail({
-      from: process.env.MAIL_FROM ?? `"Titulación ULEAM" <${process.env.SMTP_USER}>`,
-      // Cada destinatario en copia oculta: los estudiantes no ven los correos de otros.
-      to: process.env.MAIL_FROM ?? process.env.SMTP_USER,
-      bcc: recipients,
-      subject: mail.subject,
-      text: mail.text,
-      html: mail.html,
-    });
-    return "sent";
-  } catch (error) {
-    console.error("No se pudo enviar el correo", mail.subject, error instanceof Error ? error.message : error);
-    return "failed";
-  }
+  // Un correo por persona, como destinatario directo: los servidores institucionales
+  // (Microsoft 365) desconfían de los mensajes en copia oculta enviados desde Gmail y
+  // los mandan a no deseado o a cuarentena. Así nadie ve el correo de otro y el
+  // remitente no recibe copias.
+  const results = await Promise.all(
+    recipients.map(async (address) => {
+      try {
+        await smtp.sendMail({
+          from: process.env.MAIL_FROM ?? `"Titulación ULEAM" <${process.env.SMTP_USER}>`,
+          to: address,
+          subject: mail.subject,
+          text: mail.text,
+          html: mail.html,
+        });
+        return true;
+      } catch (error) {
+        console.error("No se pudo enviar el correo", mail.subject, error instanceof Error ? error.message : error);
+        return false;
+      }
+    }),
+  );
+  return results.every(Boolean) ? "sent" : "failed";
 }
 
 /** Estado del correo para mostrarlo en Administración (sin revelar la contraseña). */
