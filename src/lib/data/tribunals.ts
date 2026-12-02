@@ -124,3 +124,15 @@ export async function deleteTribunal(id: number, actorId: number): Promise<numbe
   await addEvent(rows[0].registration_id, actorId, "TRIBUNAL_REMOVED");
   return rows[0].registration_id;
 }
+
+/** Docentes que ya integraron un tribunal (para sugerirlos al escribir). */
+export async function listTribunalTeachers(): Promise<string[]> {
+  const rows = await query<{ name: string }>(
+    `SELECT DISTINCT TRIM(name) AS name FROM (
+       SELECT tutor AS name FROM tribunals UNION ALL SELECT president FROM tribunals
+       UNION ALL SELECT member_one FROM tribunals UNION ALL SELECT member_two FROM tribunals
+       UNION ALL SELECT requested_tutor FROM pat_registrations WHERE requested_tutor IS NOT NULL
+     ) t WHERE TRIM(name) <> '' ORDER BY 1 LIMIT 300`,
+  );
+  return rows.map((row) => row.name);
+}

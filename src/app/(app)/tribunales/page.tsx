@@ -6,7 +6,7 @@ import { createTribunalAction, deleteTribunalAction } from "@/app/(app)/tribunal
 import { ConfirmButton } from "@/components/form-controls";
 import { TribunalForm } from "@/components/tribunal-form";
 import { EmptyState, PageHeader, searchParam } from "@/components/ui";
-import { listApprovedWithoutTribunal, listTribunals } from "@/lib/data/tribunals";
+import { listApprovedWithoutTribunal, listTribunals, listTribunalTeachers } from "@/lib/data/tribunals";
 import { longDate } from "@/lib/labels";
 import { requireUser } from "@/lib/current-user";
 import { staffRoles } from "@/lib/auth-roles";
@@ -24,7 +24,7 @@ export default async function TribunalPage(props: PageProps<"/tribunales">) {
   const params = await props.searchParams;
   const ok = searchParam(params.ok);
   const preselected = Number(searchParam(params.registro)) || undefined;
-  const [candidates, tribunals] = await Promise.all([listApprovedWithoutTribunal(), listTribunals()]);
+  const [candidates, tribunals, teachers] = await Promise.all([listApprovedWithoutTribunal(), listTribunals(), listTribunalTeachers()]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date());
 
   return (
@@ -50,6 +50,7 @@ export default async function TribunalPage(props: PageProps<"/tribunales">) {
           candidates={candidates}
           preselected={preselected}
           minDate={today}
+          teachers={teachers}
         />
       )}
 
