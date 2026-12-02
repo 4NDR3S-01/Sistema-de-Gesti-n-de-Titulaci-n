@@ -492,6 +492,16 @@ const memberName = (message: string) =>
   );
 
 /** Convocatoria y tribunal de defensa. */
+/** ¿La fecha AAAA-MM-DD existe en el calendario? (31 de febrero no). */
+const realDate = (value: string) => {
+  const [y, m, d] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+};
+
+/** Fecha de hoy en Ecuador (AAAA-MM-DD), para no aceptar defensas en el pasado. */
+const todayInEcuador = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date());
+
 export const tribunalSchema = z
   .object({
     registrationId: idField("Selecciona el estudiante."),
@@ -499,13 +509,15 @@ export const tribunalSchema = z
       emptyToUndefined,
       z
         .string({ required_error: "Ingresa la fecha de la defensa." })
-        .regex(/^\d{4}-\d{2}-\d{2}$/, "Ingresa una fecha válida."),
+        .regex(/^\d{4}-\d{2}-\d{2}$/, "Ingresa una fecha válida.")
+        .refine(realDate, "Esa fecha no existe.")
+        .refine((value) => value >= todayInEcuador(), "La fecha de la defensa no puede ser pasada."),
     ),
     defenseTime: z.preprocess(
       emptyToUndefined,
       z
         .string({ required_error: "Ingresa la hora de la defensa." })
-        .regex(/^\d{2}:\d{2}$/, "Ingresa una hora válida."),
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Ingresa una hora válida."),
     ),
     place: z.preprocess(
       emptyToUndefined,

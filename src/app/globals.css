@@ -2322,8 +2322,14 @@ details.disclosure > .disclosure-body {
 }
 
 .catalog-item small {
+  display: block;
   color: var(--muted);
   font-size: 13px;
+}
+
+.catalog-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .catalog-edit {
@@ -2355,7 +2361,8 @@ details.disclosure > .disclosure-body {
 
 @media (max-width: 960px) {
   .catalog-grid {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): la tarjeta puede achicarse aunque tenga textos largos. */
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -4658,4 +4665,40 @@ details.disclosure > .disclosure-body {
   justify-content: flex-end;
   gap: 8px;
   padding: 16px 22px 20px;
+}
+
+/*
+ * Las ventanas pueden abrirse desde una celda de tabla o un botón (sin salto de línea,
+ * texto centrado…): no deben heredar ese estilo ni desbordarse a lo ancho.
+ */
+.confirm-dialog,
+.pdf-dialog {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+  max-width: calc(100vw - 32px);
+  overflow-x: hidden;
+}
+.confirm-dialog-body > div {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .confirm-dialog-actions {
+    flex-direction: column-reverse;
+  }
+  .confirm-dialog-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Un <select> toma el ancho de su opción más larga: en pantallas chicas debe poder achicarse. */
+select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.inline-form > select {
+  flex: 1 1 160px;
 }

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Titulación ULEAM",
     "slug": "titulacion-uleam",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -20,7 +20,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 8
+      "versionCode": 9,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -57,7 +58,14 @@
           }
         }
       ],
-      "./plugins/with-transparent-navigation-bar"
+      "./plugins/with-transparent-navigation-bar",
+      [
+        "expo-notifications",
+        {
+          "color": "#00578A",
+          "defaultChannel": "avisos"
+        }
+      ]
     ],
     "scheme": "uleamtitulacion",
     "experiments": {

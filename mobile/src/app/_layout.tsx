@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Stack } from "expo-router";
+import { useCallback, useEffect } from "react";
+import { router, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import {
@@ -14,12 +14,24 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ToastHost } from "@/components/toast";
 import { UpdateGate } from "@/components/update-gate";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { appRouteFor } from "@/lib/notification-routes";
+import { usePushNavigation } from "@/lib/push";
 import { colors, fonts } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
-  const { status } = useAuth();
+  const { status, me } = useAuth();
+  const isStudent = me?.user.role === "STUDENT";
+  // Una notificación tocada abre la pantalla de su aviso (cuando ya hay sesión).
+  const openFromPush = useCallback(
+    (href: string) => {
+      const route = appRouteFor(href, isStudent);
+      if (route && status === "signedIn") router.push(route);
+    },
+    [isStudent, status],
+  );
+  usePushNavigation(openFromPush);
   const [fontsLoaded] = useFonts({
     PublicSans_400Regular,
     PublicSans_500Medium,

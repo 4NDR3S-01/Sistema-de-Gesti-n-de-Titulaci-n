@@ -1,7 +1,10 @@
 import { longDate } from "@/lib/labels";
 
-/** Un correo listo para enviar: asunto, texto plano y HTML sencillo (se ve bien en cualquier cliente). */
-export type Mail = { subject: string; text: string; html: string };
+/**
+ * Un aviso listo para enviar: el correo (asunto, texto plano y HTML sencillo) y su versión
+ * corta para la notificación del teléfono (`push`, con la ruta que abre).
+ */
+export type Mail = { subject: string; text: string; html: string; push: { title: string; body: string; href: string } };
 
 const escape = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -34,7 +37,9 @@ ${block.quote ? `<blockquote style="margin:14px 0;padding:10px 14px;border-left:
 <tr><td style="padding:14px 24px;border-top:1px solid #dce3ea;font-size:12px;color:#64748b">Aviso automático del sistema de titulación. No respondas a este correo.</td></tr>
 </table></td></tr></table></body></html>`;
 
-  return { subject, text, html };
+  // La notificación abre la misma pantalla que el botón del correo (ruta sin el dominio).
+  const href = block.action.href.replace(/^https?:\/\/[^/]+/, "") || "/";
+  return { subject, text, html, push: { title: subject, body: block.lines[0] ?? block.heading, href } };
 }
 
 type Base = { base: string };
