@@ -585,3 +585,24 @@ export const passwordChangeSchema = z
       ctx.addIssue({ code: "custom", path: ["newPassword"], message: "Debe ser distinta de la actual." });
     }
   });
+
+/** Docente del catálogo: nombre con su grado (p. ej. «Ing. Ana Pérez») y título académico. */
+export const teacherSchema = z.object({
+  name: z.preprocess(
+    emptyToUndefined,
+    z
+      .string({ required_error: "Ingresa el nombre del docente." })
+      .trim()
+      .min(5, "Ingresa nombres y apellidos del docente.")
+      .max(150, "El nombre no puede superar 150 caracteres.")
+      .transform((value) => value.replace(/\s+/g, " ")),
+  ),
+  title: z.preprocess(
+    emptyToUndefined,
+    z
+      .string({ required_error: "Ingresa el título académico del docente." })
+      .trim()
+      .min(5, "Ingresa el título académico (p. ej. Magíster en Software).")
+      .max(200, "El título no puede superar 200 caracteres."),
+  ),
+});

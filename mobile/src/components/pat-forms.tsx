@@ -183,11 +183,25 @@ export function ProposalFields({
         ) : null}
       </View>
 
-      <Field label="Tutor/a solicitado/a" hint="Nombres y apellidos. Opcional." error={err(errors, "requestedTutor")}>
-        <Input value={values.requestedTutor ?? ""} onChangeText={(v) => set("requestedTutor", v)} placeholder="Ej. Ing. Ana Pérez" maxLength={150} />
+      <Field label="Tutor/a solicitado/a" hint="Opcional. Elige al docente; su título se completa solo." error={err(errors, "requestedTutor")}>
+        <Select
+          title="Tutor/a solicitado/a"
+          value={values.requestedTutor ?? ""}
+          options={[
+            { value: "", label: "Sin tutor sugerido" },
+            ...(catalog.teachers ?? []).map((teacher) => ({ value: teacher.name, label: teacher.name, detail: teacher.title })),
+          ]}
+          onChange={(v) => {
+            set("requestedTutor", v);
+            set("requestedTutorTitle", catalog.teachers?.find((teacher) => teacher.name === v)?.title ?? "");
+          }}
+          placeholder="Busca al docente"
+          searchable
+          invalid={Boolean(err(errors, "requestedTutor"))}
+        />
       </Field>
-      <Field label="Título del docente" hint="Debe guardar relación con tu tema." error={err(errors, "requestedTutorTitle")}>
-        <Input value={values.requestedTutorTitle ?? ""} onChangeText={(v) => set("requestedTutorTitle", v)} placeholder="Ej. Magíster en Software" maxLength={200} />
+      <Field label="Título del docente" hint="Debe guardar relación con tu tema.">
+        <Input value={values.requestedTutorTitle || "Se completa al elegir el tutor/a"} editable={false} />
       </Field>
         </>
       )}

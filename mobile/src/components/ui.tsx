@@ -456,18 +456,26 @@ export function Select({
   onChange,
   invalid,
   title,
+  searchable,
 }: {
   value: string;
-  options: readonly (string | { value: string; label: string })[];
+  options: readonly (string | { value: string; label: string; detail?: string | null })[];
   placeholder?: string;
   onChange: (value: string) => void;
   invalid?: boolean;
   title?: string;
+  /** Muestra un buscador arriba de la lista (para listas largas). */
+  searchable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const insets = useSafeAreaInsets();
-  const normalized = options.map((option) => (typeof option === "string" ? { value: option, label: option } : option));
+  const normalized = options.map((option) => (typeof option === "string" ? { value: option, label: option, detail: null } : option));
   const current = normalized.find((option) => option.value === value);
+  const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const visible = query.trim()
+    ? normalized.filter((option) => plain(`${option.label} ${option.detail ?? ""}`).includes(plain(query.trim())))
+    : normalized;
   return (
     <>
       <Pressable
@@ -492,9 +500,24 @@ export function Select({
               <X color={colors.muted} size={22} />
             </Pressable>
           </View>
+          {searchable ? (
+            <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Escribe para buscar…"
+                placeholderTextColor={colors.faint}
+                autoCorrect={false}
+                style={[styles.input, { marginBottom: 0 }]}
+                accessibilityLabel="Buscar en la lista"
+              />
+            </View>
+          ) : null}
           <FlatList
             showsVerticalScrollIndicator={false}
-            data={normalized}
+            keyboardShouldPersistTaps="handled"
+            data={visible}
+            ListEmptyComponent={<Text style={[styles.sheetOptionText, { padding: 16, color: colors.muted }]}>Sin resultados</Text>}
             keyExtractor={(item) => item.value}
             renderItem={({ item }) => {
               const selected = item.value === value;
@@ -502,12 +525,16 @@ export function Select({
                 <Pressable
                   onPress={() => {
                     onChange(item.value);
+                    setQuery("");
                     setOpen(false);
                   }}
                   style={({ pressed }) => [styles.sheetOption, (pressed || selected) && { backgroundColor: colors.uleam50 }]}
                   accessibilityState={{ selected }}
                 >
-                  <Text style={[styles.sheetOptionText, selected && { color: colors.uleam, fontFamily: fonts.semibold }]}>{item.label}</Text>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.sheetOptionText, selected && { color: colors.uleam, fontFamily: fonts.semibold }]}>{item.label}</Text>
+                    {item.detail ? <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: colors.muted }}>{item.detail}</Text> : null}
+                  </View>
                   {selected ? <Check color={colors.uleam} size={18} /> : null}
                 </Pressable>
               );
