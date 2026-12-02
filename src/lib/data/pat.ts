@@ -795,7 +795,7 @@ export async function reviewRegistration(
 
 export type DeletedRegistration = {
   title: string;
-  members: { name: string; lastname: string; email: string; personal_email: string | null }[];
+  members: { user_id: number; name: string; lastname: string; email: string; personal_email: string | null }[];
 };
 
 /**
@@ -811,7 +811,7 @@ export async function deleteRegistration(registrationId: number): Promise<Delete
     );
     if (!rows[0]) return null;
     const { rows: members } = await client.query<DeletedRegistration["members"][number] & { student_id: number }>(
-      `SELECT m.student_id, u.name, u.lastname, u.email, s.personal_email
+      `SELECT m.student_id, u.id AS user_id, u.name, u.lastname, u.email, s.personal_email
        FROM pat_members m JOIN students s ON s.id = m.student_id JOIN users u ON u.id = s.user_id
        WHERE m.registration_id = $1 AND m.status <> 'DECLINED'`,
       [registrationId],
@@ -823,7 +823,7 @@ export async function deleteRegistration(registrationId: number): Promise<Delete
     await client.query("DELETE FROM pat_registrations WHERE id = $1", [registrationId]);
     return {
       title: rows[0].title,
-      members: members.map(({ name, lastname, email, personal_email }) => ({ name, lastname, email, personal_email })),
+      members: members.map(({ user_id, name, lastname, email, personal_email }) => ({ user_id, name, lastname, email, personal_email })),
     };
   });
 }

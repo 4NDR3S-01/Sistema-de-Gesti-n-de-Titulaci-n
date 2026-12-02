@@ -88,6 +88,12 @@ const catalog = await call(juan, "GET", "/api/v1/catalog");
 check("catálogo trae las 10 líneas y 2 opciones", catalog.data.researchLines?.length === 10 && catalog.data.approvalOptions?.length === 2);
 check("versión de la app pública", (await call(null, "GET", "/api/v1/app/latest")).data.version !== undefined);
 
+// ---------------------------------------------------------------- Teléfonos para notificaciones push
+check("un token de teléfono inválido se rechaza", (await call(ana, "POST", "/api/v1/me/push", { token: "x" })).status === 422);
+check("registrar el teléfono de Ana", (await call(ana, "POST", "/api/v1/me/push", { token: "e2e-token-ana-1234567890", platform: "android" })).status === 200);
+check("registrar el teléfono de Juan", (await call(juan, "POST", "/api/v1/me/push", { token: "e2e-token-juan-1234567890", platform: "android" })).status === 200);
+check("registrar el teléfono de secretaría", (await call(sec, "POST", "/api/v1/me/push", { token: "e2e-token-sec-1234567890", platform: "android" })).status === 200);
+
 // ---------------------------------------------------------------- Creación
 // El rango de 800–1.200 palabras es solo una sugerencia; lo que se rechaza es la propuesta vacía.
 // Sin sus datos en «Mis datos» no puede registrar el PAT.

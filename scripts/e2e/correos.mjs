@@ -31,5 +31,19 @@ check("correo de registro eliminado por administración", sent("fue eliminado", 
 check("el correo personal también recibe el aviso", mails.some((m) => m.to.includes("juan.perez@example.com")));
 check("ningún correo va a destinatarios vacíos", mails.every((m) => m.to.length > 0 && m.to.every((a) => a.includes("@"))));
 
+// Notificaciones push: la misma bandeja de pruebas, una línea por teléfono.
+const pushFile = process.argv[3];
+if (pushFile && existsSync(pushFile)) {
+  const pushes = readFileSync(pushFile, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  const pushed = (title, href) => pushes.some((p) => p.title.includes(title) && (!href || p.href.startsWith(href)));
+  check("push de invitación al teléfono de Ana", pushed("te invitó a su trabajo", "/registro-pat-2"));
+  check("push a secretaría por un registro nuevo", pushed("Nuevo registro PAT por revisar", "/aprobacion-pat-2/"));
+  check("push de tema aprobado", pushed("fue aprobado"));
+  check("push de tribunal asignado", pushed("tribunal de defensa fue asignado"));
+  check("cada push trae título, texto y ruta", pushes.every((p) => p.title && p.body && p.href?.startsWith("/")));
+} else {
+  console.log("(sin bandeja de push: el servidor no tiene PUSH_OUTBOX_FILE; se omiten estas pruebas)");
+}
+
 console.log(failures ? `\n${failures} fallo(s) en correos` : "\nTodos los avisos por correo se generaron");
 process.exit(failures ? 1 : 0);
