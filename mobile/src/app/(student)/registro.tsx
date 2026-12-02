@@ -19,6 +19,7 @@ import {
   UserMinus,
   UserPlus,
   X,
+  Undo2,
 } from "lucide-react-native";
 import { Defense, Members, Requirements, TeammateCard, Timeline, personalComplete } from "@/components/pat";
 import { ProposalSummary } from "@/components/proposal-summary";
@@ -240,7 +241,21 @@ export default function Registro() {
               <Button title="Ver mi formato" icon={Eye} variant="secondary" loading={busy === "pdf"} onPress={() => download(r.id)} />
               <Button title="Compartir o guardar" icon={Download} variant="ghost" loading={busy === "pdf-share"} onPress={() => download(r.id, false, true)} />
               {scan ? <Button title="Ver escaneado" icon={Eye} variant="ghost" onPress={() => openPdf(`/api/pat/${r.id}/escaneado`, scan.file_name, "Tu formato escaneado")} /> : null}
+              {r.status === "PENDING" && isLeader ? (
+                <Button
+                  title="Retirar de revisión"
+                  icon={Undo2}
+                  variant="ghost"
+                  loading={busy === "withdraw"}
+                  onPress={async () => {
+                    if (await confirm("Retirar de revisión", "Vuelve a borrador para que puedas corregir algo. Se conservan las firmas; luego lo vuelves a enviar.", "Retirar")) {
+                      await act("withdraw", () => api.post("/api/v1/pat/withdraw"), "Retiraste el registro de revisión.");
+                    }
+                  }}
+                />
+              ) : null}
             </View>
+            {r.status === "APPROVED" ? <T variant="caption">Si necesitas cambiar tu tema aprobado, comunícate con secretaría académica.</T> : null}
           </View>
           {tribunal ? (
             <Card padded={false}>

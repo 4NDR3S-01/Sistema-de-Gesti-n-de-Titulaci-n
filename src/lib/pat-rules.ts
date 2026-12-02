@@ -132,6 +132,7 @@ export const eventLabels: Record<string, string> = {
   SCAN_UPLOADED: "Subió el formato escaneado",
   SCAN_REMOVED: "Quitó el formato escaneado",
   SUBMITTED: "Envió el registro a revisión",
+  WITHDRAWN: "Retiró el registro de revisión",
   RETURNED: "Devolvió el registro con observaciones",
   APPROVED: "Aprobó el tema",
   TRIBUNAL_ASSIGNED: "Asignó el tribunal de defensa",

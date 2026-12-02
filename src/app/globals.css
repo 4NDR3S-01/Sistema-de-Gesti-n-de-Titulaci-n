@@ -4385,6 +4385,8 @@ details.disclosure > .disclosure-body {
   flex-wrap: wrap;
 }
 .pdf-dialog {
+  /* El reinicio de Tailwind quita el margen automático que centra los <dialog>. */
+  margin: auto;
   width: min(1000px, calc(100vw - 24px));
   height: min(92vh, 1200px);
   padding: 0;
@@ -4596,6 +4598,7 @@ details.disclosure > .disclosure-body {
 
 /* ------------------------------------------------------- Ventana de confirmación */
 .confirm-dialog {
+  margin: auto;
   width: min(460px, calc(100vw - 32px));
   padding: 0;
   border: 1px solid var(--line);

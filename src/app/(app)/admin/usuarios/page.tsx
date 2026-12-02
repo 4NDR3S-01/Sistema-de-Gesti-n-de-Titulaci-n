@@ -166,7 +166,7 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
                               className={`btn btn-sm ${user.is_active ? "btn-danger-ghost" : "btn-ghost"}`}
                               message={
                                 user.is_active
-                                  ? `¿Desactivar la cuenta de ${user.name} ${user.lastname}? No podrá iniciar sesión.`
+                                  ? `¿Desactivar la cuenta de ${user.name} ${user.lastname}? No podrá iniciar sesión. Si es estudiante y tiene un registro PAT en curso, su compañero/a podrá salir del trabajo o quitarlo.`
                                   : `¿Activar la cuenta de ${user.name} ${user.lastname}?`
                               }
                             >

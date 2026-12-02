@@ -15,6 +15,7 @@ import {
   saveScan,
   saveSignature,
   submitRegistration,
+  withdrawSubmission,
   personalDataChanged,
   updateProposal,
 } from "@/lib/data/pat";
@@ -268,4 +269,15 @@ export async function submit(user: CurrentUser): Promise<ServiceResult> {
   }
   await notify.submitted(membership.registration_id);
   return success();
+}
+
+/** Retirar de revisión: solo el autor y solo mientras secretaría no lo haya revisado. */
+export async function withdraw(user: CurrentUser): Promise<ServiceResult> {
+  const ctx = await context(user);
+  if (!ctx.ok) return ctx;
+  const { membership, student } = ctx.data;
+  if (!membership || membership.role !== "LEADER") return ONLY_LEADER;
+  return (await withdrawSubmission(membership.registration_id, student.id, user.id))
+    ? success()
+    : failure(409, "not_pending", "Solo se puede retirar un registro que está en revisión y aún no fue revisado.");
 }

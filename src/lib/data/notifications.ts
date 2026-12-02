@@ -3,15 +3,11 @@ import type { CurrentUser } from "@/lib/current-user";
 import { countRegistrationsByStatus, getPatDetailForStudent } from "@/lib/data/pat";
 import { getStudentByUserId } from "@/lib/data/students";
 import { listApprovedWithoutTribunal } from "@/lib/data/tribunals";
-import { isEditable } from "@/lib/pat-rules";
+import { studentNotifications, type AppNotification } from "@/lib/notification-rules";
+import { canSubmit } from "@/lib/pat-rules";
+import { profileComplete } from "@/lib/profile-rules";
 
-export type AppNotification = {
-  id: string;
-  title: string;
-  detail: string;
-  href: string;
-  tone: "info" | "warning" | "danger" | "success";
-};
+export type { AppNotification } from "@/lib/notification-rules";
 
 /** Lo que requiere la atención del usuario ahora mismo (se calcula, no se almacena). */
 export async function getNotifications(user: CurrentUser): Promise<AppNotification[]> {
@@ -55,63 +51,25 @@ export async function getNotifications(user: CurrentUser): Promise<AppNotificati
     ];
   }
 
-  const items: AppNotification[] = [];
-  if (!student.cedula || !student.phone || !student.personal_email) {
-    items.push({
-      id: "profile",
-      title: "Completa tus datos personales",
-      detail: "Se usan en el formato oficial de tu registro.",
-      href: "/perfil",
-      tone: "info",
-    });
-  }
-
   const detail = await getPatDetailForStudent(student.id);
-  if (!detail) return items;
-  const { registration: r, members, membership } = detail;
+  if (!detail) return studentNotifications({ profileComplete: profileComplete(student), registration: null });
+  const { registration: r, members, membership, scans, requirements } = detail;
   const leader = members.find((member) => member.role === "LEADER");
   const me = members.find((member) => member.student_id === student.id);
-
-  if (membership.status === "INVITED") {
-    items.push({
-      id: "invitation",
-      title: `${leader?.name ?? "Un compañero/a"} te invitó a su trabajo`,
-      detail: "Revisa la propuesta y acepta o rechaza.",
-      href: "/registro-pat-2",
-      tone: "warning",
-    });
-    return items;
-  }
-
-  if (r.status === "RETURNED") {
-    items.push({
-      id: "returned",
-      title: "Te devolvieron el registro",
-      detail: r.observations ?? "Revisa las observaciones de secretaría.",
-      href: "/registro-pat-2",
-      tone: "danger",
-    });
-  }
-
-  const teamReady = members.every((member) => member.status === "ACCEPTED");
-  if (isEditable(r.status) && teamReady && me && !me.signature && !detail.scans.some((scan) => scan.student_id === me.student_id)) {
-    items.push({
-      id: "signature",
-      title: "Falta tu firma",
-      detail: "Firma el formato para poder enviarlo a revisión.",
-      href: "/registro-pat-2",
-      tone: "info",
-    });
-  }
-
-  if (r.status === "APPROVED") {
-    items.push({
-      id: "approved",
-      title: r.has_tribunal ? "Tienes convocatoria a la defensa" : "Tu tema fue aprobado",
-      detail: r.has_tribunal ? "Revisa fecha, hora y lugar." : "Secretaría asignará tu tribunal.",
-      href: "/registro-pat-2",
-      tone: "success",
-    });
-  }
-  return items;
+  const partner = members.find((member) => member.student_id !== student.id);
+  return studentNotifications({
+    profileComplete: profileComplete(student),
+    registration: {
+      status: r.status,
+      participationType: r.participation_type,
+      role: membership.role,
+      myStatus: membership.status,
+      leaderName: leader?.name ?? "Tu compañero/a",
+      partner: partner ? { name: partner.name, status: partner.status } : null,
+      mySigned: Boolean(me?.signature) || scans.some((scan) => scan.student_id === student.id),
+      canSubmit: canSubmit(requirements),
+      observations: r.observations,
+      hasTribunal: r.has_tribunal,
+    },
+  });
 }

@@ -12,6 +12,7 @@ import {
   Pencil,
   Send,
   Trash2,
+  Undo2,
   UserMinus,
   X,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import {
   removeTeammateAction,
   respondInvitationAction,
   submitPatAction,
+  withdrawPatAction,
   updateProposalAction,
 } from "@/app/(app)/registro-pat-2/actions";
 import { DefenseDetails } from "@/components/defense-card";
@@ -53,6 +55,7 @@ const flashMessages: Record<string, string> = {
   "creado-grupal": "Borrador guardado. Ahora busca e invita a tu compañero/a.",
   propuesta: "Propuesta actualizada.",
   datos: "Tus datos están completos. Ya puedes continuar con tu registro.",
+  retirado: "Retiraste el registro de revisión. Ya puedes corregirlo y volver a enviarlo.",
   invitado: "Invitación enviada. Tu compañero/a la verá al iniciar sesión.",
   "companero-quitado": "Quitaste a tu compañero/a del registro.",
   aceptado: "Te uniste al trabajo. Completa tus datos y firma.",
@@ -66,6 +69,7 @@ const flashMessages: Record<string, string> = {
 };
 
 const errorMessages: Record<string, string> = {
+  not_pending: "Ese registro ya no está en revisión: secretaría pudo haberlo revisado.",
   only_leader: "Esa acción solo la puede hacer quien creó el registro.",
   only_member: "Quien creó el registro no puede salir; puede eliminar el borrador.",
   not_editable: "El registro ya está en revisión o aprobado y no se puede modificar.",
@@ -278,8 +282,23 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
           <div className="status-banner-actions">
             <PatPdfButton registrationId={r.id} label="Ver mi formato" />
             {scan && <PdfViewerButton href={`/api/pat/${r.id}/escaneado`} title="Tu formato escaneado" label="Ver mi escaneado" className="btn btn-ghost" />}
+            {!approved && membership.role === "LEADER" && (
+              <form action={withdrawPatAction}>
+                <ConfirmButton
+                  className="btn btn-ghost"
+                  title="¿Retirar el registro de revisión?"
+                  message="Vuelve a borrador para que puedas corregir algo. Se conservan las firmas; si cambias la propuesta o los datos, habrá que firmar de nuevo. Luego lo vuelves a enviar."
+                  confirmLabel="Retirar de revisión"
+                >
+                  <Undo2 aria-hidden="true" /> Retirar de revisión
+                </ConfirmButton>
+              </form>
+            )}
           </div>
         </div>
+        {approved && (
+          <p className="field-hint">Si necesitas cambiar tu tema aprobado, comunícate con secretaría académica.</p>
+        )}
 
         <div className="review-layout">
           <div className="stack">
