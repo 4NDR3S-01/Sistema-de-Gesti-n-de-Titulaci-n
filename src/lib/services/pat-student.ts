@@ -19,7 +19,7 @@ import {
   updateProposal,
 } from "@/lib/data/pat";
 import { getStudentByUserId, updateStudentPersonalData, type StudentRow } from "@/lib/data/students";
-import { formatDataFor, profileComplete } from "@/lib/profile-rules";
+import { formatDataFor, profileComplete, samePersonalData } from "@/lib/profile-rules";
 import { personalDefaults } from "@/lib/pat-defaults";
 import { approvalOptionsFor, isComplexivo, type PatExtraData } from "@/lib/pat-options";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
@@ -115,7 +115,10 @@ export async function editPersonal(user: CurrentUser, input: Record<string, unkn
   const personal = studentPersonalSchema.safeParse(personalInput(input));
   if (!personal.success) return invalid(personal.error.flatten().fieldErrors);
   await updateStudentPersonalData(user.id, personal.data);
-  await personalDataChanged(ctx.data.student.id, user.id);
+  // Solo si de verdad cambió algo: guardar lo mismo no obliga a firmar de nuevo.
+  if (!samePersonalData(ctx.data.student.personal_data, personal.data)) {
+    await personalDataChanged(ctx.data.student.id, user.id);
+  }
   return success();
 }
 

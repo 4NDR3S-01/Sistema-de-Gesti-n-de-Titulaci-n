@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDataFor, profileComplete, profileSections, type ProfileLike } from "@/lib/profile-rules";
+import { formatDataFor, profileComplete, profileSections, samePersonalData, type ProfileLike } from "@/lib/profile-rules";
 
 const complete: ProfileLike = {
   cedula: "1312345678",
@@ -52,5 +52,13 @@ describe("perfil del estudiante", () => {
       canton: "Manta",
       hasNee: false,
     });
+  });
+});
+
+describe("samePersonalData", () => {
+  it("guardar lo mismo no cuenta como cambio; cambiar el cantón sí", () => {
+    const data = complete.personal_data!;
+    expect(samePersonalData(data, { ...data, parish: "" })).toBe(true);
+    expect(samePersonalData(data, { ...data, canton: "Chone" })).toBe(false);
   });
 });

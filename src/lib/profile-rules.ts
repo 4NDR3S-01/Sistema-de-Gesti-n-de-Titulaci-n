@@ -63,3 +63,14 @@ export function formatDataFor(p: ProfileLike): PatExtraData {
     academicPeriod: p.academic_period ?? undefined,
   };
 }
+
+/** ¿Dicen lo mismo los dos juegos de datos del formato? (ignora campos vacíos y el orden). */
+export function samePersonalData(a: StudentPersonalData | null | undefined, b: StudentPersonalData | null | undefined): boolean {
+  const canon = (data: StudentPersonalData | null | undefined) =>
+    JSON.stringify(
+      Object.entries(data ?? {})
+        .filter(([key, value]) => key !== "hasDisability" && value !== undefined && value !== null && value !== "")
+        .sort(([x], [y]) => x.localeCompare(y)),
+    );
+  return canon(a) === canon(b);
+}

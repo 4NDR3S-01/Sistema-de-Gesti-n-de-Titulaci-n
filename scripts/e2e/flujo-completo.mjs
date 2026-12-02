@@ -132,6 +132,8 @@ for (const [name, token] of [["Juan", juan], ["Ana", ana]]) {
   r = await call(token, "PUT", "/api/v1/pat/signature", { image: signaturePng(), method: "DRAW" });
   check(`firma de ${name}`, r.status === 200, JSON.stringify(r.data).slice(0, 200));
 }
+r = await call(ana, "PUT", "/api/v1/pat/personal", personal());
+check("guardar Mis datos sin cambios no anula la firma", r.status === 200 && Boolean((await call(ana, "GET", "/api/v1/pat")).data.members?.find((m) => m.signature)), JSON.stringify(r.data).slice(0, 120));
 let juanPat = await call(juan, "GET", "/api/v1/pat");
 const id = juanPat.data.registration?.id;
 check("registro listo para enviar", juanPat.data.canSubmit === true, JSON.stringify(juanPat.data.requirements));
