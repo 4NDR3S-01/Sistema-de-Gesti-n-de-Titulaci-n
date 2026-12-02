@@ -6,6 +6,7 @@ import {
   deleteDraft,
   deleteScan,
   getActiveMembership,
+  hasTeammate,
   getLatestExtraData,
   inviteTeammate,
   leaveRegistration,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/data/pat";
 import { getStudentByUserId, type StudentRow } from "@/lib/data/students";
 import { personalDefaults } from "@/lib/pat-defaults";
-import type { PatExtraData } from "@/lib/pat-options";
+import { approvalOptionsFor, isComplexivo, type PatExtraData } from "@/lib/pat-options";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
 import { personalInput, proposalInput } from "@/lib/pat-input";
 import { patPersonalSchema, patProposalSchema } from "@/lib/validation";
@@ -34,6 +35,12 @@ const ONLY_LEADER = failure(403, "only_leader", "Esa acción solo la puede hacer
 
 type Membership = NonNullable<Awaited<ReturnType<typeof getActiveMembership>>>;
 type Context = { student: StudentRow; membership: Membership | null };
+
+/** Opciones de aprobación que ofrece la carrera del estudiante. */
+export const studentApprovalOptions = (student: StudentRow) =>
+  approvalOptionsFor({ approval_option: student.career_approval_option, offers_complexivo: student.career_offers_complexivo });
+
+const WRONG_OPTION = invalid({ approvalOption: ["Elige una de las opciones de aprobación de tu carrera."] });
 
 async function context(user: CurrentUser): Promise<ServiceResult<Context>> {
   if (user.role !== "STUDENT") return failure(403, "forbidden", "Solo los estudiantes tienen registro PAT 2.");
@@ -57,6 +64,7 @@ export async function createPat(user: CurrentUser, input: Record<string, unknown
       ...(personal.success ? {} : personal.error.flatten().fieldErrors),
     });
   }
+  if (!studentApprovalOptions(ctx.data.student).includes(proposal.data.approvalOption)) return WRONG_OPTION;
   try {
     await createRegistration(ctx.data.student.id, user.id, proposal.data, personal.data);
   } catch (error) {
@@ -73,6 +81,10 @@ export async function editProposal(user: CurrentUser, input: Record<string, unkn
   if (!membership || membership.role !== "LEADER") return ONLY_LEADER;
   const proposal = patProposalSchema.safeParse(proposalInput(input));
   if (!proposal.success) return invalid(proposal.error.flatten().fieldErrors);
+  if (!studentApprovalOptions(student).includes(proposal.data.approvalOption)) return WRONG_OPTION;
+  if (isComplexivo(proposal.data.approvalOption) && (await hasTeammate(membership.registration_id))) {
+    return failure(409, "has_teammate", "Para elegir el examen complexivo, primero quita a tu compañero/a.");
+  }
   return (await updateProposal(membership.registration_id, student.id, user.id, proposal.data)) ? success() : NOT_EDITABLE;
 }
 

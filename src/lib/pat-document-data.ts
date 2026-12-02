@@ -21,6 +21,7 @@ export function patDocumentData(detail: PatDetail, { withSignatures = true } = {
     version: documentVersion(r.updated_at),
     participationType: r.participation_type,
     approvalOption: r.approval_option,
+    careerOption: (detail.members.find((m) => m.role === "LEADER") ?? detail.members[0])?.career_approval_option,
     modality: r.modality,
     requestedTutor: r.requested_tutor,
     requestedTutorTitle: r.requested_tutor_title,

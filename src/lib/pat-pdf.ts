@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsPDF } from "jspdf";
 import type { PatDocumentData, PatDocumentMember } from "@/lib/pat-document-types";
-import { ageFrom, patArticulations, patResearchLines, TIC_OPTION } from "@/lib/pat-options";
+import { ageFrom, COMPLEXIVO_OPTION, isComplexivo, patArticulations, patResearchLines, TIC_OPTION } from "@/lib/pat-options";
+
+const NOT_APPLICABLE = "No aplica";
 
 /* Geometría del formato oficial PAT-04-F-002.
  * El original está en Letter; el sistema genera A4 y centra el contenido
@@ -93,8 +95,11 @@ class PatPdf {
   doc = new jsPDF({ unit: "mm", format: "a4" });
   y = DATA_Y;
   private pageLabels: string[] = [];
+  /** El examen complexivo no lleva modalidad, tema, propuesta, línea, articulación ni tutor. */
+  private complexivo: boolean;
 
   constructor(private data: PatDocumentData) {
+    this.complexivo = isComplexivo(data.approvalOption);
     this.doc.setFont("helvetica", "normal");
     this.doc.setLineWidth(0.2);
     this.doc.setDrawColor(0, 0, 0);
@@ -439,9 +444,12 @@ class PatPdf {
   private approvalTable() {
     const { doc } = this;
     const widths = [10, 62.6, 57.5, 44.9];
-    // Fila 1: la opción elegida (TIC o Unidad de Titulación) con su modalidad y su tema.
-    // Fila 2: el examen de carácter complexivo, fijo, como trae el formato.
-    const modality = this.data.modality ?? "";
+    // Fila 1: la opción de la carrera (TIC o Unidad de Titulación) con su modalidad y su tema.
+    // Fila 2: el examen de carácter complexivo con «No Aplica.», como trae el formato.
+    // Con complexivo, la fila 1 queda sin modalidad ni tema.
+    const complexivo = this.complexivo;
+    const modality = complexivo ? "" : this.data.modality ?? "";
+    const careerOption = this.data.careerOption || (complexivo ? TIC_OPTION : this.data.approvalOption) || TIC_OPTION;
     const x0 = MARGIN;
     const headerH = 16.4;
 
@@ -483,14 +491,14 @@ class PatPdf {
     const rows: ApprovalRow[] = [
       {
         no: "1",
-        label: this.data.approvalOption || TIC_OPTION,
+        label: careerOption,
         modality,
-        title: this.data.title,
+        title: complexivo ? "" : this.data.title,
         minHeight: 8,
       },
       {
         no: "2",
-        label: "Examen de carácter complexivo",
+        label: COMPLEXIVO_OPTION,
         modality: "No Aplica.",
         title: "",
         minHeight: 8,
@@ -589,13 +597,14 @@ class PatPdf {
       doc.line(MARGIN + CONTENT_W - boxW, this.y, MARGIN + CONTENT_W - boxW, this.y + height);
       this.font("normal", 8.5);
       this.textLines(label, MARGIN + DATA_PAD, this.y + 4.2, LINE);
-      if (this.data.researchLine === line) {
+      if (!this.complexivo && this.data.researchLine === line) {
         this.checkBox(MARGIN + CONTENT_W - boxW / 2 - 1.8, this.y + height / 2 - 1.8, true, 3.6);
       }
       this.y += height;
     }
-    const note =
-      "Seleccionar la línea de investigación institucional que guarde relación directa con el tema de titulación propuesto.";
+    const note = this.complexivo
+      ? NOT_APPLICABLE
+      : "Seleccionar la línea de investigación institucional que guarde relación directa con el tema de titulación propuesto.";
     this.font("italic", 7.5);
     const noteLines = this.wrap(note, CONTENT_W - 4, "italic", 7.5);
     const noteH = 2.6 + noteLines.length * LINE;
@@ -624,6 +633,10 @@ class PatPdf {
       this.font("normal", 9);
       doc.text(option.pdfLabel, MARGIN + 3.5, rowY + 3.4);
       doc.rect(boxX, rowY, boxW, lineH);
+      if (this.complexivo) {
+        this.font("normal", 7.5);
+        doc.text(NOT_APPLICABLE, boxX + boxW / 2, rowY + 3.3, { align: "center" });
+      }
       // Se marca la casilla de cada articulación que el estudiante indicó.
       if (this.data.articulationDetails[option.value]?.trim()) {
         const cx = boxX + boxW / 2;
@@ -639,20 +652,10 @@ class PatPdf {
 
   private mechanismBlock(member: PatDocumentMember) {
     const { doc } = this;
-    this.ensure(BAND_H + 2.5 + 13 + 8.1);
+    this.ensure(BAND_H + 2.5 + 8.1);
     this.y += 2.5;
     this.band("MECANISMO DE DESARROLLO Y PRESENTACIÓN");
-    const inquiry = this.wrap(
-      "Se especifica aquí si la propuesta será desarrollada de forma: individual o en pareja. En caso de ser grupal indicar el nombre del otro estudiante.",
-      CONTENT_W - 2 * DATA_PAD,
-      "normal",
-      9,
-    );
-    const inquiryH = 4.6 + inquiry.length * 3.9;
-    doc.rect(MARGIN, this.y, CONTENT_W, inquiryH);
-    this.font("normal", 9);
-    this.textLines(inquiry, MARGIN + DATA_PAD, this.y + 5.4, 3.9);
-    this.y += inquiryH;
+    // La instrucción del modelo («Se especifica aquí si…») no se imprime: solo la respuesta.
 
     const answerH = 8.1;
     // En pareja, cada copia nombra al otro integrante, como pide el formato.
@@ -670,9 +673,10 @@ class PatPdf {
     this.ensure(BAND_H + 2.5 + ROW_H + 14);
     this.y += 2.5;
     this.band("TUTOR/A SOLICITADO/A");
-    this.dataRow([{ label: "", value: this.data.requestedTutor || "", w: CONTENT_W }]);
+    const na = this.complexivo ? NOT_APPLICABLE : "";
+    this.dataRow([{ label: "", value: this.data.requestedTutor || na, w: CONTENT_W }]);
 
-    const title = this.wrap(this.data.requestedTutorTitle || "", CONTENT_W - DATA_PAD * 2, "normal", DATA_SIZE);
+    const title = this.wrap(this.data.requestedTutorTitle || na, CONTENT_W - DATA_PAD * 2, "normal", DATA_SIZE);
     const height = Math.max(13, 4.8 + (title.length + 1) * DATA_LINE + 1.5);
     doc.rect(MARGIN, this.y, CONTENT_W, height);
     this.font("bold", DATA_SIZE);
@@ -775,7 +779,7 @@ class PatPdf {
     this.y += 3;
     this.ensure(40);
     this.approvalTable();
-    this.textSection("PROPUESTA DEL TRABAJO DE TITULACIÓN", this.data.proposal ?? "");
+    this.textSection("PROPUESTA DEL TRABAJO DE TITULACIÓN", this.complexivo ? NOT_APPLICABLE : this.data.proposal ?? "");
     this.researchLineBlock();
     this.articulationBlock();
     this.mechanismBlock(member);

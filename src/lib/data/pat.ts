@@ -67,6 +67,8 @@ export type PatMember = {
   semester: number | null;
   career: string;
   faculty: string;
+  /** Opción de aprobación que asigna su carrera. */
+  career_approval_option: string;
 };
 
 export type PatEvent = {
@@ -119,7 +121,7 @@ const memberSelect = `
   SELECT m.id, m.registration_id, m.student_id, u.id AS user_id, m.role, m.status, m.extra_data,
          m.signature, m.signature_method, m.signed_at,
          u.name, u.lastname, u.email, s.cedula, s.sex, s.personal_email, s.phone, s.landline, s.semester,
-         c.name AS career, f.name AS faculty
+         c.name AS career, f.name AS faculty, c.approval_option AS career_approval_option
   FROM pat_members m
   JOIN students s ON s.id = m.student_id
   JOIN users u ON u.id = s.user_id
@@ -308,6 +310,15 @@ export async function getScanFile(
     [registrationId],
   );
   return row ?? null;
+}
+
+/** ¿El registro tiene un compañero/a (invitado o aceptado)? */
+export async function hasTeammate(registrationId: number): Promise<boolean> {
+  const rows = await query(
+    "SELECT 1 FROM pat_members WHERE registration_id = $1 AND role = 'MEMBER' AND status <> 'DECLINED'",
+    [registrationId],
+  );
+  return rows.length > 0;
 }
 
 /** ¿Puede este usuario ver el registro? (integrante activo o personal). */

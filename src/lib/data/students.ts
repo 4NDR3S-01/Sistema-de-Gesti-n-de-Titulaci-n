@@ -23,6 +23,9 @@ export type StudentRow = {
   career: string;
   faculty_id: number;
   faculty: string;
+  /** Opción de aprobación que asigna la carrera y si ofrece el examen complexivo. */
+  career_approval_option: string;
+  career_offers_complexivo: boolean;
   updated_at: Date | null;
 };
 
@@ -56,6 +59,7 @@ const studentSelect = `
          s.cedula, s.semester, s.phone, s.sex, s.personal_email, s.address,
          s.landline, s.curriculum_changes, s.enrollment_year,
          s.career_id, c.name AS career, f.id AS faculty_id, f.name AS faculty,
+         c.approval_option AS career_approval_option, c.offers_complexivo AS career_offers_complexivo,
          s.updated_at
   FROM students s
   JOIN users u ON u.id = s.user_id
