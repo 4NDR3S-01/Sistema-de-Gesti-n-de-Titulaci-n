@@ -26,7 +26,7 @@ import { Badge, Banner, Button, Card, CardHeader, EmptyState, Loading, Screen, T
 import { useResource } from "@/hooks/use-resource";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { openPdf } from "@/lib/documents";
+import { openPdf, sharePdfFrom } from "@/lib/documents";
 import { dateTime, statusLabel, statusTone } from "@/lib/format";
 import { colors, radius, elevation } from "@/lib/theme";
 import type { StudentPat } from "@/lib/types";
@@ -82,10 +82,11 @@ export default function Registro() {
     }
   }
 
-  async function download(id: number, unsigned = false) {
-    setBusy(unsigned ? "pdf-unsigned" : "pdf");
+  /** Abre tu formato en el visor del teléfono (no queda en Descargas); `share` abre el menú para guardarlo o enviarlo. */
+  async function download(id: number, unsigned = false, share = false) {
+    setBusy(share ? "pdf-share" : unsigned ? "pdf-unsigned" : "pdf");
     try {
-      await openPdf(
+      await (share ? sharePdfFrom : openPdf)(
         `/api/pat/${id}/pdf${unsigned ? "?firmas=0" : ""}`,
         `PAT-04-F-002_registro-${id}${unsigned ? "_para-firmar" : ""}.pdf`,
         "Formato PAT-04-F-002",
@@ -237,8 +238,9 @@ export default function Registro() {
               </View>
             ) : null}
             <View style={{ gap: 8, marginTop: 4 }}>
-              <Button title="Descargar formato PDF" icon={Download} variant="secondary" loading={busy === "pdf"} onPress={() => download(r.id)} />
-              {scan ? <Button title="Ver escaneado" icon={Eye} variant="ghost" onPress={() => openPdf(`/api/pat/${r.id}/escaneado`, scan.file_name, "Formato escaneado")} /> : null}
+              <Button title="Ver mi formato" icon={Eye} variant="secondary" loading={busy === "pdf"} onPress={() => download(r.id)} />
+              <Button title="Compartir o guardar" icon={Download} variant="ghost" loading={busy === "pdf-share"} onPress={() => download(r.id, false, true)} />
+              {scan ? <Button title="Ver escaneado" icon={Eye} variant="ghost" onPress={() => openPdf(`/api/pat/${r.id}/escaneado`, scan.file_name, "Tu formato escaneado")} /> : null}
             </View>
           </View>
           {tribunal ? (
@@ -394,7 +396,7 @@ export default function Registro() {
                 </T>
                 <T variant="small">Abre tu formato sin firmas, fírmalo, escanéalo en PDF (máx. 5 MB) y súbelo. Tu compañero/a sube el suyo.</T>
                 <View style={{ flexDirection: "row", gap: 8 }}>
-                  <Button title="Descargar" icon={Download} variant="secondary" size="sm" style={{ flex: 1 }} loading={busy === "pdf-unsigned"} onPress={() => download(r.id, true)} />
+                  <Button title="Ver para firmar" icon={Eye} variant="secondary" size="sm" style={{ flex: 1 }} loading={busy === "pdf-unsigned"} onPress={() => download(r.id, true)} />
                   <Button title={scan ? "Reemplazar" : "Subir PDF"} icon={FileUp} variant="secondary" size="sm" style={{ flex: 1 }} loading={busy === "scan"} onPress={uploadScan} />
                 </View>
               </View>
@@ -419,7 +421,7 @@ export default function Registro() {
             ) : (
               <T variant="small">{leader?.name} enviará el registro cuando todo esté listo.</T>
             )}
-            <Button title="Vista previa del PDF" icon={Eye} variant="ghost" loading={busy === "pdf"} onPress={() => download(r.id)} />
+            <Button title="Vista previa de mi formato" icon={Eye} variant="ghost" loading={busy === "pdf"} onPress={() => download(r.id)} />
           </Step>
         </Card>
 
