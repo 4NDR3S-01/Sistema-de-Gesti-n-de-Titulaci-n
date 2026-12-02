@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   FilePen,
   Gavel,
+  GraduationCap,
   House,
   LogOut,
   Menu,
@@ -63,6 +64,7 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
           count: pendingReviews,
         },
         { href: "/tribunales", label: "Tribunales de defensa", icon: Gavel },
+        { href: "/opciones-titulacion", label: "Opciones de titulación", icon: GraduationCap },
       ],
     },
   );

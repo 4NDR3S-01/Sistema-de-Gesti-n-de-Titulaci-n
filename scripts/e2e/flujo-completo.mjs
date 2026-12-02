@@ -24,7 +24,7 @@ async function call(token, method, path, body, raw) {
   const response = await fetch(BASE + path, { method, headers, body: payload });
   const type = response.headers.get("content-type") ?? "";
   const data = type.includes("json") ? await response.json() : await response.arrayBuffer();
-  return { status: response.status, data, type };
+  return { status: response.status, data, type, disposition: response.headers.get("content-disposition") ?? "" };
 }
 
 const login = async (identifier, audience) => {
@@ -90,15 +90,20 @@ check("versión de la app pública", (await call(null, "GET", "/api/v1/app/lates
 
 // ---------------------------------------------------------------- Creación
 // El rango de 800–1.200 palabras es solo una sugerencia; lo que se rechaza es la propuesta vacía.
-let r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ proposal: "   " }), ...personal() });
+// Sin sus datos en «Mis datos» no puede registrar el PAT.
+let r = await call(juan, "POST", "/api/v1/pat", proposal());
+check("sin datos completos no se registra el PAT", r.status === 422 && r.data.error?.code === "profile_incomplete", JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "PUT", "/api/v1/pat/personal", personal({ hasNee: undefined }));
+check("datos sin responder NEE se rechazan", r.status === 422 && JSON.stringify(r.data).includes("hasNee"), JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ proposal: "   " }), ...personal() });
 check("propuesta vacía se rechaza con mensaje", r.status === 422 && JSON.stringify(r.data).includes("proposal"), JSON.stringify(r.data).slice(0, 200));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ articulationDetails: { investigacion: "A", docencia: "B" } }), ...personal() });
 check("dos articulaciones a la vez se rechazan", r.status === 422 && JSON.stringify(r.data).includes("articulationDetails"), JSON.stringify(r.data).slice(0, 200));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ modality: "" }), ...personal() });
 check("Unidad de Titulación sin modalidad se rechaza", r.status === 422 && JSON.stringify(r.data).includes("modality"), JSON.stringify(r.data).slice(0, 200));
-r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal({ hasNee: undefined }) });
-check("datos sin responder NEE se rechazan", r.status === 422 && JSON.stringify(r.data).includes("hasNee"), JSON.stringify(r.data).slice(0, 200));
-r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal({ hasDisability: true, disabilities: [{ type: "Visual", degree: 30 }], hasNee: true, neeDetail: "Dislexia" }) });
+r = await call(juan, "PUT", "/api/v1/pat/personal", personal({ hasDisability: true, disabilities: [{ type: "Visual", degree: 30 }], hasNee: true, neeDetail: "Dislexia" }));
+check("guardar los datos del formato en Mis datos", r.status === 200, JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "POST", "/api/v1/pat", proposal());
 check("crear registro en pareja (UT completa)", r.status === 200 || r.status === 201, JSON.stringify(r.data).slice(0, 300));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal() });
 check("no se puede crear un segundo registro", r.status === 409, `${r.status}`);
@@ -127,23 +132,51 @@ for (const [name, token] of [["Juan", juan], ["Ana", ana]]) {
   r = await call(token, "PUT", "/api/v1/pat/signature", { image: signaturePng(), method: "DRAW" });
   check(`firma de ${name}`, r.status === 200, JSON.stringify(r.data).slice(0, 200));
 }
+r = await call(ana, "PUT", "/api/v1/pat/personal", personal());
+check("guardar Mis datos sin cambios no anula la firma", r.status === 200 && Boolean((await call(ana, "GET", "/api/v1/pat")).data.members?.find((m) => m.signature)), JSON.stringify(r.data).slice(0, 120));
 let juanPat = await call(juan, "GET", "/api/v1/pat");
 const id = juanPat.data.registration?.id;
 check("registro listo para enviar", juanPat.data.canSubmit === true, JSON.stringify(juanPat.data.requirements));
 const pdf = await call(juan, "GET", `/api/pat/${id}/pdf`);
 check("descargar PDF del formato", pdf.status === 200 && pdf.type.includes("pdf") && pdf.data.byteLength > 20000, `${pdf.status} ${pdf.type}`);
 check("otro estudiante no puede ver el PDF", (await call(null, "GET", `/api/pat/${id}/pdf`)).status >= 400);
+
+// ---------------------------------------------------------------- Un formato por estudiante y privacidad
+const text = (r) => Buffer.from(r.data).toString("latin1");
+const juanId = juanPat.data.members.find((m) => m.role === "LEADER").student_id;
+const anaId = juanPat.data.members.find((m) => m.role === "MEMBER").student_id;
+check("el PDF se muestra en el navegador por defecto", pdf.disposition.startsWith("inline"), pdf.disposition);
+const download = await call(juan, "GET", `/api/pat/${id}/pdf?descargar=1`);
+check("con ?descargar=1 se descarga", download.disposition.startsWith("attachment"), download.disposition);
+check("la copia de Juan lleva solo sus datos", text(pdf).includes("(1710034065)") && !text(pdf).includes("(1311111114)"));
+const anaCopy = await call(ana, "GET", `/api/pat/${id}/pdf`);
+check("Ana recibe su propia copia", anaCopy.status === 200 && text(anaCopy).includes("(1311111114)") && !text(anaCopy).includes("(1710034065)"));
+check("Ana no puede pedir la copia de Juan", (await call(ana, "GET", `/api/pat/${id}/pdf?integrante=${juanId}`)).status === 403);
+const anaView = await call(ana, "GET", "/api/v1/pat");
+const juanSeenByAna = anaView.data.members?.find((m) => m.student_id === juanId);
+check(
+  "Ana no ve la cédula, la firma ni los datos de Juan",
+  juanSeenByAna && !("cedula" in juanSeenByAna) && !("signature" in juanSeenByAna) && !("extra_data" in juanSeenByAna) && juanSeenByAna.signed === true,
+  JSON.stringify(juanSeenByAna).slice(0, 200),
+);
+check("Ana sí ve su propia firma", Boolean(anaView.data.members?.find((m) => m.student_id === anaId)?.signature));
 r = await call(ana, "POST", "/api/v1/pat/submit");
 check("solo quien creó el registro lo envía", r.status === 403, `${r.status}`);
 r = await call(juan, "POST", "/api/v1/pat/submit");
 check("enviar a revisión", r.status === 200, JSON.stringify(r.data));
 r = await call(juan, "PUT", "/api/v1/pat/proposal", proposal());
 check("no se edita mientras está en revisión", r.status === 409, `${r.status}`);
+r = await call(ana, "PUT", "/api/v1/pat/personal", personal({ canton: "Chone" }));
+check("cambiar Mis datos con el registro en revisión", r.status === 200, JSON.stringify(r.data).slice(0, 200));
+const sent = Buffer.from((await call(juan, "GET", `/api/pat/${id}/pdf`)).data).toString("latin1");
+check("el PDF enviado no cambia al editar Mis datos", sent.includes("(Manta)") && !sent.includes("(Chone)"));
 
 // ---------------------------------------------------------------- Secretaría: devolver
 let inbox = await call(sec, "GET", "/api/v1/registrations");
 const listed = JSON.stringify(inbox.data).includes(`"id":${id}`);
 check("secretaría ve el registro pendiente", inbox.status === 200 && listed, JSON.stringify(inbox.data).slice(0, 200));
+const secAna = await call(sec, "GET", `/api/pat/${id}/pdf?integrante=${anaId}`);
+check("secretaría abre la copia de cada integrante", secAna.status === 200 && text(secAna).includes("(1311111114)"), `${secAna.status}`);
 r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "RETURNED", observations: "corto" });
 check("devolver exige observaciones claras", r.status === 422, `${r.status}`);
 r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "RETURNED", observations: "Ajustar el título: debe ser una oración enunciativa." });

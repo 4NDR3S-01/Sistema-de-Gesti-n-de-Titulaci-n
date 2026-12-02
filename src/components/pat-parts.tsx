@@ -11,7 +11,7 @@ import {
 import { Badge } from "@/components/ui";
 import type { PatDetail, PatEvent, PatMember } from "@/lib/data/pat";
 import { dayMonthYear, shortDateTime } from "@/lib/labels";
-import { ageFrom, patArticulations } from "@/lib/pat-options";
+import { ageFrom, isComplexivo, patArticulations } from "@/lib/pat-options";
 import { eventLabels, personalDataComplete, type Requirement } from "@/lib/pat-rules";
 
 const sexLabel: Record<string, string> = { MASCULINO: "Masculino", FEMENINO: "Femenino" };
@@ -32,6 +32,18 @@ export function ProposalSummary({ detail }: { detail: PatDetail }) {
   const details = r.articulation_details ?? {};
   const articulations = patArticulations.filter((option) => details[option.value] !== undefined);
   const missing = <span className="text-muted">Sin registrar</span>;
+
+  // El examen complexivo no lleva tema, propuesta, línea, articulación ni tutor.
+  if (isComplexivo(r.approval_option)) {
+    return (
+      <section className="review-section">
+        <p className="review-title">{r.approval_option}</p>
+        <p className="text-muted" style={{ fontSize: 14, marginTop: 6 }}>
+          Individual. Sin tema, propuesta, línea de investigación ni tutor: en el formato dicen «No aplica».
+        </p>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -110,10 +122,13 @@ export function MemberRow({
   member,
   isYou,
   signedByScan = false,
+  showPrivate = true,
 }: {
   member: PatMember;
   isYou?: boolean;
   signedByScan?: boolean;
+  /** Muestra la cédula y la imagen de la firma (solo a su dueño y al personal). */
+  showPrivate?: boolean;
 }) {
   const name = `${member.lastname} ${member.name}`;
   const state = memberState(member, signedByScan);
@@ -134,10 +149,10 @@ export function MemberRow({
         </strong>
         <small>
           {member.email}
-          {member.cedula && ` · C.I. ${member.cedula}`}
+          {showPrivate && member.cedula && ` · C.I. ${member.cedula}`}
         </small>
       </span>
-      {member.signature ? (
+      {showPrivate && member.signature ? (
         // eslint-disable-next-line @next/next/no-img-element -- firma en data URL
         <img className="member-signature" src={member.signature} alt={`Firma de ${name}`} />
       ) : null}
@@ -149,12 +164,13 @@ export function MemberRow({
 export function MembersList({
   members,
   youStudentId,
-  signedByScan = false,
+  scans = [],
 }: {
   members: PatMember[];
+  /** Estudiante que mira la lista; sin él, la mira el personal y ve todo. */
   youStudentId?: number;
-  /** El registro tiene el formato firmado a mano y escaneado. */
-  signedByScan?: boolean;
+  /** Escaneados firmados: cada integrante sube el suyo. */
+  scans?: { student_id: number }[];
 }) {
   return (
     <ul className="member-list-rows">
@@ -162,7 +178,9 @@ export function MembersList({
         <MemberRow
           member={member}
           isYou={member.student_id === youStudentId}
-          signedByScan={signedByScan}
+          // Un estudiante no ve la cédula ni la firma de su compañero/a.
+          showPrivate={youStudentId === undefined || member.student_id === youStudentId}
+          signedByScan={scans.some((scan) => scan.student_id === member.student_id)}
           key={member.id}
         />
       ))}
@@ -265,5 +283,79 @@ export function Timeline({ events, limit }: { events: PatEvent[]; limit?: number
         );
       })}
     </ol>
+  );
+}
+
+/* ------------------------------------------------------ Tarjeta del compañero */
+
+const shortDay = new Intl.DateTimeFormat("es-EC", { day: "numeric", month: "short", timeZone: "America/Guayaquil" });
+
+/**
+ * Quién es el compañero/a y en qué va: invitación, datos y firma, con lo que falta ahora.
+ * No muestra su cédula, su firma ni sus datos informativos (cada uno ve solo lo suyo).
+ */
+export function TeammateCard({
+  teammate,
+  scanned,
+  children,
+}: {
+  teammate: PatMember;
+  /** Subió su propio formato escaneado. */
+  scanned: boolean;
+  /** Acciones del autor (cambiar o quitar). */
+  children?: React.ReactNode;
+}) {
+  const name = `${teammate.lastname} ${teammate.name}`;
+  const accepted = teammate.status === "ACCEPTED";
+  const dataDone = accepted && personalDataComplete(teammate.extra_data);
+  const signed = accepted && (Boolean(teammate.signature) || scanned);
+  const steps = [
+    {
+      done: accepted,
+      label: accepted ? "Aceptó la invitación" : "Invitación pendiente",
+      when: accepted ? teammate.responded_at : teammate.invited_at,
+      whenLabel: accepted ? "" : "enviada el ",
+    },
+    { done: dataDone, label: dataDone ? "Completó sus datos" : "Faltan sus datos" },
+    { done: signed, label: signed ? (scanned && !teammate.signature ? "Subió su formato escaneado" : "Firmó su formato") : "Falta su firma" },
+  ];
+  const next = !accepted
+    ? `Esperar a que ${teammate.name} acepte la invitación.`
+    : !dataDone
+      ? `Esperar a que ${teammate.name} complete sus datos en «Mis datos».`
+      : !signed
+        ? `Esperar a que ${teammate.name} firme su formato.`
+        : `${teammate.name} ya hizo su parte.`;
+
+  return (
+    <div className="teammate-card">
+      <div className="teammate-card-head">
+        <span className={`member-avatar${accepted ? "" : " is-pending"}`} aria-hidden="true">
+          {initials(name)}
+        </span>
+        <span className="member-text">
+          <strong>{name}</strong>
+          <small>
+            {teammate.career} · {teammate.email}
+          </small>
+        </span>
+        <Badge tone={signed ? "success" : accepted ? "info" : "warning"}>{signed ? "Listo" : accepted ? "En proceso" : "Invitado/a"}</Badge>
+      </div>
+      <ul className="teammate-steps">
+        {steps.map((step) => (
+          <li key={step.label} className={step.done ? "is-done" : undefined}>
+            {step.done ? <CircleCheck aria-hidden="true" /> : <CircleDashed aria-hidden="true" />}
+            <span>
+              {step.label}
+              {step.when ? <small className="text-muted"> ({step.whenLabel}{shortDay.format(new Date(step.when))})</small> : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="teammate-next">
+        <strong>Siguiente:</strong> {next}
+      </p>
+      {children}
+    </div>
   );
 }

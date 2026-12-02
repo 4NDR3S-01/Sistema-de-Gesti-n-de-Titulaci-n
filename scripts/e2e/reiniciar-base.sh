@@ -7,5 +7,6 @@ PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -qc "DROP DATABASE
 DATABASE_URL= DATABASE_URL_UNPOOLED= DB_HOST=localhost DB_USER=postgres DB_PASSWORD=postgres DB_NAME=sistema_titulacion_e2e node database/setup.mjs | tail -1
 PGPASSWORD=postgres psql -h localhost -U postgres -d sistema_titulacion_e2e -qc "
 INSERT INTO users (name, lastname, email, password_hash, role_id) VALUES ('Ana Lucía','Zambrano Loor','ana.zambrano@live.uleam.edu.ec','x',4);
-INSERT INTO students (user_id, cedula, career_id, semester, phone, sex) SELECT id,'1311111114',1,9,'0987654321','FEMENINO' FROM users WHERE email='ana.zambrano@live.uleam.edu.ec';"
+INSERT INTO students (user_id, cedula, career_id, semester, phone, sex) SELECT id,'1311111114',1,9,'0987654321','FEMENINO' FROM users WHERE email='ana.zambrano@live.uleam.edu.ec';
+UPDATE students SET parallel = 'A', academic_period = '2026-2';"
 node "$1/scripts/e2e/contrasenas.mjs" "$1" "$2"

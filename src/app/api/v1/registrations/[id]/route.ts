@@ -11,5 +11,6 @@ export const GET = handler(async (request: Request, ctx: RouteContext<"/api/v1/r
   if (!detail || detail.registration.status === "DRAFT") {
     return fail({ status: 404, code: "not_found", message: "Registro no encontrado." });
   }
-  return ok(detail);
+  // `scan` (el primero) lo leen versiones anteriores de la app; `scans` trae uno por integrante.
+  return ok({ ...detail, scan: detail.scans[0] ?? null });
 });

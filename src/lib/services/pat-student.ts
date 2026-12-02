@@ -6,7 +6,7 @@ import {
   deleteDraft,
   deleteScan,
   getActiveMembership,
-  getLatestExtraData,
+  hasTeammate,
   inviteTeammate,
   leaveRegistration,
   removeSignature,
@@ -15,15 +15,16 @@ import {
   saveScan,
   saveSignature,
   submitRegistration,
-  updatePersonal,
+  personalDataChanged,
   updateProposal,
 } from "@/lib/data/pat";
-import { getStudentByUserId, type StudentRow } from "@/lib/data/students";
+import { getStudentByUserId, updateStudentPersonalData, type StudentRow } from "@/lib/data/students";
+import { formatDataFor, profileComplete, samePersonalData } from "@/lib/profile-rules";
 import { personalDefaults } from "@/lib/pat-defaults";
-import type { PatExtraData } from "@/lib/pat-options";
+import { approvalOptionsFor, isComplexivo, type PatExtraData } from "@/lib/pat-options";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
 import { personalInput, proposalInput } from "@/lib/pat-input";
-import { patPersonalSchema, patProposalSchema } from "@/lib/validation";
+import { patProposalSchema, studentPersonalSchema } from "@/lib/validation";
 
 export const MAX_SCAN_BYTES = 5 * 1024 * 1024;
 const MAX_SIGNATURE_CHARS = 400_000;
@@ -34,6 +35,18 @@ const ONLY_LEADER = failure(403, "only_leader", "Esa acción solo la puede hacer
 
 type Membership = NonNullable<Awaited<ReturnType<typeof getActiveMembership>>>;
 type Context = { student: StudentRow; membership: Membership | null };
+
+/** Opciones de aprobación que ofrece la carrera del estudiante. */
+export const studentApprovalOptions = (student: StudentRow) =>
+  approvalOptionsFor({ approval_option: student.career_approval_option, offers_complexivo: student.career_offers_complexivo });
+
+const PROFILE_INCOMPLETE = failure(
+  422,
+  "profile_incomplete",
+  "Completa tus datos en «Mis datos» antes de registrar tu PAT.",
+);
+
+const WRONG_OPTION = invalid({ approvalOption: ["Elige una de las opciones de aprobación de tu carrera."] });
 
 async function context(user: CurrentUser): Promise<ServiceResult<Context>> {
   if (user.role !== "STUDENT") return failure(403, "forbidden", "Solo los estudiantes tienen registro PAT 2.");
@@ -49,16 +62,23 @@ export async function createPat(user: CurrentUser, input: Record<string, unknown
   if (!ctx.ok) return ctx;
   if (ctx.data.membership) return failure(409, "already_member", "Ya formas parte de un registro PAT 2.");
 
-  const proposal = patProposalSchema.safeParse(proposalInput(input));
-  const personal = patPersonalSchema.safeParse(personalInput(input));
-  if (!proposal.success || !personal.success) {
-    return invalid({
-      ...(proposal.success ? {} : proposal.error.flatten().fieldErrors),
-      ...(personal.success ? {} : personal.error.flatten().fieldErrors),
-    });
+  let student = ctx.data.student;
+  // Versiones anteriores de la app envían los datos informativos junto con la propuesta:
+  // si el perfil aún no los tiene, se guardan en «Mis datos».
+  if (!profileComplete(student) && "hasNee" in input) {
+    const personal = studentPersonalSchema.safeParse(personalInput(input));
+    if (personal.success) {
+      await updateStudentPersonalData(user.id, personal.data);
+      student = (await getStudentByUserId(user.id)) ?? student;
+    }
   }
+  if (!profileComplete(student)) return PROFILE_INCOMPLETE;
+
+  const proposal = patProposalSchema.safeParse(proposalInput(input));
+  if (!proposal.success) return invalid(proposal.error.flatten().fieldErrors);
+  if (!studentApprovalOptions(student).includes(proposal.data.approvalOption)) return WRONG_OPTION;
   try {
-    await createRegistration(ctx.data.student.id, user.id, proposal.data, personal.data);
+    await createRegistration(student.id, user.id, proposal.data);
   } catch (error) {
     if (pgErrorCode(error) === "23505") return failure(409, "already_member", "Ya formas parte de un registro PAT 2.");
     throw error;
@@ -73,27 +93,33 @@ export async function editProposal(user: CurrentUser, input: Record<string, unkn
   if (!membership || membership.role !== "LEADER") return ONLY_LEADER;
   const proposal = patProposalSchema.safeParse(proposalInput(input));
   if (!proposal.success) return invalid(proposal.error.flatten().fieldErrors);
+  if (!studentApprovalOptions(student).includes(proposal.data.approvalOption)) return WRONG_OPTION;
+  if (isComplexivo(proposal.data.approvalOption) && (await hasTeammate(membership.registration_id))) {
+    return failure(409, "has_teammate", "Para elegir el examen complexivo, primero quita a tu compañero/a.");
+  }
   return (await updateProposal(membership.registration_id, student.id, user.id, proposal.data)) ? success() : NOT_EDITABLE;
 }
 
-/** Datos informativos para prellenar el formato: lo guardado antes y lo que se deduce de la ficha. */
+/** Datos informativos del formato tal como están en «Mis datos» (los usa la app para prellenar). */
 export async function getPersonalDefaults(user: CurrentUser): Promise<ServiceResult<PatExtraData>> {
   const ctx = await context(user);
   if (!ctx.ok) return ctx;
   const { student } = ctx.data;
-  return success(personalDefaults(student.semester, await getLatestExtraData(student.id)));
+  return success(personalDefaults(student.semester, formatDataFor(student)));
 }
 
+/** El estudiante guarda sus datos del formato en «Mis datos». Anula su firma si ya firmó un borrador. */
 export async function editPersonal(user: CurrentUser, input: Record<string, unknown>): Promise<ServiceResult> {
   const ctx = await context(user);
   if (!ctx.ok) return ctx;
-  const { membership, student } = ctx.data;
-  if (!membership || membership.status !== "ACCEPTED") {
-    return failure(409, "not_member", "Primero acepta la invitación al registro.");
-  }
-  const personal = patPersonalSchema.safeParse(personalInput(input));
+  const personal = studentPersonalSchema.safeParse(personalInput(input));
   if (!personal.success) return invalid(personal.error.flatten().fieldErrors);
-  return (await updatePersonal(membership.registration_id, student.id, user.id, personal.data)) ? success() : NOT_EDITABLE;
+  await updateStudentPersonalData(user.id, personal.data);
+  // Solo si de verdad cambió algo: guardar lo mismo no obliga a firmar de nuevo.
+  if (!samePersonalData(ctx.data.student.personal_data, personal.data)) {
+    await personalDataChanged(ctx.data.student.id, user.id);
+  }
+  return success();
 }
 
 export async function removeDraft(user: CurrentUser): Promise<ServiceResult> {
@@ -184,7 +210,7 @@ export async function unsign(user: CurrentUser): Promise<ServiceResult> {
 export async function uploadScan(user: CurrentUser, fileName: string, content: Buffer): Promise<ServiceResult> {
   const ctx = await context(user);
   if (!ctx.ok) return ctx;
-  const { membership } = ctx.data;
+  const { membership, student } = ctx.data;
   if (!membership || membership.status !== "ACCEPTED") {
     return failure(403, "not_member", "No eres integrante de este registro.");
   }
@@ -193,15 +219,18 @@ export async function uploadScan(user: CurrentUser, fileName: string, content: B
     return invalid({ scan: ["El archivo supera 5 MB. Escanéalo con menor resolución."] });
   }
   if (!content.subarray(0, 5).equals(Buffer.from("%PDF-"))) return invalid({ scan: ["El archivo debe ser un PDF."] });
-  return (await saveScan(membership.registration_id, user.id, fileName || "formato.pdf", content)) ? success() : NOT_EDITABLE;
+  // Cada integrante sube su propio formato firmado.
+  return (await saveScan(membership.registration_id, student.id, user.id, fileName || "formato.pdf", content))
+    ? success()
+    : NOT_EDITABLE;
 }
 
 export async function removeScan(user: CurrentUser): Promise<ServiceResult> {
   const ctx = await context(user);
   if (!ctx.ok) return ctx;
-  const { membership } = ctx.data;
+  const { membership, student } = ctx.data;
   if (!membership) return failure(404, "no_registration", "No tienes un registro PAT 2.");
-  return (await deleteScan(membership.registration_id, user.id)) ? success() : NOT_EDITABLE;
+  return (await deleteScan(membership.registration_id, student.id, user.id)) ? success() : NOT_EDITABLE;
 }
 
 export async function submit(user: CurrentUser): Promise<ServiceResult> {

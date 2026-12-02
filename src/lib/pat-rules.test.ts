@@ -24,11 +24,12 @@ const fullData = {
 
 const member = (
   name: string,
-  overrides: { status?: MemberStatus; signed?: boolean; complete?: boolean } = {},
+  overrides: { status?: MemberStatus; signed?: boolean; scanned?: boolean; complete?: boolean } = {},
 ) => ({
   name,
   status: overrides.status ?? "ACCEPTED",
   signed: overrides.signed ?? true,
+  scanned: overrides.scanned ?? false,
   extra_data: overrides.complete === false ? {} : fullData,
 });
 
@@ -37,28 +38,34 @@ const ready = (input: Omit<Parameters<typeof submissionRequirements>[0], "propos
 
 describe("submissionRequirements", () => {
   it("un registro individual completo y firmado se puede enviar", () => {
-    expect(ready({ participationType: "INDIVIDUAL", members: [member("Ana")], hasScan: false })).toBe(true);
+    expect(ready({ participationType: "INDIVIDUAL", members: [member("Ana")] })).toBe(true);
   });
 
   it("falta la firma o los datos informativos", () => {
-    expect(ready({ participationType: "INDIVIDUAL", members: [member("Ana", { signed: false })], hasScan: false })).toBe(false);
-    expect(ready({ participationType: "INDIVIDUAL", members: [member("Ana", { complete: false })], hasScan: false })).toBe(false);
+    expect(ready({ participationType: "INDIVIDUAL", members: [member("Ana", { signed: false })] })).toBe(false);
+    expect(ready({ participationType: "INDIVIDUAL", members: [member("Ana", { complete: false })] })).toBe(false);
   });
 
-  it("el escaneado reemplaza a las firmas digitales", () => {
-    expect(ready({ participationType: "INDIVIDUAL", members: [member("Ana", { signed: false })], hasScan: true })).toBe(true);
+  it("el escaneado propio reemplaza a la firma digital", () => {
+    expect(ready({ participationType: "INDIVIDUAL", members: [member("Ana", { signed: false, scanned: true })] })).toBe(true);
+  });
+
+  it("en pareja cada integrante firma o sube su propio escaneado", () => {
+    const ana = member("Ana", { signed: false, scanned: true });
+    expect(ready({ participationType: "GRUPAL", members: [ana, member("Luis", { signed: false })] })).toBe(false);
+    expect(ready({ participationType: "GRUPAL", members: [ana, member("Luis", { signed: false, scanned: true })] })).toBe(true);
+    expect(ready({ participationType: "GRUPAL", members: [ana, member("Luis")] })).toBe(true);
   });
 
   it("un registro grupal exige un compañero/a que haya aceptado", () => {
-    expect(ready({ participationType: "GRUPAL", members: [member("Ana")], hasScan: false })).toBe(false);
+    expect(ready({ participationType: "GRUPAL", members: [member("Ana")] })).toBe(false);
     expect(
       ready({
         participationType: "GRUPAL",
         members: [member("Ana"), member("Luis", { status: "INVITED", signed: false })],
-        hasScan: false,
       }),
     ).toBe(false);
-    expect(ready({ participationType: "GRUPAL", members: [member("Ana"), member("Luis")], hasScan: false })).toBe(true);
+    expect(ready({ participationType: "GRUPAL", members: [member("Ana"), member("Luis")] })).toBe(true);
   });
 
   it("ignora a quien rechazó la invitación", () => {
@@ -66,7 +73,6 @@ describe("submissionRequirements", () => {
       ready({
         participationType: "INDIVIDUAL",
         members: [member("Ana"), member("Luis", { status: "DECLINED", signed: false })],
-        hasScan: false,
       }),
     ).toBe(true);
   });
@@ -75,6 +81,18 @@ describe("submissionRequirements", () => {
 describe("proposalComplete", () => {
   it("una propuesta TIC completa está lista", () => {
     expect(proposalComplete(ticProposal)).toBe(true);
+  });
+
+  it("el complexivo está completo sin propuesta ni modalidad", () => {
+    expect(
+      proposalComplete({
+        approval_option: "Examen de carácter complexivo",
+        modality: null,
+        title: "Examen de carácter complexivo",
+        problem: null,
+        research_line: null,
+      }),
+    ).toBe(true);
   });
 
   it("una propuesta con cualquier cantidad de palabras está lista; sin línea de investigación sí", () => {
@@ -95,7 +113,6 @@ describe("proposalComplete", () => {
     const requirements = submissionRequirements({
       participationType: "INDIVIDUAL",
       members: [member("Ana")],
-      hasScan: false,
       proposal: { ...ticProposal, problem: null, research_line: null },
     });
     expect(requirements.find((item) => item.key === "proposal")?.done).toBe(false);

@@ -1,9 +1,11 @@
 import { fail, getRequestUser, handler } from "@/lib/api/http";
-import { getPatDetail, getScanFile, isMemberUser } from "@/lib/data/pat";
+import { getPatDetail, getScanFile } from "@/lib/data/pat";
+import { copyFor } from "@/lib/pat-access";
 
 /**
- * Formato escaneado. Mismas reglas que el PDF (../pdf/route.ts): lo ven sus integrantes
- * (sesión web o token de la app) y el personal, este último solo si ya no es un borrador.
+ * Formato escaneado de un integrante. Mismas reglas que el PDF (../pdf/route.ts): cada
+ * estudiante ve solo el suyo; el personal elige el integrante con ?integrante= y no ve borradores.
+ * ?descargar=1 lo entrega como descarga; si no, se muestra en el navegador.
  */
 export const GET = handler(async (request: Request, ctx: RouteContext<"/api/pat/[id]/escaneado">) => {
   const { id } = await ctx.params;
@@ -16,18 +18,18 @@ export const GET = handler(async (request: Request, ctx: RouteContext<"/api/pat/
 
   const detail = await getPatDetail(registrationId);
   if (!detail) return fail({ status: 404, code: "not_found", message: "Registro no encontrado." });
-  const member = await isMemberUser(registrationId, user.id);
-  const staffCanSee = user.role !== "STUDENT" && detail.registration.status !== "DRAFT";
-  if (!member && !staffCanSee) return fail({ status: 403, code: "forbidden", message: "No tienes acceso a este registro." });
+  const params = new URL(request.url).searchParams;
+  const copy = copyFor(detail.members, detail.registration.status, user, params.get("integrante"));
+  if (!copy.ok) return fail(copy);
 
-  const file = await getScanFile(registrationId);
-  if (!file) return fail({ status: 404, code: "not_found", message: "Este registro no tiene formato escaneado." });
+  const file = await getScanFile(registrationId, copy.studentId);
+  if (!file) return fail({ status: 404, code: "not_found", message: "Este integrante no subió un formato escaneado." });
 
   const safeName = file.file_name.replace(/[^\w.\- ]+/g, "_");
   return new Response(new Uint8Array(file.content), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${safeName}"`,
+      "Content-Disposition": `${params.get("descargar") === "1" ? "attachment" : "inline"}; filename="${safeName}"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

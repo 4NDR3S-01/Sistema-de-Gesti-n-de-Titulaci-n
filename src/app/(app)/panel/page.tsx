@@ -311,7 +311,7 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
                     {r.modality}
                   </p>
                 </div>
-                {detail!.members.length > 1 && <MembersList members={detail!.members} youStudentId={student.id} signedByScan={Boolean(detail!.scan)} />}
+                {detail!.members.length > 1 && <MembersList members={detail!.members} youStudentId={student.id} scans={detail!.scans} />}
               </>
             ) : (
               <div className="panel-card-body">

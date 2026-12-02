@@ -58,6 +58,33 @@ const ticProposal = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+describe("patProposalSchema con examen complexivo", () => {
+  const complexivo = { approvalOption: "Examen de carácter complexivo", participationType: "INDIVIDUAL" };
+
+  it("acepta el complexivo sin tema ni propuesta y descarta lo que no aplica", () => {
+    const result = patProposalSchema.safeParse({ ...complexivo, modality: "Artículo científico", proposal: "algo" });
+    expect(result.success).toBe(true);
+    expect(result.data?.title).toBe("Examen de carácter complexivo");
+    expect(result.data?.modality).toBeUndefined();
+    expect(result.data?.proposal).toBeUndefined();
+    expect(result.data?.articulationDetails).toEqual({});
+  });
+
+  it("rechaza el complexivo en pareja", () => {
+    const result = patProposalSchema.safeParse({ ...complexivo, participationType: "GRUPAL" });
+    expect(result.error?.flatten().fieldErrors.participationType?.[0]).toContain("individual");
+  });
+
+  it("la opción de la carrera sigue exigiendo tema, modalidad y propuesta", () => {
+    const errors = patProposalSchema
+      .safeParse({ approvalOption: "Unidad de Titulación", participationType: "INDIVIDUAL" })
+      .error?.flatten().fieldErrors;
+    expect(errors?.title).toBeDefined();
+    expect(errors?.modality).toBeDefined();
+    expect(errors?.proposal).toBeDefined();
+  });
+});
+
 describe("patProposalSchema V3", () => {
   it("acepta una propuesta TIC de 800 palabras", () => {
     expect(patProposalSchema.safeParse(ticProposal()).success).toBe(true);
@@ -108,7 +135,7 @@ describe("patProposalSchema V3", () => {
   });
 
   it("rechaza opciones de aprobación antiguas", () => {
-    expect(patProposalSchema.safeParse(ticProposal({ approvalOption: "Examen de carácter complexivo" })).success).toBe(false);
+    expect(patProposalSchema.safeParse(ticProposal({ approvalOption: "NA" })).success).toBe(false);
   });
 
   it("omite articulaciones vacías", () => {
@@ -219,9 +246,45 @@ describe("studentSelfSchema", () => {
     expect(studentSelfSchema.safeParse(self).success).toBe(true);
   });
 
+  it("ignora la cédula y los nombres: solo los cambia secretaría", () => {
+    const result = studentSelfSchema.safeParse({ ...self, cedula: "0000000000", name: "Otro", lastname: "Nombre" });
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("cedula");
+    expect(result.data).not.toHaveProperty("name");
+    expect(result.data).not.toHaveProperty("lastname");
+  });
+
   it("el correo personal sigue siendo obligatorio", () => {
     const { personalEmail: _omit, ...rest } = self;
     void _omit;
     expect(studentSelfSchema.safeParse(rest).error?.flatten().fieldErrors.personalEmail).toBeDefined();
+  });
+});
+
+import { studentPersonalSchema } from "@/lib/validation";
+
+describe("studentPersonalSchema (Mis datos)", () => {
+  const data = {
+    birthDate: "2000-05-10",
+    nationality: "Ecuatoriana",
+    maritalStatus: "Soltero/a",
+    province: "Manabí",
+    canton: "Manta",
+    hasNee: "false",
+  };
+
+  it("acepta los datos sin nivel, paralelo ni periodo y los descarta si llegan", () => {
+    const result = studentPersonalSchema.safeParse({ ...data, level: "Octavo", parallel: "A", academicPeriod: "2026-1" });
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("level");
+    expect(result.data).not.toHaveProperty("parallel");
+    expect(result.data).not.toHaveProperty("academicPeriod");
+    expect(result.data?.hasNee).toBe(false);
+  });
+
+  it("sigue pidiendo responder las NEE", () => {
+    const { hasNee: _omit, ...rest } = data;
+    void _omit;
+    expect(studentPersonalSchema.safeParse(rest).error?.flatten().fieldErrors.hasNee).toBeDefined();
   });
 });

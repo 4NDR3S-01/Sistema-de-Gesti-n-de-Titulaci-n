@@ -94,7 +94,7 @@ export async function getNotifications(user: CurrentUser): Promise<AppNotificati
   }
 
   const teamReady = members.every((member) => member.status === "ACCEPTED");
-  if (isEditable(r.status) && teamReady && me && !me.signature && !detail.scan) {
+  if (isEditable(r.status) && teamReady && me && !me.signature && !detail.scans.some((scan) => scan.student_id === me.student_id)) {
     items.push({
       id: "signature",
       title: "Falta tu firma",

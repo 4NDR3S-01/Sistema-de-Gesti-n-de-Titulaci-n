@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FileText, Gavel } from "lucide-react";
+import { Gavel } from "lucide-react";
 import { reviewPatAction } from "@/app/(app)/aprobacion-pat-2/actions";
-import { PatPdfButton } from "@/components/pat-document";
+import { PatPdfButton, PdfViewerButton } from "@/components/pat-document";
 import { MemberDataSummary, MembersList, ProposalSummary, Timeline } from "@/components/pat-parts";
 import { ReviewForm } from "@/components/review-form";
 import { Alert, BackLink, Badge, PageHeader } from "@/components/ui";
@@ -25,9 +25,9 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
   // Los borradores siguen siendo privados de los estudiantes.
   if (!detail || detail.registration.status === "DRAFT") notFound();
 
-  const { registration: r, members, scan } = detail;
+  const { registration: r, members, scans } = detail;
   const accepted = members.filter((member) => member.status === "ACCEPTED");
-  const signatureMode = scan ? "Formato firmado a mano y escaneado" : "Firma digital de cada integrante";
+  const scanOf = (studentId: number) => scans.find((item) => item.student_id === studentId);
 
   return (
     <>
@@ -64,7 +64,9 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
                   // eslint-disable-next-line @next/next/no-img-element -- firma en data URL
                   <img className="member-signature is-large" src={member.signature} alt={`Firma de ${member.name}`} />
                 ) : (
-                  <Badge tone={scan ? "info" : "warning"}>{scan ? "Firma en escaneado" : "Sin firma"}</Badge>
+                  <Badge tone={scanOf(member.student_id) ? "info" : "warning"}>
+                    {scanOf(member.student_id) ? "Firma en su escaneado" : "Sin firma"}
+                  </Badge>
                 )}
               </header>
               <div className="panel-card-body">
@@ -109,17 +111,39 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
             <header className="panel-card-head">
               <h2>Documento</h2>
             </header>
-            <div className="panel-card-body stack" style={{ gap: 12 }}>
-              <p className="text-muted" style={{ fontSize: 14 }}>{signatureMode}.</p>
-              <PatPdfButton
-                registrationId={r.id}
-                className="btn btn-secondary btn-block"
-              />
-              {scan && (
-                <a className="btn btn-ghost btn-block" href={`/api/pat/${r.id}/escaneado`} target="_blank" rel="noreferrer">
-                  <FileText aria-hidden="true" /> Ver escaneado ({scan.file_name})
-                </a>
-              )}
+            <div className="panel-card-body stack" style={{ gap: 14 }}>
+              <p className="text-muted" style={{ fontSize: 14 }}>
+                Cada integrante presenta su propio formato.
+              </p>
+              {accepted.map((member) => {
+                const scan = scanOf(member.student_id);
+                const name = `${member.lastname} ${member.name}`;
+                return (
+                  <div key={member.id} className="member-document">
+                    <div>
+                      <strong>{name}</strong>
+                      <small className="text-muted">
+                        {scan
+                          ? `Subió su formato escaneado (${scan.file_name})`
+                          : member.signature
+                            ? "Firmó en el sistema"
+                            : "Sin firma"}
+                      </small>
+                    </div>
+                    <span className="pdf-actions">
+                      <PatPdfButton registrationId={r.id} studentId={member.student_id} label="Ver formato" className="btn btn-secondary btn-sm" />
+                      {scan && (
+                        <PdfViewerButton
+                          href={`/api/pat/${r.id}/escaneado?integrante=${member.student_id}`}
+                          title={`Escaneado de ${name}`}
+                          label="Ver escaneado"
+                          className="btn btn-ghost btn-sm"
+                        />
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </section>
 
@@ -127,7 +151,7 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
             <header className="panel-card-head">
               <h2>Integrantes</h2>
             </header>
-            <MembersList members={members} signedByScan={Boolean(scan)} />
+            <MembersList members={members} scans={scans} />
           </section>
 
           <section className="panel-card">
