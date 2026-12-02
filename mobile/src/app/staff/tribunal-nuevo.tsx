@@ -8,6 +8,7 @@ import { useForm } from "@/hooks/use-form";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
 import type { Candidate, Tribunal } from "@/lib/types";
+import { showToast } from "@/components/toast";
 
 const checks = [
   ["confirmPresident", "La presidencia corresponde al decano/a o a su delegado/a."],
@@ -49,7 +50,10 @@ export default function NewTribunal() {
                 confirmTutor: values.confirmTutor === "1",
               }),
             );
-            if (ok) router.back();
+            if (ok) {
+              showToast("Tribunal asignado. Los estudiantes recibirán el aviso.");
+              router.back();
+            }
           }}
         />
       }

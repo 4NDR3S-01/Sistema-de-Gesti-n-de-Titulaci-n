@@ -11,6 +11,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/public-sans";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { ToastHost } from "@/components/toast";
 import { UpdateGate } from "@/components/update-gate";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { colors, fonts } from "@/lib/theme";
@@ -63,6 +64,7 @@ function RootStack() {
         <Stack.Screen name="staff/revision/[id]" options={{ headerShown: true, title: "Revisión" }} />
         <Stack.Screen name="staff/tribunal-nuevo" options={{ headerShown: true, title: "Asignar tribunal" }} />
       </Stack>
+      <ToastHost />
     </UpdateGate>
   );
 }

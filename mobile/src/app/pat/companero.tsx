@@ -5,6 +5,7 @@ import { Search, UserPlus, UsersRound } from "lucide-react-native";
 import { Avatar, Banner, Button, Card, EmptyState, Input, Screen, T } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { colors } from "@/lib/theme";
+import { showToast } from "@/components/toast";
 
 type Result = { id: number; name: string; email: string; cedula: string | null };
 
@@ -46,6 +47,7 @@ export default function Teammate() {
     setError("");
     try {
       await api.post("/api/v1/pat/teammate", { studentId: result.id });
+      showToast("Invitación enviada. Tu compañero/a recibirá un aviso.");
       router.back();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "No se pudo enviar la invitación.");

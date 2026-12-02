@@ -10,6 +10,7 @@ import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
 import { proposalPayload, proposalValues } from "@/lib/pat-payload";
 import type { StudentPat } from "@/lib/types";
+import { showToast } from "@/components/toast";
 
 export default function EditProposal() {
   const catalog = useCatalog();
@@ -41,7 +42,10 @@ export default function EditProposal() {
             const ok = await form.submit((values) =>
               api.put("/api/v1/pat/proposal", proposalPayload(values)),
             );
-            if (ok) router.back();
+            if (ok) {
+              showToast("Propuesta guardada.");
+              router.back();
+            }
           }}
         />
       }
