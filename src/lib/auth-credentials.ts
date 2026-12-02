@@ -2,25 +2,37 @@ import "server-only";
 import bcrypt from "bcryptjs";
 import { isAppRole, type AppRole } from "@/lib/auth-roles";
 import { findUserByCedula, findUserByEmail } from "@/lib/data/users";
-import { emailDomain, isInstitutionalEmail, isStudentEmail, parseLoginIdentifier } from "@/lib/institution";
-import { clearSuccessfulLogin, loginIsRateLimited, recordFailedLogin } from "@/lib/login-rate-limit";
+import { emailDomain, isInstitutionalEmail, isStudentEmail, parseLoginIdentifier, type LoginIdentifier } from "@/lib/institution";
+import { clearSuccessfulLogin, getLoginRateLimitStatus, loginAccountKey, recordFailedLogin } from "@/lib/login-rate-limit";
 
-export type VerifiedUser = { id: number; email: string; name: string; lastname: string; role: AppRole };
+export type VerifiedUser = { id: number; email: string; name: string; lastname: string; role: AppRole; tokenVersion: number };
 export type LoginAudience = "student" | "staff";
 
 export const isLoginAudience = (value: unknown): value is LoginAudience => value === "student" || value === "staff";
 
 /** En desarrollo, explica en la consola del servidor por qué se rechazó un login. */
-function logRejected(who: string, reason: string) {
-  if (process.env.NODE_ENV === "development") console.warn(`[login] ${who}: ${reason}`);
+function logRejected(reason: string) {
+  if (process.env.NODE_ENV === "development") console.warn(`[login] ${reason}`);
 }
 
-/**
- * Verifica correo institucional completo o cédula más contraseña.
- * La usan el inicio de sesión web (Auth.js) y la API de la app móvil, con las mismas reglas:
- * - límite de intentos fallidos por identificador e IP (src/lib/login-rate-limit.ts);
- * - la pestaña elegida (estudiante o personal) debe corresponder al dominio y al rol de la cuenta.
- */
+function findLoginUser(identifier: LoginIdentifier | null) {
+  if (!identifier) return null;
+  if (identifier.kind === "cedula") return findUserByCedula(identifier.value);
+  if (isInstitutionalEmail(identifier.value)) return findUserByEmail(identifier.value);
+  return null;
+}
+
+function throttleKey(raw: string, identifier: LoginIdentifier | null, accountId?: number): string {
+  return loginAccountKey(accountId, identifier?.value ?? raw.trim().toLowerCase().slice(0, 256));
+}
+
+export async function getCredentialLoginStatus(raw: string, request: Request) {
+  const identifier = parseLoginIdentifier(raw);
+  const user = await findLoginUser(identifier);
+  return getLoginRateLimitStatus(throttleKey(raw, identifier, user?.id), request);
+}
+
+/** Verificación compartida por la web y la API móvil. */
 export async function verifyCredentials(
   rawIdentifier: unknown,
   rawPassword: unknown,
@@ -28,22 +40,22 @@ export async function verifyCredentials(
   request: Request,
 ): Promise<VerifiedUser | null> {
   if (process.env.PASSWORD_AUTH_ENABLED !== "true") {
-    logRejected("-", "PASSWORD_AUTH_ENABLED no está en true");
+    logRejected("PASSWORD_AUTH_ENABLED no está en true");
     return null;
   }
   const identifierText = typeof rawIdentifier === "string" ? rawIdentifier : "";
   const password = typeof rawPassword === "string" ? rawPassword : "";
   const identifier = parseLoginIdentifier(identifierText);
-  // Clave estable para contabilizar fallos (el módulo la guarda con hash, nunca en claro).
-  const throttleId = identifierText.trim().toLowerCase().slice(0, 256);
+  const user = await findLoginUser(identifier);
+  const accountKey = throttleKey(identifierText, identifier, user?.id);
 
-  if (loginIsRateLimited(throttleId, request)) {
-    logRejected(throttleId, "demasiados intentos fallidos; bloqueado temporalmente");
+  if ((await getLoginRateLimitStatus(accountKey, request)).blocked) {
+    logRejected("demasiados intentos fallidos; bloqueado temporalmente");
     return null;
   }
-  const reject = (reason: string) => {
-    recordFailedLogin(throttleId, request);
-    logRejected(throttleId || "-", reason);
+  const reject = async (reason: string) => {
+    await recordFailedLogin(accountKey, request);
+    logRejected(reason);
     return null;
   };
 
@@ -62,7 +74,6 @@ export async function verifyCredentials(
     return reject("el personal ingresa con su correo @uleam.edu.ec");
   }
 
-  const user = identifier.kind === "cedula" ? await findUserByCedula(loginValue) : await findUserByEmail(loginValue);
   if (!user) return reject("no existe");
   if (!user.is_active || !isAppRole(user.role)) return reject("cuenta desactivada o rol sin acceso");
   if (audience === "student" && user.role !== "STUDENT") return reject("la cuenta no es de estudiante");
@@ -74,6 +85,7 @@ export async function verifyCredentials(
     return reject("contraseña incorrecta");
   }
 
-  clearSuccessfulLogin(throttleId);
-  return { id: user.id, email: user.email, name: user.name, lastname: user.lastname, role: user.role };
+  await clearSuccessfulLogin(accountKey);
+  if ((await getLoginRateLimitStatus(accountKey, request)).blocked) return null;
+  return { id: user.id, email: user.email, name: user.name, lastname: user.lastname, role: user.role, tokenVersion: user.token_version };
 }

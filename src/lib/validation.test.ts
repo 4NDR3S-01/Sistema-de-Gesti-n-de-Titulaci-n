@@ -16,28 +16,34 @@ describe("isValidCedula", () => {
 });
 
 describe("passwordChangeSchema", () => {
-  const base = { currentPassword: "anterior1", newPassword: "nueva2024", confirmPassword: "nueva2024" };
+  const base = { currentPassword: "anterior1", newPassword: "Nueva2024!", confirmPassword: "Nueva2024!" };
 
   it("acepta un cambio válido", () => {
     expect(passwordChangeSchema.safeParse(base).success).toBe(true);
+    const maxLength = `Aa1!${"á".repeat(10)}🙂`;
+    expect(passwordChangeSchema.safeParse({ ...base, newPassword: maxLength, confirmPassword: maxLength }).success).toBe(true);
   });
 
-  it("exige letras y números", () => {
-    const result = passwordChangeSchema.safeParse({
-      ...base,
-      newPassword: "solamenteletras",
-      confirmPassword: "solamenteletras",
-    });
+  it.each([
+    ["Aa1!", "Al menos 8 caracteres"],
+    ["nueva2024!", "Una letra mayúscula"],
+    ["NUEVA2024!", "Una letra minúscula"],
+    ["NuevaClave!", "Un número"],
+    ["Nueva2024", "Un símbolo"],
+    [`Aa1!${"á".repeat(12)}`, "Máximo 15 caracteres"],
+  ])("rechaza %s con el mensaje correspondiente", (password, message) => {
+    const result = passwordChangeSchema.safeParse({ ...base, newPassword: password, confirmPassword: password });
     expect(result.success).toBe(false);
+    expect(result.error?.flatten().fieldErrors.newPassword?.[0]).toContain(message);
   });
 
   it("exige que la confirmación coincida y que sea distinta de la actual", () => {
     expect(passwordChangeSchema.safeParse({ ...base, confirmPassword: "otra2024" }).success).toBe(false);
     expect(
       passwordChangeSchema.safeParse({
-        currentPassword: "igual2024",
-        newPassword: "igual2024",
-        confirmPassword: "igual2024",
+        currentPassword: "Igual2024!",
+        newPassword: "Igual2024!",
+        confirmPassword: "Igual2024!",
       }).success,
     ).toBe(false);
   });
