@@ -24,7 +24,7 @@ async function call(token, method, path, body, raw) {
   const response = await fetch(BASE + path, { method, headers, body: payload });
   const type = response.headers.get("content-type") ?? "";
   const data = type.includes("json") ? await response.json() : await response.arrayBuffer();
-  return { status: response.status, data, type };
+  return { status: response.status, data, type, disposition: response.headers.get("content-disposition") ?? "" };
 }
 
 const login = async (identifier, audience) => {
@@ -138,6 +138,26 @@ check("registro listo para enviar", juanPat.data.canSubmit === true, JSON.string
 const pdf = await call(juan, "GET", `/api/pat/${id}/pdf`);
 check("descargar PDF del formato", pdf.status === 200 && pdf.type.includes("pdf") && pdf.data.byteLength > 20000, `${pdf.status} ${pdf.type}`);
 check("otro estudiante no puede ver el PDF", (await call(null, "GET", `/api/pat/${id}/pdf`)).status >= 400);
+
+// ---------------------------------------------------------------- Un formato por estudiante y privacidad
+const text = (r) => Buffer.from(r.data).toString("latin1");
+const juanId = juanPat.data.members.find((m) => m.role === "LEADER").student_id;
+const anaId = juanPat.data.members.find((m) => m.role === "MEMBER").student_id;
+check("el PDF se muestra en el navegador por defecto", pdf.disposition.startsWith("inline"), pdf.disposition);
+const download = await call(juan, "GET", `/api/pat/${id}/pdf?descargar=1`);
+check("con ?descargar=1 se descarga", download.disposition.startsWith("attachment"), download.disposition);
+check("la copia de Juan lleva solo sus datos", text(pdf).includes("(1710034065)") && !text(pdf).includes("(1311111114)"));
+const anaCopy = await call(ana, "GET", `/api/pat/${id}/pdf`);
+check("Ana recibe su propia copia", anaCopy.status === 200 && text(anaCopy).includes("(1311111114)") && !text(anaCopy).includes("(1710034065)"));
+check("Ana no puede pedir la copia de Juan", (await call(ana, "GET", `/api/pat/${id}/pdf?integrante=${juanId}`)).status === 403);
+const anaView = await call(ana, "GET", "/api/v1/pat");
+const juanSeenByAna = anaView.data.members?.find((m) => m.student_id === juanId);
+check(
+  "Ana no ve la cédula, la firma ni los datos de Juan",
+  juanSeenByAna && !("cedula" in juanSeenByAna) && !("signature" in juanSeenByAna) && !("extra_data" in juanSeenByAna) && juanSeenByAna.signed === true,
+  JSON.stringify(juanSeenByAna).slice(0, 200),
+);
+check("Ana sí ve su propia firma", Boolean(anaView.data.members?.find((m) => m.student_id === anaId)?.signature));
 r = await call(ana, "POST", "/api/v1/pat/submit");
 check("solo quien creó el registro lo envía", r.status === 403, `${r.status}`);
 r = await call(juan, "POST", "/api/v1/pat/submit");
@@ -153,6 +173,8 @@ check("el PDF enviado no cambia al editar Mis datos", sent.includes("(Manta)") &
 let inbox = await call(sec, "GET", "/api/v1/registrations");
 const listed = JSON.stringify(inbox.data).includes(`"id":${id}`);
 check("secretaría ve el registro pendiente", inbox.status === 200 && listed, JSON.stringify(inbox.data).slice(0, 200));
+const secAna = await call(sec, "GET", `/api/pat/${id}/pdf?integrante=${anaId}`);
+check("secretaría abre la copia de cada integrante", secAna.status === 200 && text(secAna).includes("(1311111114)"), `${secAna.status}`);
 r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "RETURNED", observations: "corto" });
 check("devolver exige observaciones claras", r.status === 422, `${r.status}`);
 r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "RETURNED", observations: "Ajustar el título: debe ser una oración enunciativa." });

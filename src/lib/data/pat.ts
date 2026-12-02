@@ -58,6 +58,9 @@ export type PatMember = {
   signature: string | null;
   signature_method: "DRAW" | "PHOTO" | null;
   signed_at: Date | null;
+  /** Cuándo se envió la invitación y cuándo la respondió. */
+  invited_at: Date;
+  responded_at: Date | null;
   name: string;
   lastname: string;
   email: string;
@@ -114,6 +117,8 @@ export type PatEvent = {
 };
 
 export type PatScanMeta = {
+  /** Integrante dueño del escaneado: cada uno presenta su propio formato. */
+  student_id: number;
   file_name: string;
   size_bytes: number;
   uploaded_at: Date;
@@ -123,7 +128,8 @@ export type PatScanMeta = {
 export type PatDetail = {
   registration: PatRegistration;
   members: PatMember[];
-  scan: PatScanMeta | null;
+  /** Escaneados firmados, uno por integrante como máximo. */
+  scans: PatScanMeta[];
   events: PatEvent[];
   requirements: Requirement[];
 };
@@ -152,7 +158,7 @@ const registrationSelect = `
 
 const memberSelect = `
   SELECT m.id, m.registration_id, m.student_id, u.id AS user_id, m.role, m.status, m.extra_data,
-         m.signature, m.signature_method, m.signed_at,
+         m.signature, m.signature_method, m.signed_at, m.created_at AS invited_at, m.responded_at,
          u.name, u.lastname, u.email, s.cedula, s.sex, s.personal_email, s.phone, s.landline, s.semester,
          c.name AS career, f.name AS faculty, c.approval_option AS career_approval_option,
          s.address, s.personal_data, s.parallel, s.academic_period
@@ -187,7 +193,7 @@ export async function getPatDetail(registrationId: number): Promise<PatDetail | 
       [registrationId],
     ),
     query<PatScanMeta>(
-      `SELECT sc.file_name, sc.size_bytes, sc.uploaded_at, u.name || ' ' || u.lastname AS uploader_name
+      `SELECT sc.student_id, sc.file_name, sc.size_bytes, sc.uploaded_at, u.name || ' ' || u.lastname AS uploader_name
        FROM pat_scans sc LEFT JOIN users u ON u.id = sc.uploaded_by
        WHERE sc.registration_id = $1`,
       [registrationId],
@@ -205,17 +211,17 @@ export async function getPatDetail(registrationId: number): Promise<PatDetail | 
   const members = rawMembers.map((member) => effectiveMember(member, registration.status));
   const requirements = submissionRequirements({
     participationType: registration.participation_type,
-    hasScan: scans.length > 0,
     proposal: registration,
     members: members.map((member) => ({
       name: `${member.name} ${member.lastname}`,
       status: member.status,
       extra_data: member.extra_data,
       signed: Boolean(member.signature),
+      scanned: scans.some((scan) => scan.student_id === member.student_id),
     })),
   });
 
-  return { registration, members, scan: scans[0] ?? null, events, requirements };
+  return { registration, members, scans, events, requirements };
 }
 
 /** Registro activo del estudiante (como autor, integrante o invitado). */
@@ -328,10 +334,11 @@ export async function searchTeammates(
 
 export async function getScanFile(
   registrationId: number,
+  studentId: number,
 ): Promise<{ file_name: string; content: Buffer } | null> {
   const [row] = await query<{ file_name: string; content: Buffer }>(
-    "SELECT file_name, content FROM pat_scans WHERE registration_id = $1",
-    [registrationId],
+    "SELECT file_name, content FROM pat_scans WHERE registration_id = $1 AND student_id = $2",
+    [registrationId, studentId],
   );
   return row ?? null;
 }
@@ -484,7 +491,10 @@ export async function personalDataChanged(studentId: number, actorId: number): P
       "UPDATE pat_members SET signature = NULL, signature_method = NULL, signed_at = NULL WHERE registration_id = $1 AND student_id = $2",
       [row.registration_id, studentId],
     );
-    const scan = await client.query("DELETE FROM pat_scans WHERE registration_id = $1", [row.registration_id]);
+    const scan = await client.query("DELETE FROM pat_scans WHERE registration_id = $1 AND student_id = $2", [
+      row.registration_id,
+      studentId,
+    ]);
     if (row.signed || scan.rowCount) await logEvent(client, row.registration_id, actorId, "SIGNATURES_RESET");
     await logEvent(client, row.registration_id, actorId, "DATA_UPDATED");
   });
@@ -636,6 +646,7 @@ export async function removeSignature(
 
 export async function saveScan(
   registrationId: number,
+  studentId: number,
   actorId: number,
   fileName: string,
   content: Buffer,
@@ -643,23 +654,26 @@ export async function saveScan(
   return withTransaction(async (client) => {
     if (!(await lockEditable(client, registrationId))) return false;
     await client.query(
-      `INSERT INTO pat_scans (registration_id, file_name, size_bytes, content, uploaded_by)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (registration_id) DO UPDATE
+      `INSERT INTO pat_scans (registration_id, file_name, size_bytes, content, uploaded_by, student_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (registration_id, student_id) DO UPDATE
          SET file_name = EXCLUDED.file_name, size_bytes = EXCLUDED.size_bytes,
              content = EXCLUDED.content, uploaded_by = EXCLUDED.uploaded_by,
              uploaded_at = CURRENT_TIMESTAMP`,
-      [registrationId, fileName.slice(0, 255), content.length, content, actorId],
+      [registrationId, fileName.slice(0, 255), content.length, content, actorId, studentId],
     );
     await logEvent(client, registrationId, actorId, "SCAN_UPLOADED", fileName.slice(0, 255));
     return true;
   });
 }
 
-export async function deleteScan(registrationId: number, actorId: number): Promise<boolean> {
+export async function deleteScan(registrationId: number, studentId: number, actorId: number): Promise<boolean> {
   return withTransaction(async (client) => {
     if (!(await lockEditable(client, registrationId))) return false;
-    const removed = await client.query("DELETE FROM pat_scans WHERE registration_id = $1", [registrationId]);
+    const removed = await client.query("DELETE FROM pat_scans WHERE registration_id = $1 AND student_id = $2", [
+      registrationId,
+      studentId,
+    ]);
     if (removed.rowCount) await logEvent(client, registrationId, actorId, "SCAN_REMOVED");
     return true;
   });
@@ -683,17 +697,20 @@ export async function submitRegistration(
     );
     // Datos vigentes del perfil: el registro aún se puede editar.
     const current = raw.map((member) => effectiveMember(member, row.status));
+    const { rows: scanned } = await client.query<{ student_id: number }>(
+      "SELECT student_id FROM pat_scans WHERE registration_id = $1",
+      [registrationId],
+    );
     const members = current.map((member) => ({
       name: `${member.name} ${member.lastname}`,
       status: member.status,
       extra_data: member.extra_data,
       signed: Boolean(member.signature),
+      scanned: scanned.some((scan) => scan.student_id === member.student_id),
     }));
-    const scan = await client.query("SELECT 1 FROM pat_scans WHERE registration_id = $1", [registrationId]);
     const requirements = submissionRequirements({
       participationType: row.participation_type as "INDIVIDUAL" | "GRUPAL",
       members,
-      hasScan: Boolean(scan.rowCount),
       proposal: row,
     });
     if (!canSubmit(requirements)) {

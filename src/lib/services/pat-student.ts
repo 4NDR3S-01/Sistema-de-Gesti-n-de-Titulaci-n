@@ -207,7 +207,7 @@ export async function unsign(user: CurrentUser): Promise<ServiceResult> {
 export async function uploadScan(user: CurrentUser, fileName: string, content: Buffer): Promise<ServiceResult> {
   const ctx = await context(user);
   if (!ctx.ok) return ctx;
-  const { membership } = ctx.data;
+  const { membership, student } = ctx.data;
   if (!membership || membership.status !== "ACCEPTED") {
     return failure(403, "not_member", "No eres integrante de este registro.");
   }
@@ -216,15 +216,18 @@ export async function uploadScan(user: CurrentUser, fileName: string, content: B
     return invalid({ scan: ["El archivo supera 5 MB. Escanéalo con menor resolución."] });
   }
   if (!content.subarray(0, 5).equals(Buffer.from("%PDF-"))) return invalid({ scan: ["El archivo debe ser un PDF."] });
-  return (await saveScan(membership.registration_id, user.id, fileName || "formato.pdf", content)) ? success() : NOT_EDITABLE;
+  // Cada integrante sube su propio formato firmado.
+  return (await saveScan(membership.registration_id, student.id, user.id, fileName || "formato.pdf", content))
+    ? success()
+    : NOT_EDITABLE;
 }
 
 export async function removeScan(user: CurrentUser): Promise<ServiceResult> {
   const ctx = await context(user);
   if (!ctx.ok) return ctx;
-  const { membership } = ctx.data;
+  const { membership, student } = ctx.data;
   if (!membership) return failure(404, "no_registration", "No tienes un registro PAT 2.");
-  return (await deleteScan(membership.registration_id, user.id)) ? success() : NOT_EDITABLE;
+  return (await deleteScan(membership.registration_id, student.id, user.id)) ? success() : NOT_EDITABLE;
 }
 
 export async function submit(user: CurrentUser): Promise<ServiceResult> {

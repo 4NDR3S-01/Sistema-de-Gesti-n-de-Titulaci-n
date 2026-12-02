@@ -53,6 +53,8 @@ type MemberLike = {
   status: MemberStatus;
   extra_data: PatExtraData;
   signed: boolean;
+  /** Subió su propio formato firmado y escaneado. */
+  scanned?: boolean;
 };
 
 export type Requirement = { key: string; label: string; done: boolean };
@@ -64,7 +66,6 @@ export type Requirement = { key: string; label: string; done: boolean };
 export function submissionRequirements(input: {
   participationType: "INDIVIDUAL" | "GRUPAL";
   members: MemberLike[];
-  hasScan: boolean;
   proposal: ProposalLike;
 }): Requirement[] {
   const active = input.members.filter((member) => member.status !== "DECLINED");
@@ -99,15 +100,12 @@ export function submissionRequirements(input: {
     });
   }
 
-  const unsigned = active.filter((member) => !member.signed).map((member) => member.name);
+  // Cada integrante firma en el sistema o sube su propio formato escaneado.
+  const unsigned = active.filter((member) => !member.signed && !member.scanned).map((member) => member.name);
   requirements.push({
     key: "signatures",
-    label: input.hasScan
-      ? "Formato firmado y escaneado subido"
-      : unsigned.length
-        ? `Firma pendiente: ${unsigned.join(", ")}`
-        : "Firmas de todos los integrantes",
-    done: input.hasScan || (unsigned.length === 0 && active.length > 0),
+    label: unsigned.length ? `Firma pendiente: ${unsigned.join(", ")}` : "Firmas de todos los integrantes",
+    done: unsigned.length === 0 && active.length > 0,
   });
 
   return requirements;

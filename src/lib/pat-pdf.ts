@@ -659,7 +659,7 @@ class PatPdf {
 
     const answerH = 8.1;
     // En pareja, cada copia nombra al otro integrante, como pide el formato.
-    const partner = this.data.members.find((m) => m !== member)?.fullName;
+    const partner = member.partnerName ?? this.data.members.find((m) => m !== member)?.fullName;
     const answer =
       this.data.participationType === "GRUPAL" ? (partner ? `Grupal con ${partner}` : "Grupal") : "Individual";
     doc.rect(MARGIN, this.y, CONTENT_W, answerH);
