@@ -185,6 +185,8 @@ export type PatDetail = {
 
 export type Catalog = {
   approvalOptions: string[];
+  /** Docentes del catálogo (versiones anteriores del servidor no lo envían). */
+  teachers?: { name: string; title: string | null }[];
   modalities: string[];
   articulations: { value: string; label: string }[];
   researchLines: string[];

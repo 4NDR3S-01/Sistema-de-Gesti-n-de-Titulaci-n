@@ -6,7 +6,8 @@ import { createTribunalAction, deleteTribunalAction } from "@/app/(app)/tribunal
 import { ConfirmButton } from "@/components/form-controls";
 import { TribunalForm } from "@/components/tribunal-form";
 import { EmptyState, PageHeader, searchParam } from "@/components/ui";
-import { listApprovedWithoutTribunal, listTribunals, listTribunalTeachers } from "@/lib/data/tribunals";
+import { listTeachers } from "@/lib/data/teachers";
+import { listApprovedWithoutTribunal, listTribunals } from "@/lib/data/tribunals";
 import { longDate } from "@/lib/labels";
 import { requireUser } from "@/lib/current-user";
 import { staffRoles } from "@/lib/auth-roles";
@@ -24,49 +25,33 @@ export default async function TribunalPage(props: PageProps<"/tribunales">) {
   const params = await props.searchParams;
   const ok = searchParam(params.ok);
   const preselected = Number(searchParam(params.registro)) || undefined;
-  const [candidates, tribunals, teachers] = await Promise.all([listApprovedWithoutTribunal(), listTribunals(), listTribunalTeachers()]);
+  // Pestañas: lo más consultado (las defensas programadas) se ve primero, sin desplazarse.
+  const view = searchParam(params.vista) === "asignar" || preselected ? "asignar" : "programadas";
+  const search = (searchParam(params.q) ?? "").trim();
+  const [candidates, tribunals, teachers] = await Promise.all([listApprovedWithoutTribunal(), listTribunals(), listTeachers({ onlyActive: true })]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date());
-
-  return (
-    <div className="stack">
-      <PageHeader
-        eyebrow="Secretaría"
-        title="Tribunales de defensa"
-        description="Asigna el tribunal y la convocatoria de los estudiantes con tema aprobado."
-      />
-
-      <FlashToast message={ok ? flashMessages[ok] : undefined} />
-
-      {candidates.length === 0 ? (
-        <section className="panel-card">
-          <EmptyState icon={Gavel} title="No hay temas esperando tribunal">
-            Cuando apruebes un registro PAT 2 podrás asignar aquí su tribunal.{" "}
-            <Link href="/aprobacion-pat-2">Ir a la bandeja de aprobación</Link>.
-          </EmptyState>
-        </section>
+  const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const matching = search
+    ? tribunals.filter((row) =>
+        normalize([row.student_name, row.title, row.place, row.tutor, row.president, row.member_one, row.member_two].join(" ")).includes(normalize(search)),
+      )
+    : tribunals;
+  const upcoming = matching.filter((row) => row.defense_date >= today).sort((a, b) => a.defense_date.localeCompare(b.defense_date) || a.defense_time.localeCompare(b.defense_time));
+  const past = matching.filter((row) => row.defense_date < today);
+  const renderTable = (rows: typeof tribunals, id: string, heading: string, empty: string) => (
+    <section className="panel-card" aria-labelledby={`${id}-title`}>
+      <header className="panel-card-head">
+        <h2 id={`${id}-title`}>{heading}</h2>
+        <span className="text-muted tabular" style={{ fontSize: 13 }}>
+          {rows.length}
+        </span>
+      </header>
+      {rows.length === 0 ? (
+        <EmptyState icon={CalendarDays} title="Sin defensas">
+          {empty}
+        </EmptyState>
       ) : (
-        <TribunalForm
-          action={createTribunalAction}
-          candidates={candidates}
-          preselected={preselected}
-          minDate={today}
-          teachers={teachers}
-        />
-      )}
-
-      <section className="panel-card" aria-labelledby="assigned-title">
-        <header className="panel-card-head">
-          <h2 id="assigned-title">Convocatorias registradas</h2>
-          <span className="text-muted tabular" style={{ fontSize: 13 }}>
-            {tribunals.length}
-          </span>
-        </header>
-        {tribunals.length === 0 ? (
-          <EmptyState icon={CalendarDays} title="Sin convocatorias">
-            Las defensas que programes aparecerán aquí ordenadas por fecha.
-          </EmptyState>
-        ) : (
-          <div className="table-wrap">
+        <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
@@ -79,7 +64,7 @@ export default async function TribunalPage(props: PageProps<"/tribunales">) {
                 </tr>
               </thead>
               <tbody>
-                {tribunals.map((row) => (
+                {rows.map((row) => (
                   <tr key={row.id}>
                     <td data-label="Estudiante" className="cell-title">
                       <strong style={{ fontWeight: 600 }}>{row.student_name}</strong>
@@ -115,8 +100,69 @@ export default async function TribunalPage(props: PageProps<"/tribunales">) {
               </tbody>
             </table>
           </div>
+      )}
+    </section>
+  );
+
+  return (
+    <div className="stack">
+      <PageHeader
+        eyebrow="Secretaría"
+        title="Tribunales de defensa"
+        description="Asigna el tribunal y la convocatoria de los estudiantes con tema aprobado."
+      />
+
+      <FlashToast message={ok ? flashMessages[ok] : undefined} />
+
+      <nav className="tabs" aria-label="Secciones de tribunales">
+        <Link href="/tribunales" aria-current={view === "programadas" ? "page" : undefined}>
+          Defensas programadas <span className="tab-count">{upcoming.length}</span>
+        </Link>
+        <Link href="/tribunales?vista=asignar" aria-current={view === "asignar" ? "page" : undefined}>
+          Asignar tribunal <span className="tab-count">{candidates.length}</span>
+        </Link>
+      </nav>
+
+      {view === "asignar" ? (
+        <>
+      {candidates.length === 0 ? (
+          <section className="panel-card">
+            <EmptyState icon={Gavel} title="No hay temas esperando tribunal">
+              Cuando apruebes un registro PAT 2 podrás asignar aquí su tribunal.{" "}
+              <Link href="/aprobacion-pat-2">Ir a la bandeja de aprobación</Link>.
+            </EmptyState>
+          </section>
+        ) : (
+          <TribunalForm
+            action={createTribunalAction}
+            candidates={candidates}
+            preselected={preselected}
+            minDate={today}
+            teachers={teachers}
+          />
         )}
-      </section>
+  
+          </>
+      ) : (
+        <>
+          <form className="search-row" role="search">
+            <label className="sr-only" htmlFor="tribunal-q">
+              Buscar defensa
+            </label>
+            <input id="tribunal-q" name="q" type="search" defaultValue={search} placeholder="Busca por estudiante, tema, lugar o docente" />
+            <button className="btn btn-secondary" type="submit">
+              Buscar
+            </button>
+            {search ? (
+              <Link className="btn btn-ghost" href="/tribunales">
+                Limpiar
+              </Link>
+            ) : null}
+          </form>
+          {renderTable(upcoming, "upcoming", "Próximas defensas", search ? "Ninguna defensa próxima coincide con la búsqueda." : "No hay defensas próximas. Asígnalas en la pestaña «Asignar tribunal».")}
+          {past.length ? renderTable(past, "past", "Defensas ya realizadas", "") : null}
+        </>
+      )}
     </div>
   );
 }

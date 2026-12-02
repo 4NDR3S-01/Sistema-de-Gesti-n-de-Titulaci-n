@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ChevronRight, GraduationCap, NotebookPen, Save, Users, User } from "lucide-react";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
+import { SearchSelect } from "@/components/search-select";
+
+type TeacherOption = { name: string; title: string | null };
 import { initialFormState, type FormState } from "@/lib/form-state";
 import {
   ageFrom,
@@ -274,13 +277,18 @@ function ProposalFields({
   errors,
   warnGroupChange,
   approvalOptions,
+  teachers,
 }: {
   value: (name: string) => string;
   errors: Errors;
   warnGroupChange?: boolean;
   /** Opciones que ofrece la carrera del estudiante. */
   approvalOptions: string[];
+  /** Catálogo de docentes activos (el tutor/a se elige de aquí). */
+  teachers: TeacherOption[];
 }) {
+  const [tutor, setTutor] = useState(value("requestedTutor"));
+  const tutorTitle = teachers.find((teacher) => teacher.name === tutor)?.title ?? "";
   const [participation, setParticipation] = useState(value("participationType") || "INDIVIDUAL");
   // Un registro con una opción que su carrera ya no ofrece debe elegir una vigente.
   const saved = value("approvalOption");
@@ -490,17 +498,23 @@ function ProposalFields({
         )}
       </div>
 
-      <Field label="Tutor/a solicitado/a" name="requestedTutor" error={errors.requestedTutor} hint="Nombres y apellidos. Opcional.">
-        <input id="requestedTutor" name="requestedTutor" defaultValue={value("requestedTutor")} maxLength={150} placeholder="Ej. Ing. Ana Pérez" />
+      <Field label="Tutor/a solicitado/a" name="requestedTutor" error={errors.requestedTutor} hint="Opcional. Elige al docente del catálogo; su título se completa solo.">
+        <SearchSelect
+          id="requestedTutor"
+          name="requestedTutor"
+          options={teachers.map((teacher) => ({ value: teacher.name, label: teacher.name, detail: teacher.title }))}
+          value={tutor}
+          onChange={(option) => setTutor(option?.value ?? "")}
+          placeholder="Busca al docente por nombre o título"
+          emptyText="Ningún docente coincide. Si no está, pídele a secretaría que lo agregue."
+          invalid={Boolean(errors.requestedTutor?.length)}
+        />
       </Field>
-      <Field
-        label="Título del docente"
-        name="requestedTutorTitle"
-        error={errors.requestedTutorTitle}
-        hint="Debe guardar relación con tu tema. Puedes consultarlo en la web de la Senescyt."
-      >
-        <input id="requestedTutorTitle" name="requestedTutorTitle" defaultValue={value("requestedTutorTitle")} maxLength={200} placeholder="Ej. Magíster en Ingeniería de Software" />
-      </Field>
+      <div className="field">
+        <span className="field-label">Título del docente</span>
+        <p className={`readonly-value${tutorTitle ? "" : " is-empty"}`}>{tutorTitle || "Se completa al elegir el tutor/a"}</p>
+        <span className="field-hint">Debe guardar relación con tu tema.</span>
+      </div>
         </>
       )}
     </div>
@@ -510,7 +524,7 @@ function ProposalFields({
 /* --------------------------------------------------------------- Formularios */
 
 /** Primer paso: crea el borrador con la propuesta y los datos de quien lo inicia. */
-export function PatCreateForm({ action, approvalOptions }: { action: Action; approvalOptions: string[] }) {
+export function PatCreateForm({ action, approvalOptions, teachers }: { action: Action; approvalOptions: string[]; teachers: TeacherOption[] }) {
   const { state, formAction, value, errors } = useFormValues(action, {});
   return (
     <form className="form-card" action={formAction} key={state.submittedAt} noValidate>
@@ -520,7 +534,7 @@ export function PatCreateForm({ action, approvalOptions }: { action: Action; app
           Opción de aprobación, tema y propuesta del formato V3. Si trabajas en pareja, tu compañero/a verá esta misma propuesta.
           Tus datos informativos se toman de <Link href="/perfil">Mis datos</Link>.
         </GroupIntro>
-        <ProposalFields value={value} errors={errors} approvalOptions={approvalOptions} />
+        <ProposalFields value={value} errors={errors} approvalOptions={approvalOptions} teachers={teachers} />
       </fieldset>
       <p className="form-note">
         Se guarda como borrador: aún no llega a secretaría. Después agregarás integrantes (si aplica) y firmarás.
@@ -543,12 +557,14 @@ export function PatProposalForm({
   hasTeammate,
   signed,
   approvalOptions,
+  teachers,
 }: {
   action: Action;
   initial: Values;
   hasTeammate: boolean;
   signed: boolean;
   approvalOptions: string[];
+  teachers: TeacherOption[];
 }) {
   const { state, formAction, value, errors } = useFormValues(action, initial);
   return (
@@ -561,7 +577,7 @@ export function PatProposalForm({
       )}
       <fieldset className="form-group">
         <GroupIntro title="Propuesta">Lo que cambies aquí lo verán todos los integrantes.</GroupIntro>
-        <ProposalFields value={value} errors={errors} warnGroupChange={hasTeammate} approvalOptions={approvalOptions} />
+        <ProposalFields value={value} errors={errors} warnGroupChange={hasTeammate} approvalOptions={approvalOptions} teachers={teachers} />
       </fieldset>
       <div className="form-actions">
         <Link className="btn btn-ghost" href="/registro-pat-2">

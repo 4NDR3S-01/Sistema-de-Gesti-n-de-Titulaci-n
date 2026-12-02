@@ -7,6 +7,8 @@ import { getStudentByUserId, updateStudentSelf } from "@/lib/data/students";
 import { createTribunal, deleteTribunal } from "@/lib/data/tribunals";
 import { changeOwnPassword } from "@/lib/data/users";
 import { notify } from "@/lib/notify";
+import { listTeachers } from "@/lib/data/teachers";
+import { findTeacher } from "@/lib/teacher-rules";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
 import { passwordChangeSchema, patReviewSchema, studentSelfSchema, tribunalSchema } from "@/lib/validation";
 
@@ -41,6 +43,14 @@ export async function assignTribunal(user: CurrentUser, input: Record<string, un
   );
   const parsed = tribunalSchema.safeParse(normalized);
   if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
+  // Los docentes se eligen del catálogo: se guardan con su nombre oficial.
+  const catalog = await listTeachers({ onlyActive: true });
+  const fields = ["tutor", "president", "memberOne", "memberTwo"] as const;
+  const unknown = Object.fromEntries(
+    fields.filter((field) => !findTeacher(catalog, parsed.data[field])).map((field) => [field, ["Elige un docente del catálogo."]]),
+  );
+  if (Object.keys(unknown).length) return invalid(unknown);
+  for (const field of fields) parsed.data[field] = findTeacher(catalog, parsed.data[field])!.name;
   try {
     if (!(await createTribunal(parsed.data, user.id))) {
       return invalid({ registrationId: ["El tema de este estudiante no está aprobado."] });

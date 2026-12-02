@@ -4821,3 +4821,152 @@ select {
     justify-content: center;
   }
 }
+
+/* ------------------------------------------------------------- Docentes */
+.teacher-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.teacher-form-action {
+  display: flex;
+}
+@media (max-width: 720px) {
+  .teacher-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teacher-form-action .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ------------------------------------------------- Campo de búsqueda con lista */
+.search-select {
+  position: relative;
+}
+.search-select-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-select-control > input[role="combobox"] {
+  width: 100%;
+  padding-left: 38px;
+  padding-right: 38px;
+}
+.search-select-icon {
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-select-control > .search-select-icon:first-child {
+  left: 12px;
+}
+.search-select-control > .search-select-icon:last-child {
+  right: 12px;
+}
+.search-select-clear {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.search-select-clear:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.search-select-clear svg {
+  width: 16px;
+  height: 16px;
+}
+.search-select.is-invalid input[role="combobox"] {
+  border-color: var(--danger);
+}
+.search-select-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: 0 14px 34px rgb(4 31 51 / 0.14);
+}
+.search-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.search-select-option span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.search-select-option strong {
+  font-weight: 600;
+  font-size: 14px;
+}
+.search-select-option small {
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.search-select-option.is-active {
+  background: var(--uleam-50);
+}
+.search-select-option svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--uleam);
+}
+.search-select-empty {
+  padding: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.readonly-value {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--sunken);
+  color: var(--ink);
+  font-size: 15px;
+  min-height: 42px;
+}
+.readonly-value.is-empty {
+  color: var(--muted);
+}
+
+.search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.search-row > input {
+  flex: 1 1 260px;
+  min-width: 0;
+}

@@ -21,6 +21,8 @@ import {
 } from "@/lib/data/pat";
 import { getStudentByUserId, updateStudentPersonalData, type StudentRow } from "@/lib/data/students";
 import { formatDataFor, profileComplete, samePersonalData } from "@/lib/profile-rules";
+import { listTeachers } from "@/lib/data/teachers";
+import { findTeacher } from "@/lib/teacher-rules";
 import { personalDefaults } from "@/lib/pat-defaults";
 import { approvalOptionsFor, isComplexivo, type PatExtraData } from "@/lib/pat-options";
 import { notify, registrationSnapshot } from "@/lib/notify";
@@ -50,6 +52,19 @@ const PROFILE_INCOMPLETE = failure(
 
 const WRONG_OPTION = invalid({ approvalOption: ["Elige una de las opciones de aprobación de tu carrera."] });
 
+/**
+ * El tutor/a solicitado/a se elige del catálogo de docentes: se guarda con su nombre oficial y
+ * su título (lo escrito a mano no se acepta). Es opcional.
+ */
+async function withCatalogTutor<T extends { requestedTutor?: string; requestedTutorTitle?: string }>(
+  proposal: T,
+): Promise<{ ok: true; data: T } | { ok: false; error: ReturnType<typeof invalid> }> {
+  if (!proposal.requestedTutor) return { ok: true, data: { ...proposal, requestedTutorTitle: undefined } };
+  const teacher = findTeacher(await listTeachers({ onlyActive: true }), proposal.requestedTutor);
+  if (!teacher) return { ok: false, error: invalid({ requestedTutor: ["Elige un docente de la lista."] }) };
+  return { ok: true, data: { ...proposal, requestedTutor: teacher.name, requestedTutorTitle: teacher.title ?? undefined } };
+}
+
 async function context(user: CurrentUser): Promise<ServiceResult<Context>> {
   if (user.role !== "STUDENT") return failure(403, "forbidden", "Solo los estudiantes tienen registro PAT 2.");
   const student = await getStudentByUserId(user.id);
@@ -76,9 +91,12 @@ export async function createPat(user: CurrentUser, input: Record<string, unknown
   }
   if (!profileComplete(student)) return PROFILE_INCOMPLETE;
 
-  const proposal = patProposalSchema.safeParse(proposalInput(input));
-  if (!proposal.success) return invalid(proposal.error.flatten().fieldErrors);
-  if (!studentApprovalOptions(student).includes(proposal.data.approvalOption)) return WRONG_OPTION;
+  const parsed = patProposalSchema.safeParse(proposalInput(input));
+  if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
+  if (!studentApprovalOptions(student).includes(parsed.data.approvalOption)) return WRONG_OPTION;
+  const tutored = await withCatalogTutor(parsed.data);
+  if (!tutored.ok) return tutored.error;
+  const proposal = { data: tutored.data };
   try {
     await createRegistration(student.id, user.id, proposal.data);
   } catch (error) {
@@ -93,9 +111,12 @@ export async function editProposal(user: CurrentUser, input: Record<string, unkn
   if (!ctx.ok) return ctx;
   const { membership, student } = ctx.data;
   if (!membership || membership.role !== "LEADER") return ONLY_LEADER;
-  const proposal = patProposalSchema.safeParse(proposalInput(input));
-  if (!proposal.success) return invalid(proposal.error.flatten().fieldErrors);
-  if (!studentApprovalOptions(student).includes(proposal.data.approvalOption)) return WRONG_OPTION;
+  const parsed = patProposalSchema.safeParse(proposalInput(input));
+  if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
+  if (!studentApprovalOptions(student).includes(parsed.data.approvalOption)) return WRONG_OPTION;
+  const tutored = await withCatalogTutor(parsed.data);
+  if (!tutored.ok) return tutored.error;
+  const proposal = { data: tutored.data };
   if (isComplexivo(proposal.data.approvalOption) && (await hasTeammate(membership.registration_id))) {
     return failure(409, "has_teammate", "Para elegir el examen complexivo, primero quita a tu compañero/a.");
   }

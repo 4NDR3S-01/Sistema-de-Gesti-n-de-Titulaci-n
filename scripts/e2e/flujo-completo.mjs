@@ -102,6 +102,10 @@ check("sin datos completos no se registra el PAT", r.status === 422 && r.data.er
 r = await call(juan, "PUT", "/api/v1/pat/personal", personal({ hasNee: undefined }));
 check("datos sin responder NEE se rechazan", r.status === 422 && JSON.stringify(r.data).includes("hasNee"), JSON.stringify(r.data).slice(0, 200));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ proposal: "   " }), ...personal() });
+check("propuesta vacía se rechaza (previo)", r.status === 422);
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ requestedTutor: "Ing. Nadie Inventado" }), ...personal() });
+check("un tutor que no está en el catálogo se rechaza", r.status === 422 && JSON.stringify(r.data).includes("requestedTutor"), JSON.stringify(r.data).slice(0, 150));
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ proposal: "   " }), ...personal() });
 check("propuesta vacía se rechaza con mensaje", r.status === 422 && JSON.stringify(r.data).includes("proposal"), JSON.stringify(r.data).slice(0, 200));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ articulationDetails: { investigacion: "A", docencia: "B" } }), ...personal() });
 check("dos articulaciones a la vez se rechazan", r.status === 422 && JSON.stringify(r.data).includes("articulationDetails"), JSON.stringify(r.data).slice(0, 200));
@@ -220,6 +224,8 @@ const tribunal = {
   confirmMembers: "on",
   confirmTutor: "on",
 };
+r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, memberOne: "Ing. Docente Inventado" });
+check("un docente que no está en el catálogo se rechaza", r.status === 422 && JSON.stringify(r.data).includes("memberOne"), JSON.stringify(r.data).slice(0, 150));
 r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, defenseDate: "2020-01-15" });
 check("una defensa con fecha pasada se rechaza", r.status === 422 && JSON.stringify(r.data).includes("defenseDate"), JSON.stringify(r.data).slice(0, 150));
 r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, memberTwo: tribunal.president });

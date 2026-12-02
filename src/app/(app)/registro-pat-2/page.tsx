@@ -42,6 +42,7 @@ import { Alert, Badge, BackLink, PageHeader, searchParam } from "@/components/ui
 import { requireUser } from "@/lib/current-user";
 import { getPatDetailForStudent } from "@/lib/data/pat";
 import { getStudentByUserId } from "@/lib/data/students";
+import { listTeachers } from "@/lib/data/teachers";
 import { studentApprovalOptions } from "@/lib/services/pat-student";
 import { getTribunalByStudent } from "@/lib/data/tribunals";
 import { patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
@@ -136,7 +137,7 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
     );
   }
 
-  const detail = await getPatDetailForStudent(student.id);
+  const [detail, teachers] = await Promise.all([getPatDetailForStudent(student.id), listTeachers({ onlyActive: true })]);
 
   /* ------------------------------------------------ Sin registro: crear */
   if (!detail) {
@@ -167,7 +168,7 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
           </li>
         </ol>
         {profileComplete(student) ? (
-          <PatCreateForm action={createPatAction} approvalOptions={studentApprovalOptions(student)} />
+          <PatCreateForm action={createPatAction} approvalOptions={studentApprovalOptions(student)} teachers={teachers} />
         ) : (
           <ProfileProgress
             sections={profileSections(student)}
@@ -248,6 +249,7 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
           hasTeammate={Boolean(teammate)}
           signed={anySigned}
           approvalOptions={studentApprovalOptions(student)}
+          teachers={teachers}
         />
       </div>
     );
