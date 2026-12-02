@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import { FlashToast } from "@/components/toast";
 import Link from "next/link";
 import { Search, UserPlus, Users } from "lucide-react";
 import { setUserActiveAction } from "@/app/(app)/admin/usuarios/actions";
 import { ConfirmButton } from "@/components/form-controls";
 import {
-  Alert,
   Badge,
   EmptyState,
   PageHeader,
@@ -65,8 +65,8 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
         }
       />
 
-      {ok && flashMessages[ok] && <Alert tone="success">{flashMessages[ok]}</Alert>}
-      {error && errorMessages[error] && <Alert tone="error">{errorMessages[error]}</Alert>}
+      <FlashToast message={ok ? flashMessages[ok] : undefined} />
+      <FlashToast message={error ? errorMessages[error] : undefined} tone="error" />
 
       <section className="panel-card" style={{ marginTop: ok || error ? 20 : 0 }}>
         <form className="toolbar" role="search">

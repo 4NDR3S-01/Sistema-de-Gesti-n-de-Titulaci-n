@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FlashToast } from "@/components/toast";
 import Link from "next/link";
 import { Search, UserPlus, UsersRound } from "lucide-react";
 import { listCareers, listFaculties } from "@/lib/data/catalogs";
@@ -7,7 +8,6 @@ import { listStudents } from "@/lib/data/students";
 import { patStatusLabel, patStatusTone } from "@/lib/labels";
 import { PAGE_SIZE } from "@/lib/data/users";
 import {
-  Alert,
   Badge,
   EmptyState,
   PageHeader,
@@ -59,7 +59,7 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
         }
       />
 
-      {ok && flashMessages[ok] && <Alert tone="success">{flashMessages[ok]}</Alert>}
+      <FlashToast message={ok ? flashMessages[ok] : undefined} />
 
       <section className="panel-card" style={{ marginTop: ok ? 20 : 0 }}>
         <form className="toolbar" role="search">

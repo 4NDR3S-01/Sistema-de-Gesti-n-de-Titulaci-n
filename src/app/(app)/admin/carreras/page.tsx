@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FlashToast } from "@/components/toast";
 import Link from "next/link";
 import { Building2, GraduationCap, Plus } from "lucide-react";
 import {
@@ -53,8 +54,8 @@ export default async function CatalogsPage(props: PageProps<"/admin/carreras">) 
         description="Catálogo usado al registrar y editar estudiantes. Desactiva un registro para ocultarlo sin perder el historial."
       />
 
-      {ok && flashMessages[ok] && <Alert tone="success">{flashMessages[ok]}</Alert>}
-      {error && errorMessages[error] && <Alert tone="error">{errorMessages[error]}</Alert>}
+      <FlashToast message={ok ? flashMessages[ok] : undefined} />
+      <FlashToast message={error ? errorMessages[error] : undefined} tone="error" />
 
       <div className="catalog-grid" style={{ marginTop: ok || error ? 20 : 0 }}>
         <section className="panel-card" aria-labelledby="faculties-title">

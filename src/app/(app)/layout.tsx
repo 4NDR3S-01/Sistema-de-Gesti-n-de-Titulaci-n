@@ -1,4 +1,5 @@
 import { DashboardShell } from "@/components/dashboard-shell";
+import { Toaster } from "@/components/toast";
 import { getRoleLabel } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
 import { getNotifications } from "@/lib/data/notifications";
@@ -23,6 +24,7 @@ export default async function AppLayout({
       pendingReviews={pendingReviews}
     >
       {children}
+      <Toaster />
     </DashboardShell>
   );
 }

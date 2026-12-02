@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FlashToast } from "@/components/toast";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -115,8 +116,8 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
 
   const flash = (
     <>
-      {ok && flashMessages[ok] && <Alert tone="success">{flashMessages[ok]}</Alert>}
-      {error && errorMessages[error] && <Alert tone="error">{errorMessages[error]}</Alert>}
+      <FlashToast message={ok ? flashMessages[ok] : undefined} />
+      <FlashToast message={error ? errorMessages[error] : undefined} tone="error" />
     </>
   );
 

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Gavel } from "lucide-react";
-import { reviewPatAction } from "@/app/(app)/aprobacion-pat-2/actions";
+import { Gavel, Trash2 } from "lucide-react";
+import { deleteRegistrationAction, reviewPatAction } from "@/app/(app)/aprobacion-pat-2/actions";
+import { ConfirmButton } from "@/components/form-controls";
 import { PatPdfButton, PdfViewerButton } from "@/components/pat-document";
 import { MemberDataSummary, MembersList, ProposalSummary, Timeline } from "@/components/pat-parts";
 import { ReviewForm } from "@/components/review-form";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Revisión de registro PAT 2" };
 
 export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/[id]">) {
   // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
-  await requireUser(staffRoles);
+  const user = await requireUser(staffRoles);
   const { id } = await props.params;
   const registrationId = Number(id);
   if (!Number.isInteger(registrationId) || registrationId <= 0) notFound();
@@ -153,6 +154,31 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
             </header>
             <MembersList members={members} scans={scans} />
           </section>
+
+          {user.role === "ADMIN" && (
+            <section className="panel-card is-danger-zone">
+              <header className="panel-card-head">
+                <h2>Administración</h2>
+              </header>
+              <div className="panel-card-body stack" style={{ gap: 10 }}>
+                <p className="text-muted" style={{ fontSize: 14 }}>
+                  Elimina el registro con sus firmas, escaneados, historial, tribunal y proyecto. Los estudiantes siguen
+                  en el sistema y podrán registrar un tema nuevo.
+                </p>
+                <form action={deleteRegistrationAction.bind(null, r.id)}>
+                  <ConfirmButton
+                    className="btn btn-danger-ghost btn-sm"
+                    title="¿Eliminar este registro?"
+                    message={`Se eliminará «${r.title}» de ${r.members_label}. No se puede deshacer.`}
+                    confirmLabel="Eliminar registro"
+                    requireText="ELIMINAR"
+                  >
+                    <Trash2 aria-hidden="true" /> Eliminar registro
+                  </ConfirmButton>
+                </form>
+              </div>
+            </section>
+          )}
 
           <section className="panel-card">
             <header className="panel-card-head">

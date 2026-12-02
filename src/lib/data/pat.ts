@@ -807,7 +807,10 @@ export async function deleteRegistration(registrationId: number): Promise<Delete
       members.map((member) => member.student_id),
     ]);
     await client.query("DELETE FROM pat_registrations WHERE id = $1", [registrationId]);
-    return { title: rows[0].title, members: members.map(({ student_id: _omit, ...member }) => member) };
+    return {
+      title: rows[0].title,
+      members: members.map(({ name, lastname, email, personal_email }) => ({ name, lastname, email, personal_email })),
+    };
   });
 }
 
