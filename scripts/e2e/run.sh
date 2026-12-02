@@ -3,13 +3,16 @@
 # PostgreSQL local. Nunca apunta a producción.
 #
 # Antes, en otra terminal:
-#   DATABASE_URL=postgres://postgres:postgres@localhost:5432/sistema_titulacion_e2e npm run dev
+#   DATABASE_URL=postgres://postgres:postgres@localhost:5432/sistema_titulacion_e2e MAIL_OUTBOX_FILE=$PWD/.e2e-correos.jsonl npm run dev
 # Luego:  npm run e2e
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PASS="${E2E_PASSWORD:-E2e-Prueba-2026}"
 E="$ROOT/scripts/e2e"
 sh "$E/reiniciar-base.sh" "$ROOT" "$PASS" >/dev/null
+# Bandeja de correos del servidor de pruebas (MAIL_OUTBOX_FILE); se vacía en cada corrida.
+OUTBOX="${E2E_OUTBOX:-$ROOT/.e2e-correos.jsonl}"
+: > "$OUTBOX"
 # El servidor debe estar usando la base e2e: Ana solo existe ahí con esta contraseña.
 # Si responde otra cosa (p. ej. un npm run dev normal, conectado a producción), se aborta.
 CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:3000/api/v1/auth/login \
@@ -24,3 +27,4 @@ node "$E/paginas.mjs" "$PASS" 1
 node "$E/permisos.mjs" "$PASS"
 sh "$E/reiniciar-base.sh" "$ROOT" "$PASS" >/dev/null
 node "$E/caminos-alternativos.mjs" "$ROOT" "$PASS"
+node "$E/correos.mjs" "$OUTBOX"

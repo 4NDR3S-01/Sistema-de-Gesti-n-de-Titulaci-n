@@ -72,6 +72,7 @@ const segmentLabels: Record<string, string> = {
   admin: "Administración",
   usuarios: "Usuarios",
   carreras: "Carreras y facultades",
+  correo: "Correo",
 };
 
 export function Breadcrumbs() {

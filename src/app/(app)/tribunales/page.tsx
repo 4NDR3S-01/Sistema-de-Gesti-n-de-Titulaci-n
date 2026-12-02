@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { FlashToast } from "@/components/toast";
 import Link from "next/link";
 import { CalendarDays, Gavel } from "lucide-react";
 import { createTribunalAction, deleteTribunalAction } from "@/app/(app)/tribunales/actions";
 import { ConfirmButton } from "@/components/form-controls";
 import { TribunalForm } from "@/components/tribunal-form";
-import { Alert, EmptyState, PageHeader, searchParam } from "@/components/ui";
+import { EmptyState, PageHeader, searchParam } from "@/components/ui";
 import { listApprovedWithoutTribunal, listTribunals } from "@/lib/data/tribunals";
 import { longDate } from "@/lib/labels";
 import { requireUser } from "@/lib/current-user";
@@ -34,7 +35,7 @@ export default async function TribunalPage(props: PageProps<"/tribunales">) {
         description="Asigna el tribunal y la convocatoria de los estudiantes con tema aprobado."
       />
 
-      {ok && flashMessages[ok] && <Alert tone="success">{flashMessages[ok]}</Alert>}
+      <FlashToast message={ok ? flashMessages[ok] : undefined} />
 
       {candidates.length === 0 ? (
         <section className="panel-card">

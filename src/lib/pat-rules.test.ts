@@ -98,6 +98,7 @@ describe("proposalComplete", () => {
   it("una propuesta con cualquier cantidad de palabras está lista; sin línea de investigación sí", () => {
     expect(proposalComplete({ ...ticProposal, problem: words(50) })).toBe(true);
     expect(proposalComplete({ ...ticProposal, problem: words(1) })).toBe(true);
+    expect(proposalComplete({ ...ticProposal, problem: words(1201) })).toBe(false);
     expect(proposalComplete({ ...ticProposal, problem: "" })).toBe(false);
     expect(proposalComplete({ ...ticProposal, research_line: null })).toBe(true);
   });

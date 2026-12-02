@@ -22,6 +22,7 @@ import { getStudentByUserId, updateStudentPersonalData, type StudentRow } from "
 import { formatDataFor, profileComplete, samePersonalData } from "@/lib/profile-rules";
 import { personalDefaults } from "@/lib/pat-defaults";
 import { approvalOptionsFor, isComplexivo, type PatExtraData } from "@/lib/pat-options";
+import { notify, registrationSnapshot } from "@/lib/notify";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
 import { personalInput, proposalInput } from "@/lib/pat-input";
 import { patProposalSchema, studentPersonalSchema } from "@/lib/validation";
@@ -97,7 +98,12 @@ export async function editProposal(user: CurrentUser, input: Record<string, unkn
   if (isComplexivo(proposal.data.approvalOption) && (await hasTeammate(membership.registration_id))) {
     return failure(409, "has_teammate", "Para elegir el examen complexivo, primero quita a tu compañero/a.");
   }
-  return (await updateProposal(membership.registration_id, student.id, user.id, proposal.data)) ? success() : NOT_EDITABLE;
+  const before = proposal.data.participationType === "INDIVIDUAL" ? await registrationSnapshot(membership.registration_id) : null;
+  if (!(await updateProposal(membership.registration_id, student.id, user.id, proposal.data))) return NOT_EDITABLE;
+  // Al pasar a individual el compañero/a sale del registro: se le avisa.
+  const removed = before?.people.find((person) => person.role === "MEMBER");
+  if (before && removed) await notify.teammateRemoved(before.title, `${student.name} ${student.lastname}`, removed);
+  return success();
 }
 
 /** Datos informativos del formato tal como están en «Mis datos» (los usa la app para prellenar). */
@@ -127,9 +133,13 @@ export async function removeDraft(user: CurrentUser): Promise<ServiceResult> {
   if (!ctx.ok) return ctx;
   const { membership, student } = ctx.data;
   if (!membership || membership.role !== "LEADER") return ONLY_LEADER;
-  return (await deleteDraft(membership.registration_id, student.id))
-    ? success()
-    : failure(409, "not_draft", "Solo se puede eliminar un registro en borrador.");
+  const before = await registrationSnapshot(membership.registration_id);
+  if (!(await deleteDraft(membership.registration_id, student.id))) {
+    return failure(409, "not_draft", "Solo se puede eliminar un registro en borrador.");
+  }
+  const others = before?.people.filter((person) => person.student_id !== student.id) ?? [];
+  if (before && others.length) await notify.draftDeleted(before.title, `${student.name} ${student.lastname}`, others);
+  return success();
 }
 
 const inviteErrors: Record<string, ReturnType<typeof failure>> = {
@@ -145,8 +155,14 @@ export async function invite(user: CurrentUser, teammateStudentId: number): Prom
   const { membership, student } = ctx.data;
   if (!membership || membership.role !== "LEADER") return ONLY_LEADER;
   if (!Number.isInteger(teammateStudentId) || teammateStudentId <= 0) return inviteErrors["invalid-teammate"];
+  const before = await registrationSnapshot(membership.registration_id);
   const result = await inviteTeammate(membership.registration_id, student.id, teammateStudentId, user.id);
-  return result === "ok" ? success() : inviteErrors[result];
+  if (result !== "ok") return inviteErrors[result];
+  // Si reemplazó a otro compañero/a, a esa persona también se le avisa.
+  const replaced = before?.people.find((person) => person.role === "MEMBER" && person.student_id !== teammateStudentId);
+  if (before && replaced) await notify.teammateRemoved(before.title, `${student.name} ${student.lastname}`, replaced);
+  await notify.invitation(membership.registration_id, teammateStudentId);
+  return success();
 }
 
 export async function dropTeammate(user: CurrentUser): Promise<ServiceResult> {
@@ -154,7 +170,11 @@ export async function dropTeammate(user: CurrentUser): Promise<ServiceResult> {
   if (!ctx.ok) return ctx;
   const { membership, student } = ctx.data;
   if (!membership || membership.role !== "LEADER") return ONLY_LEADER;
-  return (await removeTeammate(membership.registration_id, student.id, user.id)) ? success() : NOT_EDITABLE;
+  const before = await registrationSnapshot(membership.registration_id);
+  if (!(await removeTeammate(membership.registration_id, student.id, user.id))) return NOT_EDITABLE;
+  const removed = before?.people.find((person) => person.role === "MEMBER");
+  if (before && removed) await notify.teammateRemoved(before.title, `${student.name} ${student.lastname}`, removed);
+  return success();
 }
 
 export async function answerInvitation(user: CurrentUser, accept: boolean): Promise<ServiceResult> {
@@ -164,7 +184,9 @@ export async function answerInvitation(user: CurrentUser, accept: boolean): Prom
   if (!membership || membership.status !== "INVITED") {
     return failure(409, "no_invitation", "La invitación ya no está disponible.");
   }
-  return (await respondInvitation(membership.registration_id, student.id, user.id, accept)) ? success() : NOT_EDITABLE;
+  if (!(await respondInvitation(membership.registration_id, student.id, user.id, accept))) return NOT_EDITABLE;
+  await notify.invitationAnswered(membership.registration_id, student.id, accept, `${student.name} ${student.lastname}`);
+  return success();
 }
 
 export async function leave(user: CurrentUser): Promise<ServiceResult> {
@@ -174,7 +196,9 @@ export async function leave(user: CurrentUser): Promise<ServiceResult> {
   if (!membership || membership.role !== "MEMBER") {
     return failure(403, "only_member", "Quien creó el registro no puede salir; puede eliminar el borrador.");
   }
-  return (await leaveRegistration(membership.registration_id, student.id, user.id)) ? success() : NOT_EDITABLE;
+  if (!(await leaveRegistration(membership.registration_id, student.id, user.id))) return NOT_EDITABLE;
+  await notify.teammateLeft(membership.registration_id, `${student.name} ${student.lastname}`);
+  return success();
 }
 
 export async function sign(user: CurrentUser, image: unknown, method: unknown): Promise<ServiceResult> {
@@ -242,5 +266,6 @@ export async function submit(user: CurrentUser): Promise<ServiceResult> {
   if (!result.ok) {
     return failure(409, "incomplete", `Aún faltan requisitos: ${result.missing.join("; ")}.`);
   }
+  await notify.submitted(membership.registration_id);
   return success();
 }

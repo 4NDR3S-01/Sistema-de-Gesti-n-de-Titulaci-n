@@ -1,5 +1,7 @@
 import {
+  countWords,
   isComplexivo,
+  PROPOSAL_MAX_WORDS,
   patApprovalOptions,
   patResearchLines,
   type PatExtraData,
@@ -44,7 +46,8 @@ export function proposalComplete(r: ProposalLike): boolean {
     Boolean(r.modality) &&
     // La línea de investigación es opcional, pero si se eligió debe ser una del formato.
     (!r.research_line || patResearchLines.includes(r.research_line as (typeof patResearchLines)[number])) &&
-    Boolean(r.problem?.trim())
+    Boolean(r.problem?.trim()) &&
+    countWords(r.problem) <= PROPOSAL_MAX_WORDS
   );
 }
 

@@ -253,9 +253,11 @@ function WordCounter({
   suggested?: boolean;
 }) {
   if (suggested) {
+    // El mínimo es solo una sugerencia; el máximo sí es un límite.
+    const tone = count > max ? " is-over" : count >= (min ?? 0) ? " is-ok" : "";
     return (
-      <span id={id} className="counter field-full tabular" aria-live="polite">
-        {count.toLocaleString("es-EC")} palabras · sugerencia: {(min ?? 0).toLocaleString("es-EC")}–{max.toLocaleString("es-EC")}
+      <span id={id} className={`counter field-full tabular${tone}`} aria-live="polite">
+        {count.toLocaleString("es-EC")} / {max.toLocaleString("es-EC")} palabras · se sugieren al menos {(min ?? 0).toLocaleString("es-EC")}
       </span>
     );
   }
@@ -380,7 +382,7 @@ function ProposalFields({
             name="proposal"
             error={errors.proposal}
             className="field-full"
-            hint={`Sin límite de palabras. Se sugiere entre ${PROPOSAL_MIN_WORDS} y ${PROPOSAL_MAX_WORDS.toLocaleString("es-EC")}.`}
+            hint={`Hasta ${PROPOSAL_MAX_WORDS.toLocaleString("es-EC")} palabras. Se sugieren al menos ${PROPOSAL_MIN_WORDS}.`}
             required
           >
             <textarea

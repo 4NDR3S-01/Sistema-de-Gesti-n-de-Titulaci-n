@@ -4,38 +4,28 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { staffRoles } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
-import { createTribunal, deleteTribunal } from "@/lib/data/tribunals";
-import { pgErrorCode } from "@/lib/db";
 import { formResult, type FormState } from "@/lib/form-state";
-import { formValues, tribunalSchema, validationError } from "@/lib/validation";
+import { assignTribunal, removeTribunal } from "@/lib/services/staff";
+import { formValues, validationError } from "@/lib/validation";
+
+// Las reglas viven en lib/services/staff.ts: las comparten la web y la app, y avisan por correo.
 
 export async function createTribunalAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser(staffRoles);
-
-  const parsed = tribunalSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) {
-    return validationError(formData, parsed.error.flatten().fieldErrors);
-  }
-
+  let result;
   try {
-    const created = await createTribunal(parsed.data, user.id);
-    if (!created) {
-      return validationError(formData, {
-        registrationId: ["El tema de este estudiante no está aprobado."],
-      });
-    }
+    result = await assignTribunal(user, Object.fromEntries(formData));
   } catch (error) {
-    if (pgErrorCode(error) === "23505") {
-      return validationError(formData, {
-        registrationId: ["Este estudiante ya tiene un tribunal asignado."],
-      });
-    }
     console.error("Error al guardar tribunal", error);
     return formResult({
       status: "error",
       message: "No se pudo guardar el tribunal. Inténtalo de nuevo.",
       values: formValues(formData),
     });
+  }
+  if (!result.ok) {
+    if (result.fields) return validationError(formData, result.fields);
+    return formResult({ status: "error", message: result.message, values: formValues(formData) });
   }
 
   revalidatePath("/tribunales");
@@ -45,7 +35,7 @@ export async function createTribunalAction(_prev: FormState, formData: FormData)
 
 export async function deleteTribunalAction(id: number): Promise<void> {
   const user = await requireUser(staffRoles);
-  await deleteTribunal(id, user.id);
+  await removeTribunal(user, id);
   revalidatePath("/tribunales");
   revalidatePath("/panel");
   redirect("/tribunales?ok=eliminado");
