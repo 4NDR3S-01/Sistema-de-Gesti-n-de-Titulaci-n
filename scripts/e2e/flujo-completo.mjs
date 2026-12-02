@@ -208,7 +208,8 @@ r = await call(juan, "DELETE", "/api/v1/pat");
 check("no se elimina un tema aprobado", r.status >= 400, `${r.status}`);
 const tribunal = {
   registrationId: id,
-  defenseDate: "2026-12-15",
+  // Siempre en el futuro: la fecha de la defensa no puede ser pasada.
+  defenseDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
   defenseTime: "11:00",
   place: "Auditorio Agropecuaria",
   tutor: "Ing. Paola Alcívar Vaca",
@@ -219,6 +220,8 @@ const tribunal = {
   confirmMembers: "on",
   confirmTutor: "on",
 };
+r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, defenseDate: "2020-01-15" });
+check("una defensa con fecha pasada se rechaza", r.status === 422 && JSON.stringify(r.data).includes("defenseDate"), JSON.stringify(r.data).slice(0, 150));
 r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, memberTwo: tribunal.president });
 check("tribunal con miembros repetidos se rechaza", r.status === 422, `${r.status}`);
 r = await call(sec, "POST", "/api/v1/tribunals", tribunal);

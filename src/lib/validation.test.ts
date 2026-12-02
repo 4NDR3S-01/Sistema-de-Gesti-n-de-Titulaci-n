@@ -292,3 +292,37 @@ describe("studentPersonalSchema (Mis datos)", () => {
     expect(studentPersonalSchema.safeParse(rest).error?.flatten().fieldErrors.hasNee).toBeDefined();
   });
 });
+
+import { tribunalSchema } from "@/lib/validation";
+
+describe("tribunalSchema: fecha y hora de la defensa", () => {
+  const future = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  const tribunal = (overrides: Record<string, unknown> = {}) => ({
+    registrationId: 1,
+    defenseDate: future,
+    defenseTime: "09:30",
+    place: "Auditorio de la facultad",
+    tutor: "Ing. Paola Vaca",
+    president: "Dr. Luis Mero",
+    memberOne: "Ing. Ana Loor",
+    memberTwo: "Mg. Carlos Pin",
+    confirmPresident: "on",
+    confirmMembers: "on",
+    confirmTutor: "on",
+    ...overrides,
+  });
+  const errors = (overrides: Record<string, unknown>) => tribunalSchema.safeParse(tribunal(overrides)).error?.flatten().fieldErrors;
+
+  it("acepta una defensa futura válida", () => {
+    expect(tribunalSchema.safeParse(tribunal()).success).toBe(true);
+  });
+
+  it("rechaza fechas pasadas e imposibles", () => {
+    expect(errors({ defenseDate: "2020-01-15" })?.defenseDate).toBeDefined();
+    expect(errors({ defenseDate: "2027-02-31" })?.defenseDate).toBeDefined();
+  });
+
+  it("rechaza horas imposibles", () => {
+    expect(errors({ defenseTime: "25:99" })?.defenseTime).toBeDefined();
+  });
+});
