@@ -1,4 +1,4 @@
-import { patArticulations } from "@/lib/pat-options";
+import { patArticulations, type PatExtraData } from "@/lib/pat-options";
 import type { PatDocumentData } from "@/lib/pat-document-types";
 import type { PatDetail, PatMember } from "@/lib/data/pat";
 
@@ -67,7 +67,11 @@ export function proposalFormValues(detail: PatDetail): Record<string, string> {
 
 /** Datos informativos como campos planos del formulario web. */
 export function personalFormValues(member: PatMember): Record<string, string> {
-  const extra = member.extra_data;
+  return formatFormValues(member.extra_data);
+}
+
+export function formatFormValues(extra: PatExtraData | null | undefined): Record<string, string> {
+  extra = extra ?? {};
   const values = Object.fromEntries(
     Object.entries(extra).filter(([, value]) => typeof value === "string"),
   ) as Record<string, string>;

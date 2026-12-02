@@ -6,7 +6,6 @@ import { ChevronRight, GraduationCap, NotebookPen, Save, Users, User } from "luc
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import {
-  academicPeriods,
   ageFrom,
   countWords,
   disabilityTypes,
@@ -14,9 +13,7 @@ import {
   maritalStatuses,
   isComplexivo,
   patArticulations,
-  patLevels,
   patModalities,
-  patParallels,
   patResearchLines,
   PROPOSAL_MAX_WORDS,
   PROPOSAL_MIN_WORDS,
@@ -79,21 +76,6 @@ function PersonalFields({
 
   return (
     <div className="form-grid">
-      <Field label="Periodo académico" name="academicPeriod" error={errors.academicPeriod} required>
-        <select id="academicPeriod" name="academicPeriod" defaultValue={value("academicPeriod")} required>
-          <Options values={academicPeriods()} placeholder="Selecciona el periodo" />
-        </select>
-      </Field>
-      <Field label="Nivel" name="level" error={errors.level} required>
-        <select id="level" name="level" defaultValue={value("level")} required>
-          <Options values={patLevels} placeholder="Selecciona tu nivel" />
-        </select>
-      </Field>
-      <Field label="Paralelo" name="parallel" error={errors.parallel} required>
-        <select id="parallel" name="parallel" defaultValue={value("parallel")} required>
-          <Options values={patParallels} placeholder="Selecciona tu paralelo" />
-        </select>
-      </Field>
       <Field
         label="Fecha de nacimiento"
         name="birthDate"
@@ -527,21 +509,16 @@ function ProposalFields({
 
 /** Primer paso: crea el borrador con la propuesta y los datos de quien lo inicia. */
 export function PatCreateForm({ action, approvalOptions }: { action: Action; approvalOptions: string[] }) {
-  const { state, formAction, value, has, errors } = useFormValues(action, {});
+  const { state, formAction, value, errors } = useFormValues(action, {});
   return (
     <form className="form-card" action={formAction} key={state.submittedAt} noValidate>
       <FormMessage state={state} />
       <fieldset className="form-group">
         <GroupIntro title="Propuesta">
           Opción de aprobación, tema y propuesta del formato V3. Si trabajas en pareja, tu compañero/a verá esta misma propuesta.
+          Tus datos informativos se toman de <Link href="/perfil">Mis datos</Link>.
         </GroupIntro>
         <ProposalFields value={value} errors={errors} approvalOptions={approvalOptions} />
-      </fieldset>
-      <fieldset className="form-group">
-        <GroupIntro title="Tus datos informativos">
-          Datos del formato oficial que no están en tu ficha. Cada integrante completa los suyos.
-        </GroupIntro>
-        <PersonalFields value={value} has={has} errors={errors} />
       </fieldset>
       <p className="form-note">
         Se guarda como borrador: aún no llega a secretaría. Después agregarás integrantes (si aplica) y firmarás.
@@ -596,33 +573,34 @@ export function PatProposalForm({
   );
 }
 
-export function PatPersonalForm({
+/** Datos del formato PAT que el estudiante llena en «Mis datos». */
+export function FormatDataForm({
   action,
   initial,
   signed,
+  returnTo,
 }: {
   action: Action;
   initial: Values;
+  /** Ya firmó un registro en borrador: al guardar se anulará su firma. */
   signed: boolean;
+  returnTo?: string;
 }) {
   const { state, formAction, value, has, errors } = useFormValues(action, initial);
   return (
     <form className="form-card" action={formAction} key={state.submittedAt} noValidate>
       <FormMessage state={state} />
-      {signed && <p className="form-warning">Al guardar cambios tu firma se borrará y deberás firmar de nuevo.</p>}
+      {signed && <p className="form-warning">Ya firmaste tu registro PAT: al guardar cambios tu firma se borrará y deberás firmar de nuevo.</p>}
+      {returnTo ? <input type="hidden" name="volver" value={returnTo} /> : null}
       <fieldset className="form-group">
-        <GroupIntro title="Tus datos informativos">
-          Aparecen en tu página del formato PAT-04-F-002. Tus datos de contacto se toman de{" "}
-          <Link href="/perfil">Mis datos</Link>.
+        <GroupIntro title="Datos para el formato PAT">
+          Aparecen en tu página del formato PAT-04-F-002. Se llenan una sola vez y sirven para todos tus registros.
         </GroupIntro>
         <PersonalFields value={value} has={has} errors={errors} />
       </fieldset>
       <div className="form-actions">
-        <Link className="btn btn-ghost" href="/registro-pat-2">
-          Cancelar
-        </Link>
         <SubmitButton pendingLabel="Guardando…">
-          <Save aria-hidden="true" /> Guardar mis datos
+          <Save aria-hidden="true" /> Guardar datos del formato
         </SubmitButton>
       </div>
     </form>

@@ -246,9 +246,45 @@ describe("studentSelfSchema", () => {
     expect(studentSelfSchema.safeParse(self).success).toBe(true);
   });
 
+  it("ignora la cédula y los nombres: solo los cambia secretaría", () => {
+    const result = studentSelfSchema.safeParse({ ...self, cedula: "0000000000", name: "Otro", lastname: "Nombre" });
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("cedula");
+    expect(result.data).not.toHaveProperty("name");
+    expect(result.data).not.toHaveProperty("lastname");
+  });
+
   it("el correo personal sigue siendo obligatorio", () => {
     const { personalEmail: _omit, ...rest } = self;
     void _omit;
     expect(studentSelfSchema.safeParse(rest).error?.flatten().fieldErrors.personalEmail).toBeDefined();
+  });
+});
+
+import { studentPersonalSchema } from "@/lib/validation";
+
+describe("studentPersonalSchema (Mis datos)", () => {
+  const data = {
+    birthDate: "2000-05-10",
+    nationality: "Ecuatoriana",
+    maritalStatus: "Soltero/a",
+    province: "Manabí",
+    canton: "Manta",
+    hasNee: "false",
+  };
+
+  it("acepta los datos sin nivel, paralelo ni periodo y los descarta si llegan", () => {
+    const result = studentPersonalSchema.safeParse({ ...data, level: "Octavo", parallel: "A", academicPeriod: "2026-1" });
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("level");
+    expect(result.data).not.toHaveProperty("parallel");
+    expect(result.data).not.toHaveProperty("academicPeriod");
+    expect(result.data?.hasNee).toBe(false);
+  });
+
+  it("sigue pidiendo responder las NEE", () => {
+    const { hasNee: _omit, ...rest } = data;
+    void _omit;
+    expect(studentPersonalSchema.safeParse(rest).error?.flatten().fieldErrors.hasNee).toBeDefined();
   });
 });

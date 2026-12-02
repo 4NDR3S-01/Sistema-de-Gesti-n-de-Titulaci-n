@@ -90,15 +90,20 @@ check("versión de la app pública", (await call(null, "GET", "/api/v1/app/lates
 
 // ---------------------------------------------------------------- Creación
 // El rango de 800–1.200 palabras es solo una sugerencia; lo que se rechaza es la propuesta vacía.
-let r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ proposal: "   " }), ...personal() });
+// Sin sus datos en «Mis datos» no puede registrar el PAT.
+let r = await call(juan, "POST", "/api/v1/pat", proposal());
+check("sin datos completos no se registra el PAT", r.status === 422 && r.data.error?.code === "profile_incomplete", JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "PUT", "/api/v1/pat/personal", personal({ hasNee: undefined }));
+check("datos sin responder NEE se rechazan", r.status === 422 && JSON.stringify(r.data).includes("hasNee"), JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ proposal: "   " }), ...personal() });
 check("propuesta vacía se rechaza con mensaje", r.status === 422 && JSON.stringify(r.data).includes("proposal"), JSON.stringify(r.data).slice(0, 200));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ articulationDetails: { investigacion: "A", docencia: "B" } }), ...personal() });
 check("dos articulaciones a la vez se rechazan", r.status === 422 && JSON.stringify(r.data).includes("articulationDetails"), JSON.stringify(r.data).slice(0, 200));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal({ modality: "" }), ...personal() });
 check("Unidad de Titulación sin modalidad se rechaza", r.status === 422 && JSON.stringify(r.data).includes("modality"), JSON.stringify(r.data).slice(0, 200));
-r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal({ hasNee: undefined }) });
-check("datos sin responder NEE se rechazan", r.status === 422 && JSON.stringify(r.data).includes("hasNee"), JSON.stringify(r.data).slice(0, 200));
-r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal({ hasDisability: true, disabilities: [{ type: "Visual", degree: 30 }], hasNee: true, neeDetail: "Dislexia" }) });
+r = await call(juan, "PUT", "/api/v1/pat/personal", personal({ hasDisability: true, disabilities: [{ type: "Visual", degree: 30 }], hasNee: true, neeDetail: "Dislexia" }));
+check("guardar los datos del formato en Mis datos", r.status === 200, JSON.stringify(r.data).slice(0, 200));
+r = await call(juan, "POST", "/api/v1/pat", proposal());
 check("crear registro en pareja (UT completa)", r.status === 200 || r.status === 201, JSON.stringify(r.data).slice(0, 300));
 r = await call(juan, "POST", "/api/v1/pat", { ...proposal(), ...personal() });
 check("no se puede crear un segundo registro", r.status === 409, `${r.status}`);
@@ -139,6 +144,10 @@ r = await call(juan, "POST", "/api/v1/pat/submit");
 check("enviar a revisión", r.status === 200, JSON.stringify(r.data));
 r = await call(juan, "PUT", "/api/v1/pat/proposal", proposal());
 check("no se edita mientras está en revisión", r.status === 409, `${r.status}`);
+r = await call(ana, "PUT", "/api/v1/pat/personal", personal({ canton: "Chone" }));
+check("cambiar Mis datos con el registro en revisión", r.status === 200, JSON.stringify(r.data).slice(0, 200));
+const sent = Buffer.from((await call(juan, "GET", `/api/pat/${id}/pdf`)).data).toString("latin1");
+check("el PDF enviado no cambia al editar Mis datos", sent.includes("(Manta)") && !sent.includes("(Chone)"));
 
 // ---------------------------------------------------------------- Secretaría: devolver
 let inbox = await call(sec, "GET", "/api/v1/registrations");

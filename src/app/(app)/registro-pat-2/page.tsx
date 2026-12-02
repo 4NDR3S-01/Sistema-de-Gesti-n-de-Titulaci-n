@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
   Check,
@@ -22,13 +23,14 @@ import {
   removeTeammateAction,
   respondInvitationAction,
   submitPatAction,
-  updatePersonalAction,
   updateProposalAction,
 } from "@/app/(app)/registro-pat-2/actions";
 import { DefenseDetails } from "@/components/defense-card";
 import { ConfirmButton, SubmitButton } from "@/components/form-controls";
 import { PatPdfButton } from "@/components/pat-document";
-import { PatCreateForm, PatPersonalForm, PatProposalForm } from "@/components/pat-form";
+import { PatCreateForm, PatProposalForm } from "@/components/pat-form";
+import { ProfileProgress } from "@/components/profile-progress";
+import { profileComplete, profileSections } from "@/lib/profile-rules";
 import { MembersList, ProposalSummary, RequirementList, Timeline } from "@/components/pat-parts";
 import { ScanUpload } from "@/components/scan-upload";
 import { SignaturePad } from "@/components/signature-pad";
@@ -40,7 +42,7 @@ import { getStudentByUserId } from "@/lib/data/students";
 import { studentApprovalOptions } from "@/lib/services/pat-student";
 import { getTribunalByStudent } from "@/lib/data/tribunals";
 import { patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
-import { personalFormValues, proposalFormValues } from "@/lib/pat-document-data";
+import { proposalFormValues } from "@/lib/pat-document-data";
 import { canSubmit, isEditable, personalDataComplete } from "@/lib/pat-rules";
 
 export const metadata: Metadata = { title: "Registro de tema PAT 2" };
@@ -49,7 +51,7 @@ const flashMessages: Record<string, string> = {
   creado: "Borrador guardado. Completa las firmas y envíalo a revisión.",
   "creado-grupal": "Borrador guardado. Ahora busca e invita a tu compañero/a.",
   propuesta: "Propuesta actualizada.",
-  datos: "Tus datos informativos se guardaron.",
+  datos: "Tus datos están completos. Ya puedes continuar con tu registro.",
   invitado: "Invitación enviada. Tu compañero/a la verá al iniciar sesión.",
   "companero-quitado": "Quitaste a tu compañero/a del registro.",
   aceptado: "Te uniste al trabajo. Completa tus datos y firma.",
@@ -159,12 +161,16 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
             <span>Secretaría revisa y aprueba o devuelve con observaciones.</span>
           </li>
         </ol>
-        {!student.cedula && (
-          <Alert tone="warning" title="Falta tu cédula">
-            Agrégala en <Link href="/perfil">Mis datos</Link>; es obligatoria en el formato oficial.
-          </Alert>
+        {profileComplete(student) ? (
+          <PatCreateForm action={createPatAction} approvalOptions={studentApprovalOptions(student)} />
+        ) : (
+          <ProfileProgress
+            sections={profileSections(student)}
+            title="Antes de registrar tu PAT"
+            description="Completa tus datos para el formato oficial. Se llenan una sola vez en «Mis datos» y sirven para tu registro."
+            action={{ href: "/perfil?volver=pat", label: "Completar mis datos" }}
+          />
         )}
-        <PatCreateForm action={createPatAction} approvalOptions={studentApprovalOptions(student)} />
       </div>
     );
   }
@@ -238,17 +244,8 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
     );
   }
 
-  if (editing === "datos" && editable) {
-    return (
-      <div className="stack">
-        <div>
-          <BackLink href="/registro-pat-2">Volver al registro</BackLink>
-          <PageHeader eyebrow="Registro PAT 2" title="Mis datos informativos" />
-        </div>
-        <PatPersonalForm action={updatePersonalAction} initial={personalFormValues(me)} signed={Boolean(me.signature) || Boolean(scan)} />
-      </div>
-    );
-  }
+  // Los datos informativos se editan ahora en «Mis datos».
+  if (editing === "datos") redirect("/perfil?volver=pat");
 
   /* ------------------------------------------------ En revisión o aprobado */
   if (!editable) {
@@ -436,15 +433,15 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
             title="Mis datos informativos"
             done={myDataDone}
             action={
-              <Link className="btn btn-ghost btn-sm" href="/registro-pat-2?editar=datos">
-                <Pencil aria-hidden="true" /> {myDataDone ? "Editar" : "Completar"}
+              <Link className="btn btn-ghost btn-sm" href="/perfil?volver=pat">
+                <Pencil aria-hidden="true" /> {myDataDone ? "Revisar en Mis datos" : "Completar en Mis datos"}
               </Link>
             }
           >
             <p className="text-muted">
               {myDataDone
-                ? "Tus datos están completos. Aparecen en tu página del formato."
-                : "Te faltan datos obligatorios (nivel, paralelo, nacimiento, estado civil y residencia)."}
+                ? "Tus datos están completos. Se toman de «Mis datos» y aparecen en tu página del formato."
+                : "Te faltan datos del formato. Complétalos en «Mis datos»; lo académico lo registra secretaría."}
             </p>
           </Step>
 

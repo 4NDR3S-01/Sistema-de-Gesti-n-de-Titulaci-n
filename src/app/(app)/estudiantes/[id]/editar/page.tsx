@@ -56,6 +56,8 @@ export default async function EditStudentPage(
           landline: student.landline ?? "",
           curriculumChanges: student.curriculum_changes?.toString() ?? "",
           enrollmentYear: student.enrollment_year?.toString() ?? "",
+          parallel: student.parallel ?? "",
+          academicPeriod: student.academic_period ?? "",
         }}
       />
     </>

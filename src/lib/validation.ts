@@ -156,6 +156,9 @@ export const studentStaffSchema = z.object({
   address: optional(addressField),
   landline: optional(landlineField),
   curriculumChanges: curriculumChangesField,
+  // Datos académicos del formato PAT que registra secretaría.
+  parallel: optional(z.enum(patParallels, { errorMap: () => ({ message: "Selecciona un paralelo válido." }) })),
+  academicPeriod: optional(z.string().regex(ACADEMIC_PERIOD_PATTERN, "Selecciona un periodo académico válido.")),
   enrollmentYear: z.preprocess(
     emptyToUndefined,
     z.coerce
@@ -178,9 +181,7 @@ export const studentCreateSchema = studentStaffSchema.extend({
  * semestre y año de ingreso los gestiona secretaría.
  */
 export const studentSelfSchema = z.object({
-  cedula: required(studentStaffSchema.shape.cedula),
-  name: required(personName("los nombres")),
-  lastname: required(personName("los apellidos")),
+  // Cédula, nombres y apellidos los registra secretaría: si llegan, se ignoran.
   sex: required(sexField),
   personalEmail: required(personalEmailField),
   address: required(addressField),
@@ -261,7 +262,87 @@ const flag = z.preprocess((value) => value === true || value === "on" || value =
 const oneOf = <T extends readonly [string, ...string[]]>(values: T, message: string) =>
   z.preprocess(emptyToUndefined, z.enum(values, { errorMap: () => ({ message }) }));
 
-/** Datos informativos del formato que completa cada integrante. */
+/** Datos del formato que llena el propio estudiante (en «Mis datos»). */
+const personalShape = {
+  birthDate: z.preprocess(
+    emptyToUndefined,
+    z
+      .string({ required_error: "Ingresa tu fecha de nacimiento." })
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Ingresa una fecha válida.")
+      .refine((value) => {
+        const age = ageFrom(value);
+        return age !== null && age >= 16 && age <= 90;
+      }, "Revisa la fecha de nacimiento."),
+  ),
+  nationality: z.preprocess(
+    emptyToUndefined,
+    z
+      .string({ required_error: "Ingresa tu nacionalidad." })
+      .trim()
+      .min(3, "Ingresa tu nacionalidad.")
+      .max(60, "La nacionalidad no puede superar 60 caracteres."),
+  ),
+  maritalStatus: oneOf(maritalStatuses, "Selecciona tu estado civil."),
+  province: oneOf(ecuadorProvinces, "Selecciona tu provincia de residencia."),
+  canton: z.preprocess(
+    emptyToUndefined,
+    z
+      .string({ required_error: "Ingresa tu cantón de residencia." })
+      .trim()
+      .min(3, "Ingresa tu cantón de residencia.")
+      .max(80, "El cantón no puede superar 80 caracteres."),
+  ),
+  parish: optionalText(80, "La parroquia"),
+  hasDisability: flag,
+  disabilities: z
+    .array(
+      z.object({
+        type: z.enum(disabilityTypes, { errorMap: () => ({ message: "Selecciona un tipo válido." }) }),
+        degree: z.coerce
+          .number({ invalid_type_error: "Ingresa un porcentaje válido." })
+          .int("Ingresa un porcentaje entero.")
+          .min(1, "El grado debe estar entre 1 y 100.")
+          .max(100, "El grado debe estar entre 1 y 100."),
+      }),
+    )
+    .default([]),
+  hasNee: z.preprocess(
+    (value) =>
+      value === true || value === "true" || value === "on"
+        ? true
+        : value === false || value === "false"
+          ? false
+          : undefined,
+    z.boolean({ required_error: "Responde si posees NEE." }),
+  ),
+  neeDetail: optionalText(200, "La descripción de las NEE"),
+};
+
+type PersonalShape = z.infer<z.ZodObject<typeof personalShape>>;
+
+const refinePersonal = (data: PersonalShape, ctx: z.RefinementCtx) => {
+  if (data.hasDisability) {
+    if (!data.disabilities.length) {
+      ctx.addIssue({ code: "custom", path: ["disabilities"], message: "Marca al menos un tipo de discapacidad con su grado." });
+    }
+    const types = data.disabilities.map((item) => item.type);
+    if (new Set(types).size !== types.length) {
+      ctx.addIssue({ code: "custom", path: ["disabilities"], message: "Cada tipo de discapacidad se marca una sola vez." });
+    }
+  }
+  if (data.hasNee && (!data.neeDetail || data.neeDetail.length < 3)) {
+    ctx.addIssue({ code: "custom", path: ["neeDetail"], message: "Indica cuál o cuáles NEE posees." });
+  }
+
+};
+
+const cleanPersonal = <T extends PersonalShape>(data: T) => ({
+  ...data,
+  disabilities: data.hasDisability ? data.disabilities : [],
+  neeDetail: data.hasNee ? data.neeDetail : undefined,
+});
+
+/** Datos informativos completos de un integrante (versiones anteriores de la app los envían juntos). */
 export const patPersonalSchema = z
   .object({
     // Opcional en el servidor para no rechazar versiones anteriores de la app; la web lo pide.
@@ -271,78 +352,15 @@ export const patPersonalSchema = z
     ),
     level: oneOf(patLevels, "Selecciona tu nivel."),
     parallel: oneOf(patParallels, "Selecciona tu paralelo."),
-    birthDate: z.preprocess(
-      emptyToUndefined,
-      z
-        .string({ required_error: "Ingresa tu fecha de nacimiento." })
-        .regex(/^\d{4}-\d{2}-\d{2}$/, "Ingresa una fecha válida.")
-        .refine((value) => {
-          const age = ageFrom(value);
-          return age !== null && age >= 16 && age <= 90;
-        }, "Revisa la fecha de nacimiento."),
-    ),
-    nationality: z.preprocess(
-      emptyToUndefined,
-      z
-        .string({ required_error: "Ingresa tu nacionalidad." })
-        .trim()
-        .min(3, "Ingresa tu nacionalidad.")
-        .max(60, "La nacionalidad no puede superar 60 caracteres."),
-    ),
-    maritalStatus: oneOf(maritalStatuses, "Selecciona tu estado civil."),
-    province: oneOf(ecuadorProvinces, "Selecciona tu provincia de residencia."),
-    canton: z.preprocess(
-      emptyToUndefined,
-      z
-        .string({ required_error: "Ingresa tu cantón de residencia." })
-        .trim()
-        .min(3, "Ingresa tu cantón de residencia.")
-        .max(80, "El cantón no puede superar 80 caracteres."),
-    ),
-    parish: optionalText(80, "La parroquia"),
-    hasDisability: flag,
-    disabilities: z
-      .array(
-        z.object({
-          type: z.enum(disabilityTypes, { errorMap: () => ({ message: "Selecciona un tipo válido." }) }),
-          degree: z.coerce
-            .number({ invalid_type_error: "Ingresa un porcentaje válido." })
-            .int("Ingresa un porcentaje entero.")
-            .min(1, "El grado debe estar entre 1 y 100.")
-            .max(100, "El grado debe estar entre 1 y 100."),
-        }),
-      )
-      .default([]),
-    hasNee: z.preprocess(
-      (value) =>
-        value === true || value === "true" || value === "on"
-          ? true
-          : value === false || value === "false"
-            ? false
-            : undefined,
-      z.boolean({ required_error: "Responde si posees NEE." }),
-    ),
-    neeDetail: optionalText(200, "La descripción de las NEE"),
+    ...personalShape,
   })
-  .superRefine((data, ctx) => {
-    if (data.hasDisability) {
-      if (!data.disabilities.length) {
-        ctx.addIssue({ code: "custom", path: ["disabilities"], message: "Marca al menos un tipo de discapacidad con su grado." });
-      }
-      const types = data.disabilities.map((item) => item.type);
-      if (new Set(types).size !== types.length) {
-        ctx.addIssue({ code: "custom", path: ["disabilities"], message: "Cada tipo de discapacidad se marca una sola vez." });
-      }
-    }
-    if (data.hasNee && (!data.neeDetail || data.neeDetail.length < 3)) {
-      ctx.addIssue({ code: "custom", path: ["neeDetail"], message: "Indica cuál o cuáles NEE posees." });
-    }
-  })
-  .transform((data) => ({
-    ...data,
-    disabilities: data.hasDisability ? data.disabilities : [],
-    neeDetail: data.hasNee ? data.neeDetail : undefined,
-  }));
+  .superRefine(refinePersonal)
+  .transform(cleanPersonal);
+
+/** Lo que el estudiante guarda en «Mis datos»: nivel, paralelo y periodo los registra secretaría. */
+export const studentPersonalSchema = z.object(personalShape).superRefine(refinePersonal).transform(cleanPersonal);
+
+export type StudentPersonalInput = z.infer<typeof studentPersonalSchema>;
 
 export type PatPersonalInput = z.infer<typeof patPersonalSchema>;
 

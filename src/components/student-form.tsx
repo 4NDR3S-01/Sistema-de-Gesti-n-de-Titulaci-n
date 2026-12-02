@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import { STUDENT_EMAIL_DOMAIN } from "@/lib/institution";
+import { academicPeriods, patParallels } from "@/lib/pat-options";
 
 type CareerOption = { id: number; name: string; faculty: string };
 
@@ -22,6 +23,8 @@ export type StudentFormValues = {
   careerId: string;
   semester: string;
   enrollmentYear: string;
+  parallel?: string;
+  academicPeriod?: string;
 };
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
@@ -54,14 +57,15 @@ function PersonalFields({
         <p>Identificación y contacto, en el orden del formulario institucional.</p>
       </div>
       <div className="form-grid">
-        <Field label="Cédula" name="cedula" error={errors.cedula} hint="10 dígitos, sin guiones." required>
-          <input id="cedula" name="cedula" defaultValue={value("cedula")} required inputMode="numeric" pattern="\d{10}" maxLength={10} />
+        {/* El estudiante ve su identificación sin poder cambiarla: la registra secretaría. */}
+        <Field label="Cédula" name="cedula" error={errors.cedula} hint={required ? "Lo registra secretaría." : "10 dígitos, sin guiones."} required>
+          <input id="cedula" name="cedula" defaultValue={value("cedula")} required readOnly={required} inputMode="numeric" pattern="\d{10}" maxLength={10} />
         </Field>
-        <Field label="Apellidos" name="lastname" error={errors.lastname} hint="Primero los apellidos (ej.: Pérez Loor)." required>
-          <input id="lastname" name="lastname" defaultValue={value("lastname")} required maxLength={100} autoComplete="family-name" />
+        <Field label="Apellidos" name="lastname" error={errors.lastname} hint={required ? "Lo registra secretaría." : "Primero los apellidos (ej.: Pérez Loor)."} required>
+          <input id="lastname" name="lastname" defaultValue={value("lastname")} required readOnly={required} maxLength={100} autoComplete="family-name" />
         </Field>
-        <Field label="Nombres" name="name" error={errors.name} hint="Luego los nombres (ej.: Ana María)." required>
-          <input id="name" name="name" defaultValue={value("name")} required maxLength={100} autoComplete="given-name" />
+        <Field label="Nombres" name="name" error={errors.name} hint={required ? "Lo registra secretaría." : "Luego los nombres (ej.: Ana María)."} required>
+          <input id="name" name="name" defaultValue={value("name")} required readOnly={required} maxLength={100} autoComplete="given-name" />
         </Field>
         <Field
           label="Correo institucional"
@@ -137,7 +141,7 @@ export function StudentForm({
       <fieldset className="form-group">
         <div className="form-group-intro">
           <h2>Datos académicos</h2>
-          <p>Carrera, nivel y año de ingreso. Solo secretaría puede cambiarlos.</p>
+          <p>Carrera, nivel, paralelo, periodo y año de ingreso. Solo secretaría puede cambiarlos.</p>
         </div>
         <div className="form-grid">
           <Field label="Carrera" name="careerId" error={errors.careerId} required>
@@ -162,6 +166,26 @@ export function StudentForm({
               {Array.from({ length: 12 }, (_, index) => index + 1).map((semester) => (
                 <option value={semester} key={semester}>
                   {semester}.º semestre
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Paralelo" name="parallel" error={errors.parallel} hint="Aparece en el formato PAT.">
+            <select id="parallel" name="parallel" defaultValue={value("parallel")}>
+              <option value="">Sin especificar</option>
+              {patParallels.map((parallel) => (
+                <option value={parallel} key={parallel}>
+                  {parallel}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Periodo académico" name="academicPeriod" error={errors.academicPeriod} hint="Aparece en el formato PAT.">
+            <select id="academicPeriod" name="academicPeriod" defaultValue={value("academicPeriod")}>
+              <option value="">Sin especificar</option>
+              {academicPeriods().map((period) => (
+                <option value={period} key={period}>
+                  {period}
                 </option>
               ))}
             </select>
@@ -200,15 +224,18 @@ export function StudentForm({
 export function StudentSelfForm({
   action,
   initial,
+  returnTo,
 }: {
   action: Action;
   initial: Partial<StudentFormValues>;
+  returnTo?: string;
 }) {
   const { state, formAction, value, errors } = useStudentFormState(action, initial);
 
   return (
     <form className="form-card" action={formAction} key={state.submittedAt} noValidate>
       <FormMessage state={state} />
+      {returnTo ? <input type="hidden" name="volver" value={returnTo} /> : null}
       <PersonalFields value={value} errors={errors} required />
       <p className="form-note">
         <span className="field-required">*</span> Campos obligatorios.

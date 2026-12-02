@@ -7,7 +7,6 @@ import {
   deleteScan,
   getActiveMembership,
   hasTeammate,
-  getLatestExtraData,
   inviteTeammate,
   leaveRegistration,
   removeSignature,
@@ -16,15 +15,16 @@ import {
   saveScan,
   saveSignature,
   submitRegistration,
-  updatePersonal,
+  personalDataChanged,
   updateProposal,
 } from "@/lib/data/pat";
-import { getStudentByUserId, type StudentRow } from "@/lib/data/students";
+import { getStudentByUserId, updateStudentPersonalData, type StudentRow } from "@/lib/data/students";
+import { formatDataFor, profileComplete } from "@/lib/profile-rules";
 import { personalDefaults } from "@/lib/pat-defaults";
 import { approvalOptionsFor, isComplexivo, type PatExtraData } from "@/lib/pat-options";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
 import { personalInput, proposalInput } from "@/lib/pat-input";
-import { patPersonalSchema, patProposalSchema } from "@/lib/validation";
+import { patProposalSchema, studentPersonalSchema } from "@/lib/validation";
 
 export const MAX_SCAN_BYTES = 5 * 1024 * 1024;
 const MAX_SIGNATURE_CHARS = 400_000;
@@ -39,6 +39,12 @@ type Context = { student: StudentRow; membership: Membership | null };
 /** Opciones de aprobación que ofrece la carrera del estudiante. */
 export const studentApprovalOptions = (student: StudentRow) =>
   approvalOptionsFor({ approval_option: student.career_approval_option, offers_complexivo: student.career_offers_complexivo });
+
+const PROFILE_INCOMPLETE = failure(
+  422,
+  "profile_incomplete",
+  "Completa tus datos en «Mis datos» antes de registrar tu PAT.",
+);
 
 const WRONG_OPTION = invalid({ approvalOption: ["Elige una de las opciones de aprobación de tu carrera."] });
 
@@ -56,17 +62,23 @@ export async function createPat(user: CurrentUser, input: Record<string, unknown
   if (!ctx.ok) return ctx;
   if (ctx.data.membership) return failure(409, "already_member", "Ya formas parte de un registro PAT 2.");
 
-  const proposal = patProposalSchema.safeParse(proposalInput(input));
-  const personal = patPersonalSchema.safeParse(personalInput(input));
-  if (!proposal.success || !personal.success) {
-    return invalid({
-      ...(proposal.success ? {} : proposal.error.flatten().fieldErrors),
-      ...(personal.success ? {} : personal.error.flatten().fieldErrors),
-    });
+  let student = ctx.data.student;
+  // Versiones anteriores de la app envían los datos informativos junto con la propuesta:
+  // si el perfil aún no los tiene, se guardan en «Mis datos».
+  if (!profileComplete(student) && "hasNee" in input) {
+    const personal = studentPersonalSchema.safeParse(personalInput(input));
+    if (personal.success) {
+      await updateStudentPersonalData(user.id, personal.data);
+      student = (await getStudentByUserId(user.id)) ?? student;
+    }
   }
-  if (!studentApprovalOptions(ctx.data.student).includes(proposal.data.approvalOption)) return WRONG_OPTION;
+  if (!profileComplete(student)) return PROFILE_INCOMPLETE;
+
+  const proposal = patProposalSchema.safeParse(proposalInput(input));
+  if (!proposal.success) return invalid(proposal.error.flatten().fieldErrors);
+  if (!studentApprovalOptions(student).includes(proposal.data.approvalOption)) return WRONG_OPTION;
   try {
-    await createRegistration(ctx.data.student.id, user.id, proposal.data, personal.data);
+    await createRegistration(student.id, user.id, proposal.data);
   } catch (error) {
     if (pgErrorCode(error) === "23505") return failure(409, "already_member", "Ya formas parte de un registro PAT 2.");
     throw error;
@@ -88,24 +100,23 @@ export async function editProposal(user: CurrentUser, input: Record<string, unkn
   return (await updateProposal(membership.registration_id, student.id, user.id, proposal.data)) ? success() : NOT_EDITABLE;
 }
 
-/** Datos informativos para prellenar el formato: lo guardado antes y lo que se deduce de la ficha. */
+/** Datos informativos del formato tal como están en «Mis datos» (los usa la app para prellenar). */
 export async function getPersonalDefaults(user: CurrentUser): Promise<ServiceResult<PatExtraData>> {
   const ctx = await context(user);
   if (!ctx.ok) return ctx;
   const { student } = ctx.data;
-  return success(personalDefaults(student.semester, await getLatestExtraData(student.id)));
+  return success(personalDefaults(student.semester, formatDataFor(student)));
 }
 
+/** El estudiante guarda sus datos del formato en «Mis datos». Anula su firma si ya firmó un borrador. */
 export async function editPersonal(user: CurrentUser, input: Record<string, unknown>): Promise<ServiceResult> {
   const ctx = await context(user);
   if (!ctx.ok) return ctx;
-  const { membership, student } = ctx.data;
-  if (!membership || membership.status !== "ACCEPTED") {
-    return failure(409, "not_member", "Primero acepta la invitación al registro.");
-  }
-  const personal = patPersonalSchema.safeParse(personalInput(input));
+  const personal = studentPersonalSchema.safeParse(personalInput(input));
   if (!personal.success) return invalid(personal.error.flatten().fieldErrors);
-  return (await updatePersonal(membership.registration_id, student.id, user.id, personal.data)) ? success() : NOT_EDITABLE;
+  await updateStudentPersonalData(user.id, personal.data);
+  await personalDataChanged(ctx.data.student.id, user.id);
+  return success();
 }
 
 export async function removeDraft(user: CurrentUser): Promise<ServiceResult> {

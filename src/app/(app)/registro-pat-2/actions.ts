@@ -8,7 +8,6 @@ import {
   answerInvitation,
   createPat,
   dropTeammate,
-  editPersonal,
   editProposal,
   invite,
   leave,
@@ -64,11 +63,6 @@ export async function createPatAction(_prev: FormState, formData: FormData): Pro
 export async function updateProposalAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser(["STUDENT"]);
   return toForm(await editProposal(user, entries(formData)), formData, "propuesta");
-}
-
-export async function updatePersonalAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser(["STUDENT"]);
-  return toForm(await editPersonal(user, Object.fromEntries(formData)), formData, "datos");
 }
 
 export async function deleteDraftAction(): Promise<void> {

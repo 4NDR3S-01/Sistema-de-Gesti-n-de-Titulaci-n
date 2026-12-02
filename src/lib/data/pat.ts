@@ -3,8 +3,10 @@ import type { PoolClient } from "pg";
 import { query, withTransaction } from "@/lib/db";
 import { PAGE_SIZE } from "@/lib/data/users";
 import type { ArticulationDetails, PatExtraData } from "@/lib/pat-options";
+import { formatDataFor, type StudentPersonalData } from "@/lib/profile-rules";
 import {
   canSubmit,
+  isEditable,
   submissionRequirements,
   type MemberRole,
   type MemberStatus,
@@ -12,7 +14,7 @@ import {
   type ProposalLike,
   type Requirement,
 } from "@/lib/pat-rules";
-import type { PatPersonalInput, PatProposalInput } from "@/lib/validation";
+import type { PatProposalInput } from "@/lib/validation";
 
 export type { PatStatus } from "@/lib/pat-rules";
 
@@ -69,7 +71,38 @@ export type PatMember = {
   faculty: string;
   /** Opción de aprobación que asigna su carrera. */
   career_approval_option: string;
+  address: string | null;
+  personal_data: StudentPersonalData;
+  parallel: string | null;
+  academic_period: string | null;
 };
+
+/** Identificación congelada al enviar, para que el documento no cambie después. */
+type IdentitySnapshot = Pick<
+  PatMember,
+  "name" | "lastname" | "email" | "cedula" | "sex" | "personal_email" | "phone" | "landline" | "semester" | "career" | "faculty"
+>;
+type MemberSnapshot = PatExtraData & { identity?: IdentitySnapshot };
+
+/**
+ * Datos del integrante que usa el formato: mientras el registro se puede editar, los
+ * vigentes de su perfil; una vez enviado, la copia que se guardó al enviarlo.
+ */
+function effectiveMember(member: PatMember, status: PatStatus): PatMember {
+  const snapshot = (member.extra_data ?? {}) as MemberSnapshot;
+  const frozen = !isEditable(status) && Object.keys(snapshot).length > 0;
+  if (!frozen) return { ...member, extra_data: formatDataFor(member) };
+  const { identity, ...extra } = snapshot;
+  return { ...member, ...(identity ?? {}), extra_data: extra };
+}
+
+function snapshotOf(member: PatMember): MemberSnapshot {
+  const { name, lastname, email, cedula, sex, personal_email, phone, landline, semester, career, faculty } = member;
+  return {
+    ...formatDataFor(member),
+    identity: { name, lastname, email, cedula, sex, personal_email, phone, landline, semester, career, faculty },
+  };
+}
 
 export type PatEvent = {
   id: number;
@@ -121,7 +154,8 @@ const memberSelect = `
   SELECT m.id, m.registration_id, m.student_id, u.id AS user_id, m.role, m.status, m.extra_data,
          m.signature, m.signature_method, m.signed_at,
          u.name, u.lastname, u.email, s.cedula, s.sex, s.personal_email, s.phone, s.landline, s.semester,
-         c.name AS career, f.name AS faculty, c.approval_option AS career_approval_option
+         c.name AS career, f.name AS faculty, c.approval_option AS career_approval_option,
+         s.address, s.personal_data, s.parallel, s.academic_period
   FROM pat_members m
   JOIN students s ON s.id = m.student_id
   JOIN users u ON u.id = s.user_id
@@ -141,24 +175,13 @@ export async function getActiveMembership(
   return row ?? null;
 }
 
-/** Los últimos datos informativos que el estudiante llenó en cualquier registro (incluso uno anterior). */
-export async function getLatestExtraData(studentId: number): Promise<PatExtraData | null> {
-  const [row] = await query<{ extra_data: PatExtraData }>(
-    `SELECT extra_data FROM pat_members
-     WHERE student_id = $1 AND extra_data <> '{}'::jsonb
-     ORDER BY id DESC LIMIT 1`,
-    [studentId],
-  );
-  return row?.extra_data ?? null;
-}
-
 export async function getPatDetail(registrationId: number): Promise<PatDetail | null> {
   const [registration] = await query<PatRegistration>(`${registrationSelect} WHERE r.id = $1`, [
     registrationId,
   ]);
   if (!registration) return null;
 
-  const [members, scans, events] = await Promise.all([
+  const [rawMembers, scans, events] = await Promise.all([
     query<PatMember>(
       `${memberSelect} WHERE m.registration_id = $1 AND m.status <> 'DECLINED' ORDER BY m.role, m.id`,
       [registrationId],
@@ -179,6 +202,7 @@ export async function getPatDetail(registrationId: number): Promise<PatDetail | 
     ),
   ]);
 
+  const members = rawMembers.map((member) => effectiveMember(member, registration.status));
   const requirements = submissionRequirements({
     participationType: registration.participation_type,
     hasScan: scans.length > 0,
@@ -372,23 +396,6 @@ async function resetSignatures(client: PoolClient, registrationId: number, actor
   }
 }
 
-function personalData(data: PatPersonalInput): PatExtraData {
-  return {
-    academicPeriod: data.academicPeriod,
-    level: data.level,
-    parallel: data.parallel,
-    birthDate: data.birthDate,
-    nationality: data.nationality,
-    maritalStatus: data.maritalStatus,
-    province: data.province,
-    canton: data.canton,
-    parish: data.parish,
-    disabilities: data.disabilities,
-    hasNee: data.hasNee,
-    neeDetail: data.neeDetail,
-  };
-}
-
 const proposalValues = (data: PatProposalInput) => [
   data.approvalOption,
   data.modality ?? null,
@@ -406,7 +413,6 @@ export async function createRegistration(
   studentId: number,
   actorId: number,
   proposal: PatProposalInput,
-  personal: PatPersonalInput,
 ): Promise<number> {
   return withTransaction(async (client) => {
     const { rows } = await client.query<{ id: number }>(
@@ -419,9 +425,9 @@ export async function createRegistration(
     );
     const id = rows[0].id;
     await client.query(
-      `INSERT INTO pat_members (registration_id, student_id, role, status, extra_data, responded_at)
-       VALUES ($1, $2, 'LEADER', 'ACCEPTED', $3, CURRENT_TIMESTAMP)`,
-      [id, studentId, JSON.stringify(personalData(personal))],
+      `INSERT INTO pat_members (registration_id, student_id, role, status, responded_at)
+       VALUES ($1, $2, 'LEADER', 'ACCEPTED', CURRENT_TIMESTAMP)`,
+      [id, studentId],
     );
     await logEvent(client, id, actorId, "CREATED");
     return id;
@@ -459,30 +465,28 @@ export async function updateProposal(
   });
 }
 
-export async function updatePersonal(
-  registrationId: number,
-  studentId: number,
-  actorId: number,
-  personal: PatPersonalInput,
-): Promise<boolean> {
-  return withTransaction(async (client) => {
-    if (!(await lockEditable(client, registrationId))) return false;
-    const updated = await client.query<{ had_signature: boolean }>(
-      `UPDATE pat_members m
-       SET extra_data = $3, signature = NULL, signature_method = NULL, signed_at = NULL
-       FROM (SELECT signature IS NOT NULL AS had_signature FROM pat_members
-             WHERE registration_id = $1 AND student_id = $2) prev
-       WHERE m.registration_id = $1 AND m.student_id = $2 AND m.status = 'ACCEPTED'
-       RETURNING prev.had_signature`,
-      [registrationId, studentId, JSON.stringify(personalData(personal))],
+/**
+ * El estudiante cambió sus datos en «Mis datos». Si tiene un registro que aún se puede
+ * editar y ya lo firmó, su firma y el escaneado se anulan: el documento cambió.
+ */
+export async function personalDataChanged(studentId: number, actorId: number): Promise<void> {
+  await withTransaction(async (client) => {
+    const { rows } = await client.query<{ registration_id: number; signed: boolean }>(
+      `SELECT m.registration_id, m.signature IS NOT NULL AS signed
+       FROM pat_members m JOIN pat_registrations r ON r.id = m.registration_id
+       WHERE m.student_id = $1 AND m.status = 'ACCEPTED' AND r.status IN ('DRAFT', 'RETURNED')
+       FOR UPDATE OF r`,
+      [studentId],
     );
-    if (!updated.rowCount) return false;
-    const scan = await client.query("DELETE FROM pat_scans WHERE registration_id = $1", [registrationId]);
-    if (updated.rows[0].had_signature || scan.rowCount) {
-      await logEvent(client, registrationId, actorId, "SIGNATURES_RESET");
-    }
-    await logEvent(client, registrationId, actorId, "DATA_UPDATED");
-    return true;
+    const row = rows[0];
+    if (!row) return;
+    await client.query(
+      "UPDATE pat_members SET signature = NULL, signature_method = NULL, signed_at = NULL WHERE registration_id = $1 AND student_id = $2",
+      [row.registration_id, studentId],
+    );
+    const scan = await client.query("DELETE FROM pat_scans WHERE registration_id = $1", [row.registration_id]);
+    if (row.signed || scan.rowCount) await logEvent(client, row.registration_id, actorId, "SIGNATURES_RESET");
+    await logEvent(client, row.registration_id, actorId, "DATA_UPDATED");
   });
 }
 
@@ -673,17 +677,18 @@ export async function submitRegistration(
     if (!row || row.student_id !== leaderStudentId) {
       return { ok: false, missing: ["El registro ya no se puede enviar."] };
     }
-    const { rows: members } = await client.query<{
-      name: string;
-      status: MemberStatus;
-      extra_data: PatExtraData;
-      signed: boolean;
-    }>(
-      `SELECT u.name || ' ' || u.lastname AS name, m.status, m.extra_data, m.signature IS NOT NULL AS signed
-       FROM pat_members m JOIN students s ON s.id = m.student_id JOIN users u ON u.id = s.user_id
-       WHERE m.registration_id = $1 AND m.status <> 'DECLINED'`,
+    const { rows: raw } = await client.query<PatMember>(
+      `${memberSelect} WHERE m.registration_id = $1 AND m.status <> 'DECLINED' ORDER BY m.role, m.id`,
       [registrationId],
     );
+    // Datos vigentes del perfil: el registro aún se puede editar.
+    const current = raw.map((member) => effectiveMember(member, row.status));
+    const members = current.map((member) => ({
+      name: `${member.name} ${member.lastname}`,
+      status: member.status,
+      extra_data: member.extra_data,
+      signed: Boolean(member.signature),
+    }));
     const scan = await client.query("SELECT 1 FROM pat_scans WHERE registration_id = $1", [registrationId]);
     const requirements = submissionRequirements({
       participationType: row.participation_type as "INDIVIDUAL" | "GRUPAL",
@@ -698,6 +703,13 @@ export async function submitRegistration(
       "UPDATE pat_registrations SET status = 'PENDING', submitted_at = CURRENT_TIMESTAMP WHERE id = $1",
       [registrationId],
     );
+    // Copia congelada de los datos de cada integrante: el documento enviado ya no cambia.
+    for (const member of current.filter((item) => item.status === "ACCEPTED")) {
+      await client.query("UPDATE pat_members SET extra_data = $1 WHERE id = $2", [
+        JSON.stringify(snapshotOf(member)),
+        member.id,
+      ]);
+    }
     await logEvent(client, registrationId, actorId, "SUBMITTED");
     return { ok: true };
   });
