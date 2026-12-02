@@ -123,6 +123,13 @@ export const mailTemplates = {
       action: registro(base),
     }),
 
+  test: ({ base, sender }: Base & { sender: string }) =>
+    compose("Correo de prueba del sistema de titulación", {
+      heading: "El envío de correos funciona",
+      lines: [`Este es un correo de prueba enviado por ${sender} desde Administración.`, "Si lo recibiste, los avisos del trámite llegarán a los estudiantes y a secretaría."],
+      action: { label: "Abrir el sistema", href: base },
+    }),
+
   draftDeleted: ({ base, leader, title }: Base & { leader: string; title: string }) =>
     compose("Se eliminó el borrador del que formabas parte", {
       heading: "Borrador eliminado",

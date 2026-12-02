@@ -11,6 +11,7 @@ import {
   FilePen,
   Gavel,
   GraduationCap,
+  Mail,
   House,
   LogOut,
   Menu,
@@ -75,6 +76,7 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
       links: [
         { href: "/admin/usuarios", label: "Usuarios", icon: Users },
         { href: "/admin/carreras", label: "Carreras y facultades", icon: Building2 },
+        { href: "/admin/correo", label: "Correo", icon: Mail },
       ],
     });
   }

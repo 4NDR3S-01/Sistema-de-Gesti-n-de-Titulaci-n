@@ -69,3 +69,9 @@ export async function sendMail(to: string[], mail: Mail): Promise<MailResult> {
     return "failed";
   }
 }
+
+/** Estado del correo para mostrarlo en Administración (sin revelar la contraseña). */
+export function mailStatus(): { configured: boolean; sender: string | null } {
+  const user = process.env.SMTP_USER ?? null;
+  return { configured: Boolean(user && process.env.SMTP_PASSWORD), sender: process.env.MAIL_FROM ?? user };
+}

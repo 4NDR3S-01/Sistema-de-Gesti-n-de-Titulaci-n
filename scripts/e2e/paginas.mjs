@@ -39,7 +39,7 @@ const firstReg = process.argv[3];
 if (firstReg) await visit(secretary, `/aprobacion-pat-2/${firstReg}`);
 
 const admin = await session("admin@uleam.edu.ec", "staff");
-for (const p of ["/panel", "/admin/usuarios", "/admin/usuarios/nuevo", "/admin/usuarios/1/editar", "/admin/carreras", "/estudiantes", "/aprobacion-pat-2", "/tribunales", "/opciones-titulacion"]) await visit(admin, p);
+for (const p of ["/panel", "/admin/usuarios", "/admin/usuarios/nuevo", "/admin/usuarios/1/editar", "/admin/carreras", "/admin/correo", "/estudiantes", "/aprobacion-pat-2", "/tribunales", "/opciones-titulacion"]) await visit(admin, p);
 
 await visit("", "/panel", 307);
 await visit("", "/app");
