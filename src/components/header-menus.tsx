@@ -68,6 +68,7 @@ const segmentLabels: Record<string, string> = {
   editar: "Editar",
   "aprobacion-pat-2": "Aprobación de PAT 2",
   tribunales: "Tribunales de defensa",
+  "opciones-titulacion": "Opciones de titulación",
   admin: "Administración",
   usuarios: "Usuarios",
   carreras: "Carreras y facultades",

@@ -4500,3 +4500,10 @@ details.disclosure > .disclosure-body {
   display: grid;
   gap: 2px;
 }
+
+/* Datos que registra secretaría: se ven, pero no se editan. */
+.field input[readonly] {
+  background: var(--sunken);
+  color: var(--ink-2);
+  cursor: default;
+}
