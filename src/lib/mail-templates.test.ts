@@ -24,6 +24,12 @@ describe("plantillas de correo", () => {
     expect(mail.text).toMatch(/15 de diciembre/);
   });
 
+  it("el correo dice qué pasó en una etiqueta y lleva un botón claro", () => {
+    const mail = mailTemplates.approved({ base, title: "Tema", observations: null });
+    expect(mail.html).toContain("Tema aprobado");
+    expect(mail.html).toMatch(/<a [^>]*href="https:\/\/gestion\.example\.edu\.ec\/registro-pat-2"/);
+  });
+
   it("escapa el HTML de lo que escriben las personas", () => {
     const mail = mailTemplates.returned({ base, title: "<b>x</b>", observations: "<script>alert(1)</script>" });
     expect(mail.html).not.toContain("<script>");
@@ -49,7 +55,10 @@ describe("plantillas de correo", () => {
     for (const mail of all) {
       expect(mail.subject.length).toBeGreaterThan(5);
       expect(mail.text.length).toBeGreaterThan(20);
-      expect(mail.html).toContain("Titulación ULEAM");
+      expect(mail.html).toContain("Gestión de Titulación");
+      // Texto de vista previa (preheader) y sin la frase de remitente automático que filtran los antispam.
+      expect(mail.html).toContain('class="preheader"');
+      expect(mail.html).not.toContain("No respondas");
     }
   });
 });

@@ -26,5 +26,8 @@ describe("envío de correos", () => {
     expect(sent.map((mail) => mail.to)).toEqual(["victor@live.uleam.edu.ec", "ana@gmail.com"]);
     expect(sent.every((mail) => mail.bcc === undefined)).toBe(true);
     expect(sent.some((mail) => mail.to === "sistema@gmail.com")).toBe(false);
+    // Nombre del remitente propio del sistema (no el de la universidad desde un Gmail) y respuesta posible.
+    expect(sent[0].from).toBe('"Sistema de Gestión de Titulación" <sistema@gmail.com>');
+    expect(sent[0].replyTo).toBe("sistema@gmail.com");
   });
 });
