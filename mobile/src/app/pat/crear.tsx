@@ -9,6 +9,7 @@ import { useForm } from "@/hooks/use-form";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { proposalPayload } from "@/lib/pat-payload";
+import { showToast } from "@/components/toast";
 
 export default function CreatePat() {
   const catalog = useCatalog();
@@ -30,6 +31,7 @@ export default function CreatePat() {
           onPress={async () => {
             if (await form.submit((values) => api.post("/api/v1/pat", proposalPayload(values)))) {
               await refresh();
+              showToast("Borrador guardado. Sigue con los pasos de tu registro.");
               router.replace("/(student)/registro");
             }
           }}

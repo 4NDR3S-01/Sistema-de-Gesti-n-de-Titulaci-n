@@ -11,6 +11,7 @@ import { useForm } from "@/hooks/use-form";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { personalPayload, personalValues } from "@/lib/pat-payload";
+import { showToast } from "@/components/toast";
 
 const levelBySemester: Record<number, string> = { 7: "Séptimo", 8: "Octavo", 9: "Noveno", 10: "Décimo" };
 
@@ -60,6 +61,7 @@ export default function EditProfile() {
             });
             if (saved) {
               await refresh();
+              showToast("Tus datos se guardaron.");
               router.back();
             }
           }}

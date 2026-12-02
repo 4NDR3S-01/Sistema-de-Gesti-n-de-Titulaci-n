@@ -27,6 +27,7 @@ import { useResource } from "@/hooks/use-resource";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { openPdf, sharePdfFrom } from "@/lib/documents";
+import { showToast } from "@/components/toast";
 import { dateTime, statusLabel, statusTone } from "@/lib/format";
 import { colors, radius, elevation } from "@/lib/theme";
 import type { StudentPat } from "@/lib/types";
@@ -63,20 +64,18 @@ export default function Registro() {
   const { me: auth, refresh: refreshMe } = useAuth();
   const { data, error, refreshing, refresh, reload } = useResource(() => api.get<StudentPat>("/api/v1/pat"));
   const [busy, setBusy] = useState<string | null>(null);
-  const [flash, setFlash] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
   /** Ejecuta una acción, muestra el resultado y recarga el registro. */
   async function act(key: string, fn: () => Promise<unknown>, success: string) {
     setBusy(key);
-    setFlash(null);
     try {
       await fn();
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setFlash({ tone: "success", text: success });
+      showToast(success);
       await Promise.all([reload(), refreshMe()]);
     } catch (caught) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setFlash({ tone: "danger", text: caught instanceof ApiError ? caught.message : "No se pudo completar la acción." });
+      showToast(caught instanceof ApiError ? caught.message : "No se pudo completar la acción.", "danger");
     } finally {
       setBusy(null);
     }
@@ -92,7 +91,7 @@ export default function Registro() {
         "Formato PAT-04-F-002",
       );
     } catch (caught) {
-      setFlash({ tone: "danger", text: caught instanceof ApiError ? caught.message : "No se pudo abrir el PDF." });
+      showToast(caught instanceof ApiError ? caught.message : "No se pudo abrir el PDF.", "danger");
     } finally {
       setBusy(null);
     }
@@ -103,7 +102,7 @@ export default function Registro() {
     if (picked.canceled) return;
     const file = picked.assets[0];
     if (file.size && file.size > 5 * 1024 * 1024) {
-      setFlash({ tone: "danger", text: "El archivo supera 5 MB. Escanéalo con menor resolución." });
+      showToast("El archivo supera 5 MB. Escanéalo con menor resolución.", "danger");
       return;
     }
     await act(
@@ -455,7 +454,6 @@ export default function Registro() {
 
   return (
     <Screen tabbed refreshing={refreshing} onRefresh={refresh}>
-      {flash ? <Banner tone={flash.tone}>{flash.text}</Banner> : null}
       {content()}
     </Screen>
   );

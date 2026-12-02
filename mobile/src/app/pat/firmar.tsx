@@ -11,6 +11,7 @@ import { Banner, Button, Card, Screen, Segmented, T } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { colors, radius } from "@/lib/theme";
+import { showToast } from "@/components/toast";
 
 type Mode = "draw" | "photo";
 
@@ -136,6 +137,7 @@ export default function Sign() {
     try {
       await api.put("/api/v1/pat/signature", { image: preview, method: mode === "draw" ? "DRAW" : "PHOTO" });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast("Firma guardada.");
       router.back();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "No se pudo guardar la firma.");
