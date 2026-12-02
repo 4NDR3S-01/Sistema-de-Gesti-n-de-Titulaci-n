@@ -152,6 +152,12 @@ nuestra por coherencia; la nota sobre el título del tutor se conserva.
 - Migración: paralelo y periodo académico se copian a la ficha desde el último registro del
   estudiante, si los tiene.
 
+### Se retira el escaneo de la cédula
+
+La app ya no ofrece «Escanear cédula» (OCR) para llenar datos: la cédula y los datos de
+identificación los registra secretaría. Se quitan el componente `CedulaScanner`,
+`mobile/src/lib/cedula.ts` y su dependencia de reconocimiento de texto. (Pedido del 2026-12-01.)
+
 ### Registro bloqueado hasta completar los datos
 
 - No se puede crear un registro PAT mientras los datos del formato no estén completos. La página
