@@ -1,8 +1,21 @@
 /** Opciones del formato institucional PAT-04-F-002 (compartidas por cliente y servidor). */
 
 export const TIC_OPTION = "Trabajo de Integración Curricular";
+export const UT_OPTION = "Unidad de Titulación";
+export const COMPLEXIVO_OPTION = "Examen de carácter complexivo";
 
-export const patApprovalOptions = [TIC_OPTION, "Unidad de Titulación"] as const;
+/** Todas las opciones que puede tener un registro. */
+export const patApprovalOptions = [TIC_OPTION, UT_OPTION, COMPLEXIVO_OPTION] as const;
+
+/** Opción que cada carrera asigna a sus estudiantes (fila 1 del formato). */
+export const careerApprovalChoices = [TIC_OPTION, UT_OPTION] as const;
+
+export const isComplexivo = (option: string | null | undefined) => option === COMPLEXIVO_OPTION;
+
+/** Opciones que ve un estudiante según su carrera. */
+export function approvalOptionsFor(career: { approval_option: string; offers_complexivo: boolean }): string[] {
+  return career.offers_complexivo ? [career.approval_option, COMPLEXIVO_OPTION] : [career.approval_option];
+}
 
 
 /** Líneas de investigación institucionales (orden del formato). */
