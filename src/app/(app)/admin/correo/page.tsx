@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { sendTestMailAction } from "@/app/(app)/admin/correo/actions";
-import { TestMailForm } from "@/components/test-mail-form";
+import { sendTestMailAction, sendTestPushAction } from "@/app/(app)/admin/correo/actions";
+import { TestMailForm, TestPushForm } from "@/components/test-mail-form";
 import { Alert, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/current-user";
 import { mailStatus } from "@/lib/mail";
@@ -39,6 +39,7 @@ export default async function MailPage() {
           </Alert>
         )}
         <TestMailForm action={sendTestMailAction} />
+        <TestPushForm action={sendTestPushAction} />
       </div>
     </>
   );
