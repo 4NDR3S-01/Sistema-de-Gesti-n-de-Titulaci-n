@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { NewPasswordInput } from "@/components/new-password-input";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState, type FormState } from "@/lib/form-state";
 
@@ -62,16 +63,15 @@ export function UserForm({
       <fieldset className="form-group">
         <div className="form-group-intro">
           <h2>{mode === "create" ? "Acceso" : "Restablecer contraseña"}</h2>
-          <p>{mode === "create" ? "Mínimo 8 caracteres. Compártela de forma segura." : "Déjala vacía para mantener la contraseña actual."}</p>
+          <p>{mode === "create" ? "Define la contraseña inicial y compártela de forma segura." : "Déjala vacía para mantener la contraseña actual."}</p>
         </div>
         <div className="form-grid">
           <Field
             label={mode === "create" ? "Contraseña inicial" : "Nueva contraseña"}
             name="password"
             error={errors.password}
-            hint={mode === "create" ? "Mínimo 8 caracteres." : "Déjala vacía para mantener la actual."}
           >
-            <input id="password" name="password" type="password" minLength={8} maxLength={72} required={mode === "create"} autoComplete="new-password" />
+            <NewPasswordInput name="password" required={mode === "create"} invalid={Boolean(errors.password?.length)} />
           </Field>
         </div>
       </fieldset>

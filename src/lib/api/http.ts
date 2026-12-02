@@ -24,8 +24,8 @@ async function tokenVersion(userId: number): Promise<number | null> {
  * Emite un token para la app. Lleva la versión de credenciales del usuario:
  * al cambiar la contraseña se incrementa y los tokens anteriores dejan de valer.
  */
-export async function issueToken(userId: number): Promise<{ token: string; expiresAt: string }> {
-  const version = await tokenVersion(userId);
+export async function issueToken(userId: number, verifiedVersion?: number): Promise<{ token: string; expiresAt: string }> {
+  const version = verifiedVersion ?? await tokenVersion(userId);
   if (version === null) throw new Error(`Usuario ${userId} inexistente al emitir token`);
   const expires = new Date(Date.now() + TOKEN_DAYS * 24 * 60 * 60 * 1000);
   const token = await new SignJWT({ ver: version })

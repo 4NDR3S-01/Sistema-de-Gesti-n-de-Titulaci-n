@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearSuccessfulLogin, clientIp, loginIsRateLimited, recordFailedLogin } from "@/lib/login-rate-limit";
+import { clientIp, loginAccountKey } from "@/lib/login-rate-limit";
+
+vi.mock("@/lib/db", () => ({ query: vi.fn() }));
 
 const req = (headers: Record<string, string> = {}) => new Request("http://localhost/api", { headers });
 
@@ -7,17 +9,11 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("límite de intentos por identificador", () => {
-  it("bloquea tras 7 fallos y se libera con un acceso correcto", () => {
-    const id = "bloqueo@live.uleam.edu.ec";
-    for (let i = 0; i < 6; i++) recordFailedLogin(id, req());
-    expect(loginIsRateLimited(id, req())).toBe(false);
-    recordFailedLogin(id, req());
-    expect(loginIsRateLimited(id, req())).toBe(true);
-    // Mayúsculas y espacios cuentan como el mismo identificador.
-    expect(loginIsRateLimited(`  ${id.toUpperCase()} `, req())).toBe(true);
-    clearSuccessfulLogin(id);
-    expect(loginIsRateLimited(id, req())).toBe(false);
+describe("clave del límite de intentos", () => {
+  it("usa la misma clave para los identificadores de una cuenta", () => {
+    expect(loginAccountKey(1, "estudiante@live.uleam.edu.ec")).toBe(loginAccountKey(1, "1710034065"));
+    expect(loginAccountKey(1, "1710034065")).not.toBe(loginAccountKey(2, "1710034065"));
+    expect(loginAccountKey(undefined, "1710034065")).not.toBe(loginAccountKey(1, "1710034065"));
   });
 });
 

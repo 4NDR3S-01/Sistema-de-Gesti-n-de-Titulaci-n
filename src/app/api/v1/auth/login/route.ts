@@ -1,15 +1,14 @@
-import { verifyCredentials } from "@/lib/auth-credentials";
+import { getCredentialLoginStatus, verifyCredentials } from "@/lib/auth-credentials";
 import { getRoleLabel } from "@/lib/auth-roles";
 import { fail, handler, issueToken, ok, readJson } from "@/lib/api/http";
-import { getLoginRateLimitStatus } from "@/lib/login-rate-limit";
 
 /** Inicio de sesión de la app: correo institucional completo o cédula + contraseña y tipo de cuenta. */
 export const POST = handler(async (request: Request) => {
   const body = await readJson(request);
   const user = await verifyCredentials(body.identifier, body.password, body.audience, request);
   if (!user) {
-    const identifier = typeof body.identifier === "string" ? body.identifier.trim().toLowerCase().slice(0, 256) : "";
-    const status = identifier ? getLoginRateLimitStatus(identifier, request) : { blocked: false, waitSeconds: 0 };
+    const identifier = typeof body.identifier === "string" ? body.identifier.trim() : "";
+    const status = identifier ? await getCredentialLoginStatus(identifier, request) : { blocked: false, waitSeconds: 0 };
     if (status.blocked) {
       const minutes = Math.max(1, Math.ceil(status.waitSeconds / 60));
       return fail({
@@ -25,11 +24,12 @@ export const POST = handler(async (request: Request) => {
     });
   }
   if (user.role === "ADMIN" || user.role === "SECRETARY" || user.role === "STUDENT") {
-    const { token, expiresAt } = await issueToken(user.id);
+    const { tokenVersion, ...profile } = user;
+    const { token, expiresAt } = await issueToken(user.id, tokenVersion);
     return ok({
       token,
       expiresAt,
-      user: { ...user, roleLabel: getRoleLabel(user.role) },
+      user: { ...profile, roleLabel: getRoleLabel(user.role) },
     });
   }
   return fail({ status: 403, code: "forbidden", message: "Tu rol no tiene acceso a la app." });

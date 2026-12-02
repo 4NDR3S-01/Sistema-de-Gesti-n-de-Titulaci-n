@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Public_Sans } from "next/font/google";
 import { AuthSessionProvider } from "@/components/auth-session-provider";
+import { SiteFooter } from "@/components/login-footer";
 import "./globals.css";
 
 const publicSans = Public_Sans({
@@ -26,7 +27,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={publicSans.variable}>
       <body>
-        <AuthSessionProvider>{children}</AuthSessionProvider>
+        <AuthSessionProvider>
+          {children}
+          <SiteFooter />
+        </AuthSessionProvider>
       </body>
     </html>
   );

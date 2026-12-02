@@ -10,6 +10,7 @@ export type LoginUser = {
   lastname: string;
   email: string;
   password_hash: string;
+  token_version: number;
   is_active: boolean;
   role: string;
 };
@@ -27,7 +28,7 @@ export type UserRow = {
 
 export async function findUserByEmail(email: string): Promise<LoginUser | null> {
   const [row] = await query<LoginUser>(
-    `SELECT u.id, u.name, u.lastname, u.email, u.password_hash, u.is_active, r.name AS role
+    `SELECT u.id, u.name, u.lastname, u.email, u.password_hash, u.token_version, u.is_active, r.name AS role
      FROM users u
      JOIN roles r ON r.id = u.role_id
      WHERE LOWER(u.email) = LOWER($1)`,
@@ -39,7 +40,7 @@ export async function findUserByEmail(email: string): Promise<LoginUser | null> 
 /** Usuario de un estudiante a partir de su cédula. */
 export async function findUserByCedula(cedula: string): Promise<LoginUser | null> {
   const [row] = await query<LoginUser>(
-    `SELECT u.id, u.name, u.lastname, u.email, u.password_hash, u.is_active, r.name AS role
+    `SELECT u.id, u.name, u.lastname, u.email, u.password_hash, u.token_version, u.is_active, r.name AS role
      FROM students s
      JOIN users u ON u.id = s.user_id
      JOIN roles r ON r.id = u.role_id
@@ -146,7 +147,7 @@ export async function updateUser(
   if (data.password) {
     params.push(await bcrypt.hash(data.password, 12));
     sets.push(`password_hash = $${params.length}`);
-    // Una contraseña nueva invalida los tokens de la app emitidos antes.
+    // Una contraseña nueva invalida las sesiones emitidas antes.
     sets.push("token_version = token_version + 1");
   }
   params.push(id);
@@ -183,9 +184,9 @@ export async function changeOwnPassword(
   const [row] = await query<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = $1", [id]);
   if (!row || !BCRYPT_HASH.test(row.password_hash)) return "no-password";
   if (!(await bcrypt.compare(current, row.password_hash))) return "wrong-current";
-  await query(
-    "UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2",
-    [await bcrypt.hash(next, 12), id],
+  const updated = await query(
+    "UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2 AND password_hash = $3 RETURNING id",
+    [await bcrypt.hash(next, 12), id, row.password_hash],
   );
-  return "ok";
+  return updated.length ? "ok" : "wrong-current";
 }

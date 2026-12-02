@@ -1,37 +1,22 @@
-/**
- * Protección básica de intentos de contraseña para una única instancia Node.js.
- * No consulta ni modifica PostgreSQL y no bloquea permanentemente ninguna cuenta.
- * Para despliegues con múltiples instancias/serverless, migrar estos contadores a Redis
- * o al limitador perimetral de la infraestructura.
- */
 import "server-only";
 import { createHash } from "node:crypto";
+import { query } from "@/lib/db";
 
-const WINDOW_MS = 15 * 60 * 1000;
-const MAX_BY_ID = 7;
+const WINDOW_SECONDS = 15 * 60;
+const MAX_BY_ACCOUNT = 7;
 const MAX_BY_IP = 30;
-const MAX_ENTRIES = 5000;
-
-type Attempt = { failures: number; expiresAt: number };
-const attempts = new Map<string, Attempt>();
 
 function hash(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function keys(identifier: string, request: Request): string[] {
-  const result = [`id:${hash(identifier.trim().toLowerCase())}`];
-  const ip = clientIp(request);
-  if (ip) result.push(`ip:${hash(ip)}`);
-  return result;
+export function loginAccountKey(accountId: number | undefined, identifier: string): string {
+  return accountId === undefined
+    ? `id:${hash(identifier)}`
+    : `user:${hash(String(accountId))}`;
 }
 
-/**
- * IP del cliente según el proxy inverso. Sin TRUST_PROXY=true estas cabeceras las
- * puede inventar cualquiera, así que se ignoran y solo cuenta el límite por identificador.
- * De X-Forwarded-For se toma la última entrada: la que agregó nuestro proxy
- * (las anteriores las envía el cliente y pueden ser falsas).
- */
+/** Lee la IP solo si el proxy de confianza fija las cabeceras. */
 export function clientIp(request: Request): string | undefined {
   if (process.env.TRUST_PROXY !== "true") return undefined;
   const realIp = request.headers.get("x-real-ip")?.trim();
@@ -40,72 +25,54 @@ export function clientIp(request: Request): string | undefined {
   return forwarded?.at(-1);
 }
 
-function current(key: string, now: number): Attempt | undefined {
-  const entry = attempts.get(key);
-  if (!entry) return undefined;
-  if (entry.expiresAt <= now) {
-    attempts.delete(key);
-    return undefined;
-  }
-  return entry;
+function keys(accountKey: string, request: Request): string[] {
+  const ip = clientIp(request);
+  return ip ? [`ip:${hash(ip)}`, accountKey] : [accountKey];
 }
 
-function prune(now: number): void {
-  for (const [key, entry] of attempts) {
-    if (entry.expiresAt <= now) attempts.delete(key);
-  }
-  // Limita el consumo de memoria en procesos de desarrollo de larga duración.
-  while (attempts.size > MAX_ENTRIES) {
-    const oldest = attempts.keys().next().value;
-    if (!oldest) break;
-    attempts.delete(oldest);
-  }
-}
-
-/**
- * Estado de bloqueo para informar un tiempo de espera aproximado.
- * Devuelve solo el bloqueo activo, nunca los contadores ni datos del usuario.
- * El servidor sigue decidiendo si la contraseña puede comprobarse.
- */
-export function getLoginRateLimitStatus(identifier: string, request: Request): {
+export async function getLoginRateLimitStatus(accountKey: string, request: Request): Promise<{
   blocked: boolean;
   waitSeconds: number;
-} {
-  const now = Date.now();
-  let expiresAt = 0;
-  for (const key of keys(identifier, request)) {
-    const entry = current(key, now);
-    if (!entry) continue;
-    const limit = key.startsWith("ip:") ? MAX_BY_IP : MAX_BY_ID;
-    if (entry.failures >= limit) expiresAt = Math.max(expiresAt, entry.expiresAt);
-  }
-  return {
-    blocked: expiresAt > now,
-    waitSeconds: expiresAt > now ? Math.ceil((expiresAt - now) / 1000) : 0,
-  };
+}> {
+  const [row] = await query<{ wait_seconds: number }>(
+    `SELECT COALESCE(CEIL(EXTRACT(EPOCH FROM MAX(expires_at - statement_timestamp()))), 0)::int AS wait_seconds
+     FROM login_attempts
+     WHERE attempt_key = ANY($1::text[])
+       AND expires_at > statement_timestamp()
+       AND failures >= CASE WHEN attempt_key LIKE 'ip:%' THEN $2::int ELSE $3::int END`,
+    [keys(accountKey, request), MAX_BY_IP, MAX_BY_ACCOUNT],
+  );
+  return { blocked: row.wait_seconds > 0, waitSeconds: row.wait_seconds };
 }
 
-export function loginIsRateLimited(identifier: string, request: Request): boolean {
-  const now = Date.now();
-  return keys(identifier, request).some((key) => {
-    const entry = current(key, now);
-    return Boolean(entry && entry.failures >= (key.startsWith("ip:") ? MAX_BY_IP : MAX_BY_ID));
-  });
+export async function recordFailedLogin(accountKey: string, request: Request): Promise<void> {
+  await query(
+    `INSERT INTO login_attempts (attempt_key, failures, expires_at)
+     SELECT key, 1, statement_timestamp() + make_interval(secs => $2)
+     FROM unnest($1::text[]) AS attempts(key)
+     ORDER BY key
+     ON CONFLICT (attempt_key) DO UPDATE SET
+       failures = CASE WHEN login_attempts.expires_at <= statement_timestamp() THEN 1
+         ELSE login_attempts.failures + 1 END,
+       expires_at = CASE WHEN login_attempts.expires_at <= statement_timestamp() THEN EXCLUDED.expires_at
+         ELSE login_attempts.expires_at END`,
+    [keys(accountKey, request), WINDOW_SECONDS],
+  );
+
+  // Retira registros expirados sin esperar por filas que otra solicitud está actualizando.
+  await query(
+    `DELETE FROM login_attempts WHERE attempt_key IN (
+       SELECT attempt_key FROM login_attempts WHERE expires_at <= statement_timestamp()
+       ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED
+     )`,
+  );
 }
 
-export function recordFailedLogin(identifier: string, request: Request): void {
-  const now = Date.now();
-  prune(now);
-  for (const key of keys(identifier, request)) {
-    const previous = current(key, now);
-    attempts.set(key, previous
-      ? { ...previous, failures: previous.failures + 1 }
-      : { failures: 1, expiresAt: now + WINDOW_MS });
-  }
-  prune(now);
-}
-
-export function clearSuccessfulLogin(identifier: string): void {
-  attempts.delete(`id:${hash(identifier.trim().toLowerCase())}`);
-  // No limpiar el contador por IP: otras solicitudes del origen pueden ser abusivas.
+export async function clearSuccessfulLogin(accountKey: string): Promise<void> {
+  // Los intentos de otros usuarios del mismo origen se siguen contabilizando.
+  await query(
+    `DELETE FROM login_attempts WHERE attempt_key = $1
+     AND (failures < $2 OR expires_at <= statement_timestamp())`,
+    [accountKey, MAX_BY_ACCOUNT],
+  );
 }
