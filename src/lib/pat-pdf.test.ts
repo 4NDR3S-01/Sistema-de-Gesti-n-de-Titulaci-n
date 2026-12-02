@@ -76,8 +76,11 @@ describe("buildPatPdf V3", () => {
 
   it("en pareja nombra al otro estudiante en cada copia", () => {
     const text = pdfText({ ...base, participationType: "GRUPAL", members: [member, { ...member, fullName: "Luis Mero Cede\u00f1o" }] });
-    expect(text).toContain("Grupal con Luis Mero");
-    expect(text).toContain("Grupal con Ana P");
+    // «Grupal» en una línea y el nombre del compañero/a en la siguiente.
+    expect(text).toContain("(Grupal)");
+    expect(text).not.toContain("Grupal con");
+    expect(text).toContain("(Luis Mero");
+    expect(text).toContain("(Ana P");
   });
 
   it("imprime la cabecera VERSIÓN 3 y la nota del título del tutor", () => {
