@@ -60,7 +60,7 @@ function Step({ number, title, done, action, last, children }: { number: number;
 }
 
 export default function Registro() {
-  const { refresh: refreshMe } = useAuth();
+  const { me: auth, refresh: refreshMe } = useAuth();
   const { data, error, refreshing, refresh, reload } = useResource(() => api.get<StudentPat>("/api/v1/pat"));
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
@@ -158,7 +158,12 @@ export default function Registro() {
               </View>
             ))}
           </Card>
-          <Button title="Registrar mi tema" icon={FilePen} size="lg" onPress={() => router.push("/pat/crear")} />
+          <Button
+            title={auth?.profile && !auth.profile.complete ? "Completar mis datos primero" : "Registrar mi tema"}
+            icon={FilePen}
+            size="lg"
+            onPress={() => router.push(auth?.profile && !auth.profile.complete ? "/cuenta/perfil" : "/pat/crear")}
+          />
         </>
       );
     }
@@ -332,8 +337,8 @@ export default function Registro() {
             ) : null}
           </Step>
 
-          <Step number={3} title="Mis datos informativos" done={myDataDone} action={<Button title={myDataDone ? "Editar" : "Completar"} icon={Pencil} variant="ghost" size="sm" onPress={() => router.push("/pat/datos")} />}>
-            <T variant="small">{myDataDone ? "Tus datos están completos. Aparecen en tu página del formato." : "Te faltan nivel, paralelo, nacimiento, estado civil o residencia."}</T>
+          <Step number={3} title="Mis datos informativos" done={myDataDone} action={<Button title={myDataDone ? "Revisar" : "Completar"} icon={Pencil} variant="ghost" size="sm" onPress={() => router.push("/cuenta/perfil")} />}>
+            <T variant="small">{myDataDone ? "Tus datos están completos. Se toman de Mis datos y aparecen en tu página del formato." : "Te faltan datos del formato. Complétalos en Mis datos; lo académico lo registra secretaría."}</T>
           </Step>
 
           <Step number={4} title="Firmas" done={signaturesDone}>

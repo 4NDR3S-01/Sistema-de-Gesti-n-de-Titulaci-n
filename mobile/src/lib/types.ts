@@ -29,7 +29,21 @@ export type Student = {
   enrollment_year: number | null;
   career: string;
   faculty: string;
+  /** Datos del formato que el estudiante llena en «Mis datos». */
+  personal_data?: Record<string, unknown>;
+  parallel?: string | null;
+  academic_period?: string | null;
 };
+
+export type ProfileSection = {
+  key: string;
+  label: string;
+  done: boolean;
+  ownedBy: "student" | "secretaria";
+};
+
+/** Avance de «Mis datos»: el registro PAT exige tenerlo completo. */
+export type Profile = { sections: ProfileSection[]; complete: boolean };
 
 export type AppNotification = {
   id: string;
@@ -39,7 +53,7 @@ export type AppNotification = {
   tone: "info" | "warning" | "danger" | "success";
 };
 
-export type Me = { user: User; student: Student | null; notifications: AppNotification[] };
+export type Me = { user: User; student: Student | null; profile?: Profile | null; notifications: AppNotification[] };
 
 export type ExtraData = Partial<{
   level: string;
