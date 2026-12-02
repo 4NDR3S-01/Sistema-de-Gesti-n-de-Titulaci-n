@@ -13,12 +13,12 @@ export type AppRelease = {
 };
 
 export const appRelease: AppRelease = {
-  version: "1.6.0",
+  version: "1.7.0",
   // 1.1.0 ocultaba campos de la Unidad de Titulación que el servidor ahora exige.
   minVersion: "1.2.0",
   sizeMb: 35,
-  sha256: "48efb8128fddf8f1a4b0dcdcf61e8725952033c8e68ecdf67a6296ccbf3ef9ce",
-  downloadUrl: "/downloads/titulacion-uleam-1.6.0.apk",
+  sha256: "4c41eaca5cb645cd69c3d5cdd0620eff50b5f478e4420822797cbf80005bfe09",
+  downloadUrl: "/downloads/titulacion-uleam-1.7.0.apk",
   publishedAt: "2026-12-03",
 };
 
