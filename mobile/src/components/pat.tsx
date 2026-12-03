@@ -1,9 +1,9 @@
 import { Image, StyleSheet, View } from "react-native";
-import { CalendarDays, Check, Circle, CircleCheck, CircleDashed, Clock, Crown, MapPin } from "lucide-react-native";
+import { Check, Circle, CircleCheck, CircleDashed, Crown } from "lucide-react-native";
 import { Avatar, Badge, T } from "@/components/ui";
-import { dateTime, eventLabels, longDate, requiredPersonalFields } from "@/lib/format";
+import { dateTime, eventLabels, requiredPersonalFields } from "@/lib/format";
 import { colors, fonts, radius } from "@/lib/theme";
-import type { Member, PatEvent, Requirement, Tribunal } from "@/lib/types";
+import type { Member, PatEvent, Requirement } from "@/lib/types";
 
 /* ---------------------------------------------------------- Ruta */
 
@@ -224,47 +224,6 @@ export function Timeline({ events, limit }: { events: PatEvent[]; limit?: number
           </View>
         );
       })}
-    </View>
-  );
-}
-
-/* ---------------------------------------------------------- Defensa */
-
-export function Defense({ tribunal }: { tribunal: Tribunal }) {
-  const members = [
-    { name: tribunal.president, role: "Preside" },
-    { name: tribunal.member_one, role: "Docente evaluador" },
-    { name: tribunal.member_two, role: "Docente evaluador" },
-    { name: tribunal.tutor, role: "Tutor/a, observador/a" },
-  ];
-  return (
-    <View style={{ gap: 14 }}>
-      <View style={{ gap: 8 }}>
-        <Info icon={CalendarDays} text={longDate(tribunal.defense_date)} />
-        <Info icon={Clock} text={tribunal.defense_time} />
-        <Info icon={MapPin} text={tribunal.place} />
-      </View>
-      <View style={{ gap: 6 }}>
-        {members.map((member) => (
-          <View key={member.role + member.name} style={s.tribunalRow}>
-            <T variant="label" color={colors.ink} style={{ flex: 1 }}>
-              {member.name}
-            </T>
-            <T variant="caption">{member.role}</T>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function Info({ icon: IconComponent, text }: { icon: typeof Clock; text: string }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <IconComponent color={colors.uleam} size={18} />
-      <T variant="body" style={{ flex: 1, fontSize: 14 }}>
-        {text}
-      </T>
     </View>
   );
 }

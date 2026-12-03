@@ -31,17 +31,18 @@ async function visit(jar, path, expect = 200) {
 }
 
 const student = await session("juan.perez@live.uleam.edu.ec", "student");
-for (const p of ["/panel", "/perfil", "/registro-pat-2", "/registro-pat-2?editar=propuesta", "/registro-pat-2?editar=datos", "/mi-defensa", "/cuenta", "/app"]) await visit(student, p);
+for (const p of ["/panel", "/perfil", "/registro-pat-2", "/registro-pat-2?editar=propuesta", "/registro-pat-2?editar=datos", "/mi-defensa", "/ayuda", "/cuenta", "/app"]) await visit(student, p);
 
 const secretary = await session("secretaria@uleam.edu.ec", "staff");
-for (const p of ["/panel", "/estudiantes", "/estudiantes/nuevo", "/estudiantes/1/editar", "/aprobacion-pat-2", "/aprobacion-pat-2?estado=APPROVED", "/tribunales", "/opciones-titulacion", "/cuenta"]) await visit(secretary, p);
+for (const p of ["/panel", "/estudiantes", "/estudiantes/nuevo", "/estudiantes/1/editar", "/aprobacion-pat-2", "/aprobacion-pat-2?estado=APPROVED", "/tribunales", "/opciones-titulacion", "/ayuda", "/cuenta"]) await visit(secretary, p);
 const firstReg = process.argv[3];
 if (firstReg) await visit(secretary, `/aprobacion-pat-2/${firstReg}`);
 
 const admin = await session("admin@uleam.edu.ec", "staff");
-for (const p of ["/panel", "/admin/usuarios", "/admin/usuarios/nuevo", "/admin/usuarios/1/editar", "/admin/carreras", "/admin/correo", "/estudiantes", "/aprobacion-pat-2", "/tribunales", "/opciones-titulacion"]) await visit(admin, p);
+for (const p of ["/panel", "/admin/usuarios", "/admin/usuarios/nuevo", "/admin/usuarios/1/editar", "/admin/carreras", "/admin/correo", "/estudiantes", "/aprobacion-pat-2", "/tribunales", "/opciones-titulacion", "/docentes", "/ayuda"]) await visit(admin, p);
 
 await visit("", "/panel", 307);
+await visit("", "/ayuda", 307);
 await visit("", "/app");
 await visit("", "/no-existe", 404);
 

@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import * as Haptics from "expo-haptics";
 import {
+  CalendarCheck,
   Check,
   Download,
   Eye,
@@ -21,7 +22,7 @@ import {
   X,
   Undo2,
 } from "lucide-react-native";
-import { Defense, Members, Requirements, TeammateCard, Timeline, personalComplete } from "@/components/pat";
+import { Members, Requirements, TeammateCard, Timeline, personalComplete } from "@/components/pat";
 import { ProposalSummary } from "@/components/proposal-summary";
 import { Badge, Banner, Button, Card, CardHeader, EmptyState, Loading, Screen, T } from "@/components/ui";
 import { useResource } from "@/hooks/use-resource";
@@ -226,7 +227,7 @@ export default function Registro() {
             <T variant="small">
               {approved
                 ? tribunal
-                  ? "Tu tribunal ya está asignado. Revisa la convocatoria."
+                  ? "Tu tribunal ya está asignado. La fecha, el lugar y quiénes te evalúan están en «Defensa»."
                   : "El siguiente paso es la asignación de tu tribunal de defensa."
                 : `Secretaría está revisando tu registro. Enviado el ${dateTime(r.submitted_at)}`}
             </T>
@@ -238,6 +239,7 @@ export default function Registro() {
               </View>
             ) : null}
             <View style={{ gap: 8, marginTop: 4 }}>
+              {approved ? <Button title="Ver mi defensa" icon={CalendarCheck} onPress={() => router.push("/(student)/defensa")} /> : null}
               <Button title="Ver mi formato" icon={Eye} variant="secondary" loading={busy === "pdf"} onPress={() => download(r.id)} />
               <Button title="Compartir o guardar" icon={Download} variant="ghost" loading={busy === "pdf-share"} onPress={() => download(r.id, false, true)} />
               {scan ? <Button title="Ver escaneado" icon={Eye} variant="ghost" onPress={() => openPdf(`/api/pat/${r.id}/escaneado`, scan.file_name, "Tu formato escaneado")} /> : null}
@@ -257,14 +259,6 @@ export default function Registro() {
             </View>
             {r.status === "APPROVED" ? <T variant="caption">Si necesitas cambiar tu tema aprobado, comunícate con secretaría académica.</T> : null}
           </View>
-          {tribunal ? (
-            <Card padded={false}>
-              <CardHeader title="Convocatoria a la defensa" />
-              <View style={{ padding: 16 }}>
-                <Defense tribunal={tribunal} />
-              </View>
-            </Card>
-          ) : null}
           <Card>
             <ProposalSummary registration={r} />
           </Card>

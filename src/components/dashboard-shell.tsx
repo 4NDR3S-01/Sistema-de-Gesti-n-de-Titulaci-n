@@ -25,6 +25,7 @@ import {
   X,
   type LucideIcon,
   CalendarCheck,
+  LifeBuoy,
 } from "lucide-react";
 import { Breadcrumbs, NotificationsMenu, UserMenu } from "@/components/header-menus";
 import type { AppRole } from "@/lib/auth-roles";
@@ -32,6 +33,8 @@ import type { AppNotification } from "@/lib/data/notifications";
 
 type NavLink = { href: string; label: string; icon: LucideIcon; count?: number };
 type NavSection = { title: string; links: NavLink[] };
+
+const HELP: NavSection = { title: "Soporte", links: [{ href: "/ayuda", label: "Ayuda", icon: LifeBuoy }] };
 
 function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
   const sections: NavSection[] = [
@@ -47,6 +50,7 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
         { href: "/mi-defensa", label: "Mi defensa", icon: CalendarCheck },
       ],
     });
+    sections.push(HELP);
     return sections;
   }
 
@@ -84,6 +88,7 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
       ],
     });
   }
+  sections.push(HELP);
   return sections;
 }
 

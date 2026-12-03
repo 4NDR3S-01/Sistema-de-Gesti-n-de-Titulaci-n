@@ -73,6 +73,7 @@ function RootStack() {
         <Stack.Screen name="pat/firmar" options={{ headerShown: true, title: "Firmar el formato" }} />
         <Stack.Screen name="cuenta/perfil" options={{ headerShown: true, title: "Mis datos personales" }} />
         <Stack.Screen name="cuenta/contrasena" options={{ headerShown: true, title: "Cambiar contraseña" }} />
+        <Stack.Screen name="cuenta/ayuda" options={{ headerShown: true, title: "Ayuda" }} />
         <Stack.Screen name="staff/revision/[id]" options={{ headerShown: true, title: "Revisión" }} />
         <Stack.Screen name="staff/tribunal-nuevo" options={{ headerShown: true, title: "Asignar tribunal" }} />
       </Stack>

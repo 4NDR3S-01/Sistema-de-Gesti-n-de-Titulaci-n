@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { appUrl } from "@/lib/mail";
 import { profileSections } from "@/lib/profile-rules";
 import Image from "next/image";
 import Link from "next/link";
@@ -17,7 +16,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AppPromoCard } from "@/components/app-promo";
-import { DefenseDetails } from "@/components/defense-card";
 import { MembersList, Timeline } from "@/components/pat-parts";
 import { StudentProfileCard } from "@/components/student-profile-card";
 import { Alert, Badge } from "@/components/ui";
@@ -32,12 +30,12 @@ import {
 } from "@/lib/data/pat";
 import { getStudentByUserId, type StudentRow } from "@/lib/data/students";
 import {
-  calendarTokenForUser,
   getTribunalByStudent,
   listApprovedWithoutTribunal,
   listTribunals,
   type TribunalRow,
 } from "@/lib/data/tribunals";
+import { DEFENSE_MINUTES } from "@/lib/ics";
 import { longDate, patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
 import { canSubmit, eventLabels, isEditable } from "@/lib/pat-rules";
 
@@ -117,6 +115,13 @@ function Hero({
 
 type StepState = "done" | "current" | "upcoming" | "blocked";
 type Detail = NonNullable<Awaited<ReturnType<typeof getPatDetailForStudent>>>;
+
+/** Hora de término de la defensa (dura una hora). */
+function endOfDefense(time: string) {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m + DEFENSE_MINUTES;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
 
 function studentJourney(student: StudentRow, detail: Detail | null, tribunal: TribunalRow | null) {
   // Las mismas 6 secciones que «Mis datos» y el registro PAT.
@@ -248,12 +253,7 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
     );
   }
 
-  const [detail, tribunal, calendarToken] = await Promise.all([
-    getPatDetailForStudent(student.id),
-    getTribunalByStudent(student.id),
-    calendarTokenForUser(user.id),
-  ]);
-  const calendarUrl = calendarToken ? `${appUrl()}/api/calendario/${calendarToken}.ics` : null;
+  const [detail, tribunal] = await Promise.all([getPatDetailForStudent(student.id), getTribunalByStudent(student.id)]);
   const { steps, next } = studentJourney(student, detail, tribunal);
   const r = detail?.registration;
   const invited = detail?.membership.status === "INVITED";
@@ -338,9 +338,20 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
           <section className="panel-card" aria-labelledby="defense-title">
             <header className="panel-card-head">
               <h2 id="defense-title">Mi defensa</h2>
+              {r?.status === "APPROVED" && (
+                <Link className="btn btn-ghost btn-sm" href="/mi-defensa">
+                  Ver mi defensa
+                </Link>
+              )}
             </header>
             {tribunal ? (
-              <DefenseDetails tribunal={tribunal} downloadHref={`/api/pat/${tribunal.registration_id}/defensa`} subscribeUrl={calendarUrl ?? undefined} />
+              <div className="panel-card-body defense-brief">
+                <p className="defense-brief-date">{longDate(tribunal.defense_date)}</p>
+                <p>
+                  De {tribunal.defense_time.slice(0, 5)} a {endOfDefense(tribunal.defense_time)}, en {tribunal.place}
+                </p>
+                <p className="text-muted">Tribunal presidido por {tribunal.president}.</p>
+              </div>
             ) : (
               <div className="panel-card-body">
                 <p className="text-muted">
@@ -352,7 +363,10 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
 
           <section className="help-card">
             <strong>¿Tienes dudas?</strong>
-            <p>Escribe a la secretaría académica de tu facultad indicando tu cédula y carrera.</p>
+            <p>
+              Revisa las <Link href="/ayuda">preguntas frecuentes</Link> o escribe a secretaría académica de tu facultad con tu cédula y
+              carrera.
+            </p>
           </section>
         </div>
       </div>

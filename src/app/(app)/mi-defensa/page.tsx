@@ -1,10 +1,23 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarClock, CalendarPlus, Clock, FilePen, FileText, Gavel, MapPin, Navigation, UserRoundSearch } from "lucide-react";
+import {
+  BellRing,
+  CalendarClock,
+  Clock,
+  FilePen,
+  FileText,
+  Gavel,
+  History,
+  IdCard,
+  LifeBuoy,
+  MapPin,
+  Navigation,
+  UserRoundSearch,
+} from "lucide-react";
 import { DefenseCountdown } from "@/components/defense-countdown";
-import { SubscribeButton } from "@/components/defense-card";
-import { Alert, Badge, EmptyState, PageHeader } from "@/components/ui";
+import { CalendarButton } from "@/components/calendar-button";
+import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/current-user";
 import { DEFENSE_MINUTES } from "@/lib/ics";
 import { longDate } from "@/lib/labels";
@@ -14,7 +27,20 @@ export const metadata: Metadata = { title: "Mi defensa" };
 
 const HERO_PHOTO = "/campus/ingreso-uleam.jpg";
 
-const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const MONTHS = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+];
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 const initials = (name: string) =>
@@ -27,7 +53,11 @@ const initials = (name: string) =>
     .toUpperCase();
 
 const dateTime = (iso: string) =>
-  new Intl.DateTimeFormat("es-EC", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Guayaquil" }).format(new Date(iso));
+  new Intl.DateTimeFormat("es-EC", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/Guayaquil",
+  }).format(new Date(iso));
 
 const waiting: Record<string, { title: string; text: string; action: string }> = {
   DRAFT: {
@@ -71,7 +101,8 @@ export default async function MyDefensePage() {
                 </Link>
               }
             >
-              {state?.text ?? "Registra tu modalidad y tema. Cuando secretaría lo apruebe, se te asigna el tribunal y aquí verás tu defensa."}
+              {state?.text ??
+                "Registra tu modalidad y tema. Cuando secretaría lo apruebe, se te asigna el tribunal y aquí verás tu defensa."}
             </EmptyState>
           )}
         </section>
@@ -86,8 +117,8 @@ export default async function MyDefensePage() {
         <PageHeader title="Mi defensa" description="Tu convocatoria, tu tribunal y todo lo que necesitas para el día de tu defensa." />
         <section className="panel-card">
           <EmptyState icon={Gavel} title="Tu tema fue aprobado">
-            Secretaría asignará tu tribunal, la fecha y el lugar. Te avisaremos por correo y con una notificación; ese mismo día verás
-            aquí tu convocatoria.
+            Secretaría asignará tu tribunal, la fecha y el lugar. Te avisaremos por correo y con una notificación; ese mismo día verás aquí
+            tu convocatoria.
           </EmptyState>
         </section>
         <div className="defense-layout">
@@ -106,7 +137,15 @@ export default async function MyDefensePage() {
   return (
     <div className="stack">
       <section className={`summons duotone${done ? " is-done" : ""}`} aria-labelledby="summons-date">
-        <Image className="duotone-bg" src={HERO_PHOTO} alt="" fill sizes="(max-width: 960px) 100vw, 1200px" preload style={{ objectPosition: "center 35%" }} />
+        <Image
+          className="duotone-bg"
+          src={HERO_PHOTO}
+          alt=""
+          fill
+          sizes="(max-width: 960px) 100vw, 1200px"
+          preload
+          style={{ objectPosition: "center 35%" }}
+        />
         <div className="summons-main">
           <div className="summons-when">
             <p className="summons-kicker">{done ? "Tu defensa se realizó" : "Convocatoria a tu defensa"}</p>
@@ -130,18 +169,23 @@ export default async function MyDefensePage() {
           </div>
           <DefenseCountdown startsAt={defense.startsAt} minutes={DEFENSE_MINUTES} />
         </div>
+        {defense.change && !done ? (
+          <p className="summons-change">
+            <History aria-hidden="true" />
+            <span>
+              Reprogramada el {dateTime(defense.change.changedAt)}: antes era el {longDate(defense.change.before.date)} a las{" "}
+              {defense.change.before.time}, en {defense.change.before.place}.
+            </span>
+          </p>
+        ) : null}
         {!done ? (
           <div className="summons-actions">
-            <a className="btn btn-primary" href={defense.links.download} download>
-              <CalendarPlus aria-hidden="true" /> Agregar a mi calendario
-            </a>
-            <a className="btn btn-glass" href={defense.links.google} target="_blank" rel="noreferrer">
-              Google Calendar
-            </a>
-            <a className="btn btn-glass" href={defense.links.outlook} target="_blank" rel="noreferrer">
-              Outlook
-            </a>
-            {defense.links.subscribe ? <SubscribeButton url={defense.links.subscribe} className="btn btn-glass" /> : null}
+            <CalendarButton
+              download={defense.links.download}
+              google={defense.links.google}
+              outlook={defense.links.outlook}
+              subscribe={defense.links.subscribe}
+            />
             <a className="btn btn-glass" href={defense.links.maps} target="_blank" rel="noreferrer">
               <Navigation aria-hidden="true" /> Cómo llegar
             </a>
@@ -149,52 +193,67 @@ export default async function MyDefensePage() {
         ) : null}
       </section>
 
-      {defense.change && !done ? (
-        <Alert tone="warning" title="Tu defensa cambió">
-          <span className="defense-change">
-            <span>
-              <strong>Antes:</strong> {longDate(defense.change.before.date)}, {defense.change.before.time}, en {defense.change.before.place}
-            </span>
-            <span>
-              <strong>Ahora:</strong> {longDate(defense.date)}, {defense.time}, en {defense.place}
-            </span>
-            <small>
-              Actualizada el {dateTime(defense.change.changedAt)}. Si la agregaste con el archivo, vuelve a agregarla; si te suscribiste, se
-              actualiza sola
-            </small>
-          </span>
-        </Alert>
-      ) : null}
-
       <div className="defense-layout">
-        <section className="panel-card">
-          <header className="panel-card-head">
-            <h2>Tu tribunal</h2>
-          </header>
-          <ul className="tribunal-people">
-            {defense.people.map((person, index) => (
-              <li key={`${person.role}-${index}`} className={index === 0 ? "is-chair" : undefined}>
-                <span className="tribunal-avatar" aria-hidden="true">
-                  {initials(person.name)}
-                </span>
-                <div className="tribunal-person">
-                  <strong>{person.name}</strong>
-                  {person.title ? <span>{person.title}</span> : null}
-                </div>
-                <div className="tribunal-role">
-                  <Badge tone={index === 0 ? "info" : index === 3 ? "neutral" : "success"}>{person.role}</Badge>
-                  <small>{person.duty}</small>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
         <div className="stack">
+          <section className="panel-card">
+            <header className="panel-card-head">
+              <h2>Tu tribunal</h2>
+            </header>
+            <ul className="tribunal-people">
+              {defense.people.map((person, index) => (
+                <li key={`${person.role}-${index}`} className={index === 0 ? "is-chair" : undefined}>
+                  <span className="tribunal-avatar" aria-hidden="true">
+                    {initials(person.name)}
+                  </span>
+                  <div className="tribunal-person">
+                    <strong>{person.name}</strong>
+                    {person.title ? <span>{person.title}</span> : null}
+                  </div>
+                  <div className="tribunal-role">
+                    <Badge tone={index === 0 ? "info" : index === 3 ? "neutral" : "success"}>{person.role}</Badge>
+                    <small>{person.duty}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
           <Work data={data} />
+        </div>
+        <div className="stack">
           <Journey journey={data.journey} />
+          {!done ? <DayOf place={defense.place} /> : null}
         </div>
       </div>
     </div>
+  );
+}
+
+/** Lo práctico para el día: lo que suele preguntar un estudiante antes de su defensa. */
+function DayOf({ place }: { place: string }) {
+  return (
+    <section className="panel-card">
+      <header className="panel-card-head">
+        <h2>Para el día de tu defensa</h2>
+      </header>
+      <ul className="day-of">
+        <li>
+          <Clock aria-hidden="true" />
+          <span>Llega 15 minutos antes a {place}.</span>
+        </li>
+        <li>
+          <IdCard aria-hidden="true" />
+          <span>Lleva tu cédula y tu presentación en una memoria USB y en tu correo.</span>
+        </li>
+        <li>
+          <BellRing aria-hidden="true" />
+          <span>Si secretaría cambia algo, te avisamos por correo y en la app, y lo verás aquí.</span>
+        </li>
+        <li>
+          <LifeBuoy aria-hidden="true" />
+          <span>¿No puedes asistir o ves un dato incorrecto? Comunícate con secretaría académica cuanto antes.</span>
+        </li>
+      </ul>
+    </section>
   );
 }
 
@@ -245,7 +304,7 @@ function Journey({ journey }: { journey: StudentDefense["journey"] }) {
   return (
     <section className="panel-card">
       <header className="panel-card-head">
-        <h2>Recorrido</h2>
+        <h2>Tu recorrido</h2>
       </header>
       <ol className="defense-journey">
         {journey.map((step, index) => {

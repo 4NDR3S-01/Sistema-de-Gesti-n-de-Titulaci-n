@@ -5502,3 +5502,200 @@ select {
   -webkit-line-clamp: 6;
   overflow: hidden;
 }
+
+/* Resumen de la defensa en Inicio (el detalle completo está en «Mi defensa»). */
+.defense-brief { display: grid; gap: 4px; }
+.defense-brief p { margin: 0; }
+.defense-brief-date { font-size: 1.125rem; font-weight: 700; color: var(--ink); }
+.defense-brief-date::first-letter { text-transform: uppercase; }
+
+/* «Mi defensa»: aviso de reprogramación dentro del encabezado. */
+.summons-change {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 760px;
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--ochre);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.92);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.summons-change svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--ochre);
+}
+
+/* Opciones de «Agregar a mi calendario». */
+.calendar-options {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.calendar-options a {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.calendar-options a:hover {
+  border-color: var(--uleam);
+  background: var(--uleam-50);
+}
+.calendar-options a:focus-visible {
+  outline: 3px solid var(--uleam);
+  outline-offset: 2px;
+}
+.calendar-options strong,
+.calendar-options small {
+  display: block;
+}
+.calendar-options small {
+  color: var(--muted);
+}
+.calendar-options > li > a > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.calendar-logo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 18px;
+  color: #fff;
+}
+.calendar-logo.is-google {
+  background: #1a73e8;
+}
+.calendar-logo.is-outlook {
+  background: #0f6cbd;
+}
+.calendar-logo.is-file {
+  background: var(--harbor);
+}
+.calendar-logo svg {
+  width: 20px;
+  height: 20px;
+}
+.calendar-manual summary {
+  cursor: pointer;
+  color: var(--uleam);
+  font-weight: 600;
+}
+.calendar-manual[open] {
+  display: grid;
+  gap: 10px;
+}
+
+/* «Para el día de tu defensa». */
+.day-of {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 18px 20px 20px;
+  list-style: none;
+}
+.day-of li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.day-of svg {
+  width: 20px;
+  height: 20px;
+  color: var(--uleam);
+}
+
+/* «Ayuda»: preguntas frecuentes. */
+.help-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  gap: 24px;
+  align-items: start;
+}
+.help-list {
+  display: grid;
+}
+.help-item {
+  border-top: 1px solid var(--line);
+}
+.help-item:first-child {
+  border-top: 0;
+}
+.help-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+  list-style: none;
+}
+.help-item summary::-webkit-details-marker {
+  display: none;
+}
+.help-item summary::after {
+  content: "+";
+  flex: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--uleam);
+}
+.help-item[open] summary::after {
+  content: "−";
+}
+.help-item summary:focus-visible {
+  outline: 3px solid var(--uleam);
+  outline-offset: -3px;
+}
+.help-item p {
+  margin: 0;
+  padding: 0 20px 16px;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+.help-contact {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+.help-contact h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.help-contact p {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.help-contact .btn {
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 980px) {
+  .help-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
