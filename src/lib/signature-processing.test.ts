@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
 
 vi.mock("server-only", () => ({}));
@@ -36,5 +37,66 @@ describe("procesar la firma dibujada en la app", () => {
     // El trazo mide ~165×60 px (+ margen); un recorte de todo el lienzo (600×220) sería el «cuadro».
     expect(width).toBeLessThan(220);
     expect(height).toBeLessThan(110);
+  });
+});
+
+/** Foto de celular: mesa gris, hoja blanca algo girada con su sombra, luz desigual y la firma. */
+function phonePhoto() {
+  const w = 1600, h = 1200, data = Buffer.alloc(w * h * 4);
+  const inPaper = (x: number, y: number) => {
+    const a = 0.04;
+    const xr = (x - 800) * Math.cos(a) + (y - 600) * Math.sin(a);
+    const yr = -(x - 800) * Math.sin(a) + (y - 600) * Math.cos(a);
+    return Math.abs(xr) < 620 && Math.abs(yr) < 420;
+  };
+  let seed = 7;
+  const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 10;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let l = inPaper(x, y) ? 235 - (x / w) * 45 - (y / h) * 25 : 120;
+      if (!inPaper(x, y) && inPaper(x - 18, y - 14)) l = 80; // sombra de la hoja sobre la mesa
+      if (inPaper(x, y) && x > 1100 && y > 700) l -= 30; // sombra de la mano
+      const stroke = Math.abs(y - (620 + 60 * Math.sin((x - 450) / 55))) < 5 && x > 450 && x < 1150;
+      const loop = Math.abs(Math.hypot(x - 700, y - 560) - 70) < 4;
+      if (stroke || loop) l = 40;
+      const i = (y * w + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = Math.max(0, Math.min(255, l + noise()));
+      data[i + 3] = 255;
+    }
+  return Buffer.from(jpeg.encode({ data, width: w, height: h }, 85).data);
+}
+
+describe("procesar la foto de una firma en papel", () => {
+  it("quita los bordes y la sombra de la hoja: queda solo el trazo, sin «cuadro»", () => {
+    const out = processSignature(phonePhoto());
+    expect(out).not.toBeNull();
+    const png = size(out!);
+    // El trazo ocupa ~700×200 px de la foto (1600 px de ancho, reducida a 1400); con el borde
+    // de la hoja el recorte sería casi toda la foto (proporción ~1,4).
+    expect(png.width / png.height).toBeGreaterThan(2.4);
+    // Los bordes de la salida quedan transparentes: no hay líneas del contorno de la hoja.
+    const alphaAt = (x: number, y: number) => png.data[(y * png.width + x) * 4 + 3];
+    let edgeInk = 0;
+    for (let x = 0; x < png.width; x++) edgeInk += alphaAt(x, 0) > 40 ? 1 : 0;
+    for (let x = 0; x < png.width; x++) edgeInk += alphaAt(x, png.height - 1) > 40 ? 1 : 0;
+    expect(edgeInk).toBe(0);
+  });
+
+  it("captura de la app con borde grueso (pantalla de alta densidad): el borde no es firma", () => {
+    const w = 1800, h = 660;
+    const png = new PNG({ width: w, height: h });
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const border = x < 4 || y < 4 || x >= w - 4 || y >= h - 4;
+        const stroke = Math.abs(y - Math.round(330 + 60 * Math.sin((x - 600) / 40))) < 7 && x > 600 && x < 1200;
+        const v = stroke ? 40 : border ? 0xc5 : 255;
+        png.data[i] = png.data[i + 1] = png.data[i + 2] = v;
+        png.data[i + 3] = 255;
+      }
+    const out = processSignature(PNG.sync.write(png));
+    expect(out).not.toBeNull();
+    const result = size(out!);
+    expect(result.width / result.height).toBeGreaterThan(2.4);
   });
 });

@@ -44,63 +44,27 @@ function cropToInk(source: HTMLCanvasElement, maxWidth = 600): string | null {
 }
 
 /**
- * "Escanea" la foto de una firma hecha en papel: compara cada píxel con el brillo
- * promedio de su vecindario (umbral adaptativo), de modo que las sombras y la luz
- * desigual de una foto de celular no se confundan con tinta. Conserva el trazo
- * en azul tinta sobre fondo transparente y lo recorta.
+ * "Escanea" la foto de una firma hecha en papel con el mismo proceso que la app (en el
+ * servidor): reconoce la hoja, descarta sus bordes, la mesa y las sombras, deja el trazo en azul
+ * tinta sobre fondo transparente y lo recorta. Antes se reduce la foto en el navegador (cualquier
+ * formato que el navegador abra, enviado como JPEG liviano).
  */
 async function processPhoto(file: File): Promise<string | null> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
-  const width = Math.round(bitmap.width * scale);
-  const height = Math.round(bitmap.height * scale);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-
-  const image = ctx.getImageData(0, 0, width, height);
-  const px = image.data;
-  const lum = new Float32Array(width * height);
-  for (let i = 0; i < lum.length; i++) {
-    lum[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
-  }
-
-  // Imagen integral para obtener el promedio de cualquier ventana en O(1).
-  const stride = width + 1;
-  const integral = new Float64Array(stride * (height + 1));
-  for (let y = 1; y <= height; y++) {
-    let row = 0;
-    for (let x = 1; x <= width; x++) {
-      row += lum[(y - 1) * width + (x - 1)];
-      integral[y * stride + x] = integral[(y - 1) * stride + x] + row;
-    }
-  }
-
-  const radius = Math.max(12, Math.round(Math.max(width, height) / 28));
-  for (let y = 0; y < height; y++) {
-    const y0 = Math.max(0, y - radius);
-    const y1 = Math.min(height, y + radius + 1);
-    for (let x = 0; x < width; x++) {
-      const x0 = Math.max(0, x - radius);
-      const x1 = Math.min(width, x + radius + 1);
-      const sum =
-        integral[y1 * stride + x1] - integral[y0 * stride + x1] - integral[y1 * stride + x0] + integral[y0 * stride + x0];
-      const mean = sum / ((x1 - x0) * (y1 - y0));
-      const i = y * width + x;
-      // Tinta: claramente más oscura que el papel que la rodea.
-      const darkness = mean * 0.82 - lum[i];
-      px[i * 4] = INK[0];
-      px[i * 4 + 1] = INK[1];
-      px[i * 4 + 2] = INK[2];
-      px[i * 4 + 3] = darkness <= 0 || mean - lum[i] < 22 ? 0 : Math.min(255, 70 + darkness * 6);
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  return cropToInk(canvas);
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+  if (!blob) return null;
+  const body = new FormData();
+  body.append("image", blob, "firma.jpg");
+  const response = await fetch("/api/v1/pat/signature/process", { method: "POST", body });
+  if (response.status === 422) return null;
+  if (!response.ok) throw new Error("process");
+  const data = (await response.json()) as { image?: string };
+  return data.image ?? null;
 }
 
 export function SignaturePad({ signerName }: { signerName: string }) {
