@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { appUrl } from "@/lib/mail";
+import { profileSections } from "@/lib/profile-rules";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -118,9 +119,10 @@ type StepState = "done" | "current" | "upcoming" | "blocked";
 type Detail = NonNullable<Awaited<ReturnType<typeof getPatDetailForStudent>>>;
 
 function studentJourney(student: StudentRow, detail: Detail | null, tribunal: TribunalRow | null) {
-  const profileComplete = Boolean(
-    student.cedula && student.sex && student.personal_email && student.address && student.phone,
-  );
+  // Las mismas 6 secciones que «Mis datos» y el registro PAT.
+  const sections = profileSections(student);
+  const profileComplete = sections.every((section) => section.done);
+  const missing = sections.filter((section) => !section.done).length;
   const r = detail?.registration;
   const invited = detail?.membership.status === "INVITED";
   const editable = r ? isEditable(r.status) : false;
@@ -133,7 +135,7 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
   const steps: { title: string; detail: string; state: StepState }[] = [
     {
       title: "Datos personales",
-      detail: profileComplete ? "Completos" : "Faltan datos en tu ficha",
+      detail: profileComplete ? "Completos" : `Faltan ${missing} de ${sections.length} secciones`,
       state: profileComplete ? "done" : "current",
     },
     {
@@ -182,7 +184,9 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
   if (!profileComplete) {
     next = {
       action: { href: "/perfil", label: "Completar mis datos", icon: UserPen },
-      text: "Primero completa tu cédula y tus datos de contacto: aparecen en el formato oficial.",
+      text: sections.some((section) => !section.done && section.ownedBy === "secretaria")
+        ? "Secretaría debe completar tus datos de identificación o académicos antes de que registres tu tema. Comunícate con ellos."
+        : `Antes de registrar tu tema, completa tus datos (faltan ${missing} de ${sections.length} secciones): aparecen en el formato oficial.`,
     };
   } else if (invited) {
     next = {

@@ -59,15 +59,28 @@ function GroupIntro({ title, children }: { title: string; children: React.ReactN
 
 /* --------------------------------------------------------------- Datos */
 
-function PersonalFields({
+/** Sección de «Mis datos» a la que pertenecen los campos del formato. */
+export type FormatSection = "personal" | "residencia" | "inclusion";
+
+/**
+ * Campos del formato PAT. Con `only` se muestra solo una sección (Mis datos los agrupa
+ * con los mismos nombres de su barra de avance); sin `only`, todos.
+ */
+export function FormatFields({
   value,
   has,
   errors,
+  only,
+  before,
 }: {
   value: (name: string) => string;
   has: (name: string) => boolean;
   errors: Errors;
+  only?: FormatSection;
+  /** Campos que van al inicio de la misma cuadrícula (p. ej. «Sexo» en Datos personales). */
+  before?: React.ReactNode;
 }) {
+  const show = (section: FormatSection) => !only || only === section;
   const [birthDate, setBirthDate] = useState(value("birthDate"));
   const age = ageFrom(birthDate);
   const [hasDisability, setHasDisability] = useState(value("hasDisability") === "on");
@@ -79,6 +92,8 @@ function PersonalFields({
 
   return (
     <div className="form-grid">
+      {before}
+      {show("personal") && (<>
       <Field
         label="Fecha de nacimiento"
         name="birthDate"
@@ -103,6 +118,8 @@ function PersonalFields({
           <Options values={maritalStatuses} placeholder="Selecciona una opción" />
         </select>
       </Field>
+      </>)}
+      {show("residencia") && (<>
       <Field label="Provincia de residencia" name="province" error={errors.province} required>
         <select id="province" name="province" defaultValue={value("province") || "Manabí"} required>
           <Options values={ecuadorProvinces} placeholder="Selecciona la provincia" />
@@ -114,6 +131,8 @@ function PersonalFields({
       <Field label="Parroquia de residencia" name="parish" error={errors.parish} hint="Opcional.">
         <input id="parish" name="parish" defaultValue={value("parish")} maxLength={80} placeholder="Ej. Tarqui" />
       </Field>
+      </>)}
+      {show("inclusion") && (<>
       <YesNo
         name="hasDisability"
         label="¿Posee discapacidad?"
@@ -179,6 +198,7 @@ function PersonalFields({
           <input id="neeDetail" name="neeDetail" defaultValue={value("neeDetail")} maxLength={200} required />
         </Field>
       )}
+      </>)}
     </div>
   );
 }
@@ -288,6 +308,7 @@ function ProposalFields({
   teachers: TeacherOption[];
 }) {
   const [tutor, setTutor] = useState(value("requestedTutor"));
+  const [researchLine, setResearchLine] = useState(value("researchLine"));
   const tutorTitle = teachers.find((teacher) => teacher.name === tutor)?.title ?? "";
   const [participation, setParticipation] = useState(value("participationType") || "INDIVIDUAL");
   // Un registro con una opción que su carrera ya no ofrece debe elegir una vigente.
@@ -411,25 +432,24 @@ function ProposalFields({
             suggested
           />
 
-          <div className={`field field-full${errors.researchLine?.length ? " has-error" : ""}`} role="radiogroup" aria-labelledby="line-label">
-            <span className="field-label" id="line-label">
-              Línea de investigación ULEAM <span className="text-muted">(opcional)</span>
-            </span>
-            <div className="choice-list">
-              <label className="choice">
-                <input type="radio" name="researchLine" value="" defaultChecked={!value("researchLine")} />
-                <span>Sin línea de investigación</span>
-              </label>
-              {patResearchLines.map((line) => (
-                <label className="choice" key={line}>
-                  <input type="radio" name="researchLine" value={line} defaultChecked={value("researchLine") === line} />
-                  <span>{line}</span>
-                </label>
-              ))}
-            </div>
-            <span className="field-hint">La que guarde relación directa con tu tema.</span>
-            {errors.researchLine?.length ? <span className="field-error">{errors.researchLine[0]}</span> : null}
-          </div>
+          <Field
+            label="Línea de investigación ULEAM (opcional)"
+            name="researchLine"
+            error={errors.researchLine}
+            className="field-full"
+            hint="La que guarde relación directa con tu tema. Escribe para buscar."
+          >
+            <SearchSelect
+              id="researchLine"
+              name="researchLine"
+              options={patResearchLines.map((line) => ({ value: line, label: line }))}
+              value={researchLine}
+              onChange={(option) => setResearchLine(option?.value ?? "")}
+              placeholder="Sin línea de investigación"
+              emptyText="Ninguna línea coincide."
+              invalid={Boolean(errors.researchLine?.length)}
+            />
+          </Field>
 
           <div className="field field-full">
             <span className="field-label" id="articulation-label">
@@ -498,14 +518,14 @@ function ProposalFields({
         )}
       </div>
 
-      <Field label="Tutor/a solicitado/a" name="requestedTutor" error={errors.requestedTutor} hint="Opcional. Elige al docente del catálogo; su título se completa solo.">
+      <Field label="Tutor/a solicitado/a" name="requestedTutor" error={errors.requestedTutor} hint="Opcional. Escribe su nombre o título; el título se completa solo.">
         <SearchSelect
           id="requestedTutor"
           name="requestedTutor"
           options={teachers.map((teacher) => ({ value: teacher.name, label: teacher.name, detail: teacher.title }))}
           value={tutor}
           onChange={(option) => setTutor(option?.value ?? "")}
-          placeholder="Busca al docente por nombre o título"
+          placeholder="Busca al docente"
           emptyText="Ningún docente coincide. Si no está, pídele a secretaría que lo agregue."
           invalid={Boolean(errors.requestedTutor?.length)}
         />
@@ -614,7 +634,7 @@ export function FormatDataForm({
         <GroupIntro title="Datos para el formato PAT">
           Aparecen en tu página del formato PAT-04-F-002. Se llenan una sola vez y sirven para todos tus registros.
         </GroupIntro>
-        <PersonalFields value={value} has={has} errors={errors} />
+        <FormatFields value={value} has={has} errors={errors} />
       </fieldset>
       <div className="form-actions">
         <SubmitButton pendingLabel="Guardando…">

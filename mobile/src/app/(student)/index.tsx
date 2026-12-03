@@ -41,7 +41,7 @@ export default function StudentHome() {
   if (!loaded) return <Loading />;
 
   const student = me.student;
-  const { steps, next } = studentJourney(student, pat);
+  const { steps, next } = studentJourney(student, pat, me.profile);
   const full = pat && pat.registration && "members" in pat ? pat : null;
   const r = full?.registration;
   const invited = full?.membership.status === "INVITED";
