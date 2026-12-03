@@ -47,7 +47,7 @@ export default async function AppDownloadPage() {
               </div>
             </div>
             <p className="app-card-lead">
-              Registra tu tema, firma desde la pantalla, escanea tu cédula y sigue tu revisión. Usa la misma cuenta y los
+              Registra tu tema, firma desde la pantalla, sigue tu revisión y revisa tu defensa. Usa la misma cuenta y los
               mismos datos que en la web.
             </p>
             {available ? (

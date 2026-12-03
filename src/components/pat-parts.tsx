@@ -1,3 +1,4 @@
+import { ExpandableText } from "@/components/expandable-text";
 import {
   Check,
   CircleCheck,
@@ -65,7 +66,7 @@ export function ProposalSummary({ detail }: { detail: PatDetail }) {
       </section>
       <section className="review-section">
         <h3 className="review-heading">Propuesta del trabajo de titulación</h3>
-        <p className="review-problem">{r.problem || missing}</p>
+        {r.problem ? <ExpandableText className="review-problem" text={r.problem} /> : <p className="review-problem">{missing}</p>}
       </section>
       <section className="review-section">
         <dl className="readonly-grid">

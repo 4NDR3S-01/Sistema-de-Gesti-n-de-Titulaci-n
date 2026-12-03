@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { updateFormatDataAction, updateOwnProfileAction } from "@/app/(app)/perfil/actions";
-import { FormatDataForm } from "@/components/pat-form";
+import { updateMyDataAction } from "@/app/(app)/perfil/actions";
+import { MyDataForm } from "@/components/my-data-form";
 import { ProfileProgress } from "@/components/profile-progress";
-import { StudentSelfForm } from "@/components/student-form";
 import { Alert, PageHeader, searchParam } from "@/components/ui";
 import { requireUser } from "@/lib/current-user";
 import { getPatDetailForStudent } from "@/lib/data/pat";
@@ -52,6 +51,7 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
         )}
         <ProfileProgress
           sections={sections}
+          sectionHref={(key) => `#seccion-${key}`}
           title={complete ? "Tus datos están completos" : "Avance de tus datos"}
           description={
             complete
@@ -59,32 +59,29 @@ export default async function ProfilePage(props: PageProps<"/perfil">) {
               : "Completa las secciones pendientes. Lo que registra secretaría no lo puedes cambiar tú."
           }
         />
-        <Alert tone="info" title={`${student.career}, ${student.faculty}`}>
-          Nivel: {levelForSemester(student.semester) ?? "sin registrar"} · Paralelo: {student.parallel ?? "sin registrar"} ·
-          Periodo académico: {student.academic_period ?? "sin registrar"}. Tu cédula, nombres, carrera y datos
-          académicos los registra secretaría académica. Si hay un error, comunícate con ellos.
-        </Alert>
-        <StudentSelfForm
-          action={updateOwnProfileAction}
+        <MyDataForm
+          action={updateMyDataAction}
           returnTo={returnTo}
-          initial={{
+          signed={signedDraft}
+          locked={{
             cedula: student.cedula ?? "",
             name: student.name,
             lastname: student.lastname,
             email: student.email,
+            career: `${student.career}, ${student.faculty}`,
+            level: levelForSemester(student.semester) ?? null,
+            parallel: student.parallel,
+            period: student.academic_period,
+          }}
+          initial={{
+            ...formatFormValues({ nationality: "Ecuatoriana", province: "Manabí", ...student.personal_data }),
             sex: student.sex ?? "",
             personalEmail: student.personal_email ?? "",
             address: student.address ?? "",
             landline: student.landline ?? "",
             phone: student.phone ?? "",
-            curriculumChanges: student.curriculum_changes?.toString() ?? "",
+            curriculumChanges: student.curriculum_changes ? student.curriculum_changes.toString() : "",
           }}
-        />
-        <FormatDataForm
-          action={updateFormatDataAction}
-          initial={formatFormValues({ nationality: "Ecuatoriana", province: "Manabí", ...student.personal_data })}
-          signed={signedDraft}
-          returnTo={returnTo}
         />
       </div>
     </>

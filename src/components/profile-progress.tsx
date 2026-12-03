@@ -8,12 +8,15 @@ export function ProfileProgress({
   title,
   description,
   action,
+  sectionHref,
 }: {
   sections: ProfileSection[];
   title: string;
   description: string;
   /** Enlace para completar lo que le toca al estudiante. */
   action?: { href: string; label: string };
+  /** Si se indica, cada sección pendiente del estudiante lleva a su lugar en «Mis datos». */
+  sectionHref?: (key: string) => string;
 }) {
   const done = sections.filter((section) => section.done).length;
   const studentPending = sections.some((section) => !section.done && section.ownedBy === "student");
@@ -35,7 +38,11 @@ export function ProfileProgress({
             <li key={section.key} className={section.done ? "is-done" : undefined}>
               {section.done ? <CircleCheck aria-hidden="true" /> : <CircleDashed aria-hidden="true" />}
               <span>
-                {section.label}
+                {sectionHref && !section.done && section.ownedBy === "student" ? (
+                  <Link href={sectionHref(section.key)}>{section.label}</Link>
+                ) : (
+                  section.label
+                )}
                 {!section.done && section.ownedBy === "secretaria" ? (
                   <small className="text-muted"> · Lo registra secretaría académica</small>
                 ) : null}

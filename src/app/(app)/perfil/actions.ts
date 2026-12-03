@@ -7,8 +7,9 @@ import { getStudentByUserId, updateStudentSelf } from "@/lib/data/students";
 import { studentDbError } from "@/lib/db-errors";
 import { formResult, type FormState } from "@/lib/form-state";
 import { profileComplete } from "@/lib/profile-rules";
+import { personalInput } from "@/lib/pat-input";
 import { editPersonal } from "@/lib/services/pat-student";
-import { formValues, studentSelfSchema, validationError } from "@/lib/validation";
+import { formValues, studentPersonalSchema, studentSelfSchema, validationError } from "@/lib/validation";
 
 /** Si vino desde el PAT y ya tiene todo, vuelve al registro. */
 async function backToPat(userId: number, formData: FormData) {
@@ -56,4 +57,33 @@ export async function updateFormatDataAction(_prev: FormState, formData: FormDat
   revalidatePath("/registro-pat-2");
   await backToPat(user.id, formData);
   return formResult({ status: "success", message: "Tus datos del formato se guardaron.", values: formValues(formData) });
+}
+
+/**
+ * «Mis datos» en un solo envío: contacto y datos del formato. Se valida todo antes de guardar,
+ * para mostrar todos los errores a la vez y no guardar a medias.
+ */
+export async function updateMyDataAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser(["STUDENT"]);
+  const raw = Object.fromEntries(formData);
+  const self = studentSelfSchema.safeParse(raw);
+  const personal = studentPersonalSchema.safeParse(personalInput(raw));
+  if (!self.success || !personal.success) {
+    return validationError(formData, {
+      ...(self.success ? {} : self.error.flatten().fieldErrors),
+      ...(personal.success ? {} : personal.error.flatten().fieldErrors),
+    });
+  }
+  try {
+    await updateStudentSelf(user.id, self.data);
+  } catch (error) {
+    return studentDbError(error, formData);
+  }
+  const result = await editPersonal(user, raw);
+  if (!result.ok) {
+    return formResult({ status: "error", message: result.message, errors: result.fields, values: formValues(formData) });
+  }
+  revalidatePath("/", "layout");
+  await backToPat(user.id, formData);
+  return formResult({ status: "success", message: "Tus datos se guardaron.", values: formValues(formData) });
 }

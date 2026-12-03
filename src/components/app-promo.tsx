@@ -58,7 +58,7 @@ export function AppPromoCard() {
       </span>
       <div className="app-promo-text">
         <h2 id="app-promo-title">Lleva tu titulación en el celular</h2>
-        <p>Firma desde la pantalla y escanea tu cédula con la app para Android.</p>
+        <p>Firma con el dedo, revisa tu defensa y recibe avisos al instante con la app para Android.</p>
       </div>
       <Link className="btn btn-primary" href="/app">
         Descargar la app

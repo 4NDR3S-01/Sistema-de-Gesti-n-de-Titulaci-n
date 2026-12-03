@@ -173,6 +173,7 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
         ) : (
           <ProfileProgress
             sections={profileSections(student)}
+            sectionHref={(key) => `/perfil?volver=pat#seccion-${key}`}
             title="Antes de registrar tu PAT"
             description="Completa tus datos para el formato oficial. Se llenan una sola vez en «Mis datos» y sirven para tu registro."
             action={{ href: "/perfil?volver=pat", label: "Completar mis datos" }}
