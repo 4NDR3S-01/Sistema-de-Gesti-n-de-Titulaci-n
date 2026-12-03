@@ -3,6 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-n
 import { router, useFocusEffect } from "expo-router";
 import { CalendarCheck, ChevronRight, FilePen, LifeBuoy, MailOpen } from "lucide-react-native";
 import { Hero } from "@/components/hero";
+import { showToast } from "@/components/toast";
 import { Journey, Members } from "@/components/pat";
 import { useTabBarSpace } from "@/components/floating-tab-bar";
 import { Badge, Banner, Button, Card, Loading, SectionTitle, T } from "@/components/ui";
@@ -11,7 +12,8 @@ import { useAuth } from "@/lib/auth";
 import { longDate, statusLabel, statusTone } from "@/lib/format";
 import { studentJourney } from "@/lib/journey";
 import { colors, radius } from "@/lib/theme";
-import type { StudentPat } from "@/lib/types";
+import { isInPhoneCalendar, syncPhoneCalendar } from "@/lib/defense-calendar";
+import type { StudentDefense, StudentPat } from "@/lib/types";
 
 const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -26,6 +28,13 @@ export default function StudentHome() {
     try {
       const [data] = await Promise.all([api.get<StudentPat>("/api/v1/pat"), refreshMe()]);
       setPat(data);
+      // Si la defensa está en el calendario del teléfono, se pone al día sin esperar a abrir «Defensa».
+      void (async () => {
+        if (!(await isInPhoneCalendar())) return;
+        const result = await syncPhoneCalendar(await api.get<StudentDefense>("/api/v1/defense"));
+        if (result === "updated") showToast("Tu defensa cambió: actualizamos tu calendario.");
+        if (result === "removed") showToast("Se anuló tu convocatoria: la quitamos de tu calendario.", "info");
+      })().catch(() => undefined);
     } catch {
       setPat(null);
     } finally {

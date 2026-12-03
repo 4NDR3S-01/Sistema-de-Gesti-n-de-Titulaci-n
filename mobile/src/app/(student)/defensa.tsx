@@ -1,14 +1,16 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Alert, ImageBackground, Linking, Pressable, StyleSheet, View } from "react-native";
 import * as IntentLauncher from "expo-intent-launcher";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { CalendarClock, CalendarPlus, Clock, FilePen, Gavel, History, MapPin, Navigation } from "lucide-react-native";
+import { CalendarCheck2, CalendarClock, CalendarPlus, Clock, FilePen, Gavel, History, MapPin, Navigation } from "lucide-react-native";
 import { Avatar, Badge, Banner, Button, Card, CardHeader, EmptyState, Loading, PageHeader, Screen, T } from "@/components/ui";
+import { showToast } from "@/components/toast";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
 import { longDate } from "@/lib/format";
 import { colors, fonts, radius } from "@/lib/theme";
+import { addToPhoneCalendar, isInPhoneCalendar, syncPhoneCalendar } from "@/lib/defense-calendar";
 import type { StudentDefense } from "@/lib/types";
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -31,11 +33,11 @@ const waiting: Record<string, { title: string; text: string; action: string }> =
 };
 
 /**
- * Abre el calendario del teléfono (Google Calendar, Samsung, Outlook…) con la defensa ya llena:
- * el estudiante solo toca «Guardar». Si el teléfono no tiene una app de calendario, abre Google
+ * Método manual (sin permiso de calendario): abre la app de calendario con la defensa ya llena y el
+ * estudiante toca «Guardar». Ese evento no se actualiza solo. Sin app de calendario, abre Google
  * Calendar en el navegador.
  */
-async function addToCalendar(data: StudentDefense) {
+async function openCalendarForm(data: StudentDefense) {
   const defense = data.defense!;
   const begin = Date.parse(defense.startsAt);
   try {
@@ -147,6 +149,42 @@ function Journey({ journey }: { journey: StudentDefense["journey"] }) {
 
 export default function MyDefense() {
   const { data, error, refreshing, refresh, reload } = useResource(() => api.get<StudentDefense>("/api/v1/defense"));
+  const [inCalendar, setInCalendar] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  // Cada vez que llegan datos nuevos, el evento del teléfono se pone al día (o se borra si se anuló).
+  useEffect(() => {
+    if (!data) return;
+    let active = true;
+    void syncPhoneCalendar(data)
+      .then(async (result) => {
+        if (!active) return;
+        if (result === "updated") showToast("Actualizamos tu calendario con los datos nuevos de tu defensa.");
+        if (result === "removed") showToast("Quitamos la defensa de tu calendario: se anuló la convocatoria.", "info");
+        setInCalendar(await isInPhoneCalendar());
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [data]);
+
+  async function addToCalendar(current: StudentDefense) {
+    setAdding(true);
+    try {
+      const calendar = await addToPhoneCalendar(current);
+      if (calendar) {
+        setInCalendar(true);
+        Alert.alert("Listo, está en tu calendario", `La guardamos en «${calendar}». Si secretaría cambia la fecha, el lugar o el tribunal, se actualiza sola; si anula la convocatoria, se borra.`);
+      } else {
+        await openCalendarForm(current);
+      }
+    } catch {
+      await openCalendarForm(current);
+    } finally {
+      setAdding(false);
+    }
+  }
 
   if (error) {
     return (
@@ -228,10 +266,19 @@ export default function MyDefense() {
         <Countdown startsAt={defense.startsAt} />
         {!done ? (
           <View style={{ gap: 8 }}>
-            <Pressable style={s.primary} onPress={() => void addToCalendar(data)} accessibilityRole="button">
-              <CalendarPlus size={18} color={colors.harbor} />
-              <T style={s.primaryText}>Agregar a mi calendario</T>
+            <Pressable
+              style={[s.primary, adding && { opacity: 0.7 }]}
+              onPress={() => void addToCalendar(data)}
+              disabled={adding}
+              accessibilityRole="button"
+              accessibilityHint={inCalendar ? "Vuelve a guardar la defensa en tu calendario" : undefined}
+            >
+              {inCalendar ? <CalendarCheck2 size={18} color={colors.success} /> : <CalendarPlus size={18} color={colors.harbor} />}
+              <T style={s.primaryText}>{inCalendar ? "En tu calendario" : "Agregar a mi calendario"}</T>
             </Pressable>
+            <T style={s.calendarHint}>
+              {inCalendar ? "Se actualiza sola si secretaría cambia algo." : "Se guarda en el calendario de tu teléfono y se actualiza sola."}
+            </T>
             <Pressable style={s.glass} onPress={() => open(defense.links.maps)} accessibilityRole="button">
               <Navigation size={16} color="#fff" />
               <T style={s.glassText}>Cómo llegar</T>
@@ -294,6 +341,7 @@ const s = StyleSheet.create({
   primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: radius.sm, backgroundColor: "#fff" },
   primaryText: { color: colors.harbor, fontFamily: fonts.semibold, fontSize: 15 },
   glass: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1, borderColor: "rgba(255,255,255,0.35)", backgroundColor: "rgba(255,255,255,0.1)" },
+  calendarHint: { color: "rgba(255,255,255,0.8)", fontSize: 12.5, textAlign: "center" },
   changed: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: colors.ochre50, borderWidth: 1, borderColor: "rgba(201,138,27,0.25)" },
   glassText: { color: "#fff", fontFamily: fonts.semibold, fontSize: 14 },
   person: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },

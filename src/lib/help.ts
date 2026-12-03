@@ -78,11 +78,11 @@ const student: HelpTopic[] = [
       },
       {
         q: "¿Cómo la agrego a mi calendario?",
-        a: "En «Mi defensa» toca «Agregar a mi calendario». En la web, si eliges Google Calendar u Outlook, tu calendario se actualiza solo si secretaría cambia algo. En la app se abre el calendario de tu teléfono con la defensa ya llena.",
+        a: "En «Mi defensa» toca «Agregar a mi calendario». En la app se guarda en el calendario de tu teléfono (te pide permiso la primera vez) y se actualiza sola cuando abres la app. En la web, si eliges Google Calendar u Outlook, también se actualiza sola.",
       },
       {
         q: "¿Y si cambian la fecha o el lugar?",
-        a: "Recibes un aviso y en «Mi defensa» aparece cuándo se reprogramó y cómo estaba antes. Si la agregaste a tu calendario con el archivo o desde la app, vuelve a agregarla.",
+        a: "Recibes un aviso y en «Mi defensa» aparece cuándo se reprogramó y cómo estaba antes. Si la guardaste desde la app o te suscribiste con Google u Outlook, tu calendario se actualiza solo; si se anula, se borra. Si la agregaste con el archivo, vuelve a agregarla.",
       },
       {
         q: "No puedo asistir o veo un dato incorrecto",

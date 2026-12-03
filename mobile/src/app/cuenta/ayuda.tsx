@@ -15,7 +15,7 @@ export default function HelpScreen() {
 
   if (error) {
     return (
-      <Screen>
+      <Screen edges={[]}>
         <Banner tone="danger" title="No se pudo cargar la ayuda">
           {error.message}
         </Banner>
@@ -26,7 +26,7 @@ export default function HelpScreen() {
   if (!data) return <Loading />;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
+    <Screen edges={[]} refreshing={refreshing} onRefresh={refresh}>
       <T variant="small">Toca una pregunta para ver la respuesta.</T>
       {data.topics.map((topic) => (
         <View key={topic.title} style={{ gap: 8 }}>

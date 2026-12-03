@@ -65,6 +65,12 @@
           "color": "#00578A",
           "defaultChannel": "avisos"
         }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "La app guarda tu defensa en tu calendario y la mantiene al día si secretaría la cambia."
+        }
       ]
     ],
     "scheme": "uleamtitulacion",
