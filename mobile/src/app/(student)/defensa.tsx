@@ -121,7 +121,8 @@ export default function MyDefense() {
 
   if (error) {
     return (
-      <Screen tabbed header={<PageHeader title="Mi defensa" />}>
+      <Screen tabbed>
+        <PageHeader overline="Mi titulación" title="Mi defensa" />
         <Banner tone="danger" title="No se pudo cargar tu defensa">
           {error.message}
         </Banner>
@@ -134,7 +135,8 @@ export default function MyDefense() {
   if (data.stage !== "SCHEDULED" && data.stage !== "DONE") {
     const state = data.registration ? waiting[data.registration.status] : null;
     return (
-      <Screen tabbed refreshing={refreshing} onRefresh={refresh} header={<PageHeader title="Mi defensa" subtitle="Tu convocatoria y tu tribunal" />}>
+      <Screen tabbed refreshing={refreshing} onRefresh={refresh}>
+        <PageHeader overline="Mi titulación" title="Mi defensa" subtitle="Tu convocatoria y tu tribunal" />
         <Card>
           {data.stage === "WAITING_TRIBUNAL" ? (
             <EmptyState icon={Gavel} title="Tu tema fue aprobado">
@@ -167,7 +169,8 @@ export default function MyDefense() {
   const open = (url: string) => void Linking.openURL(url);
 
   return (
-    <Screen tabbed refreshing={refreshing} onRefresh={refresh} header={<PageHeader title="Mi defensa" subtitle="Tu convocatoria y tu tribunal" />}>
+    <Screen tabbed refreshing={refreshing} onRefresh={refresh}>
+      <PageHeader overline="Mi titulación" title="Mi defensa" subtitle="Tu convocatoria y tu tribunal" />
       <View style={s.summons}>
         <ImageBackground source={require("../../../assets/home-photo.jpg")} style={StyleSheet.absoluteFill} resizeMode="cover" />
         <LinearGradient colors={["rgba(4,31,51,0.82)", "rgba(6,49,79,0.94)"]} style={StyleSheet.absoluteFill} />
@@ -220,7 +223,7 @@ export default function MyDefense() {
                 }
               >
                 <Rss size={15} color="#fff" />
-                <T style={s.glassText}>Suscribirme (enlace que se actualiza solo)</T>
+                <T style={s.glassText}>Suscribirme al calendario</T>
               </Pressable>
             ) : null}
           </View>
