@@ -384,11 +384,17 @@ export default function Registro() {
                 <Button title="Quitar" variant="ghost" size="sm" loading={busy === "scan-del"} onPress={() => act("scan-del", () => api.del("/api/v1/pat/scan"), "Formato escaneado quitado.")} />
               </View>
             ) : me.signature ? (
-              <View style={s.ok}>
-                <Image source={{ uri: me.signature }} style={{ width: 110, height: 44 }} resizeMode="contain" accessibilityLabel="Tu firma" />
-                <View style={{ flex: 1 }}>
-                  <T variant="label" color={colors.ink}>
-                    Ya firmaste
+              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
+                <View style={{ width: 150 }}>
+                  <Image source={{ uri: me.signature }} style={{ width: 150, height: 54 }} resizeMode="contain" accessibilityLabel="Tu firma" />
+                  <View style={{ height: 1, backgroundColor: colors.ink, marginTop: -4 }} />
+                  <T variant="caption" center numberOfLines={1}>
+                    {`${me.name} ${me.lastname}`}
+                  </T>
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T variant="label" color={colors.success}>
+                    Firmaste
                   </T>
                   <T variant="small">{me.signature_method === "PHOTO" ? "Con foto" : "Dibujada"}</T>
                 </View>

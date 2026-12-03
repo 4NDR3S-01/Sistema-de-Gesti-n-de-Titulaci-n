@@ -24,6 +24,7 @@ import {
   UsersRound,
   X,
   type LucideIcon,
+  CalendarCheck,
 } from "lucide-react";
 import { Breadcrumbs, NotificationsMenu, UserMenu } from "@/components/header-menus";
 import type { AppRole } from "@/lib/auth-roles";
@@ -43,6 +44,7 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
       links: [
         { href: "/perfil", label: "Mis datos", icon: UserPen },
         { href: "/registro-pat-2", label: "Registro de tema PAT 2", icon: FilePen },
+        { href: "/mi-defensa", label: "Mi defensa", icon: CalendarCheck },
       ],
     });
     return sections;

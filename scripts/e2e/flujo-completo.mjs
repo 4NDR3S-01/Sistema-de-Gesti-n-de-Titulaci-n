@@ -213,6 +213,9 @@ r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "A
 check("no se revisa dos veces", r.status >= 400, `${r.status}`);
 r = await call(juan, "DELETE", "/api/v1/pat");
 check("no se elimina un tema aprobado", r.status >= 400, `${r.status}`);
+let defense = await call(juan, "GET", "/api/v1/defense");
+check("«Mi defensa»: con el tema aprobado espera el tribunal", defense.data.stage === "WAITING_TRIBUNAL" && defense.data.defense === null, JSON.stringify(defense.data).slice(0, 150));
+check("el personal no consulta «Mi defensa»", (await call(sec, "GET", "/api/v1/defense")).status === 403);
 const tribunal = {
   registrationId: id,
   // Siempre en el futuro: la fecha de la defensa no puede ser pasada.
@@ -237,6 +240,30 @@ r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
 check("asignar tribunal", r.status === 201, JSON.stringify(r.data));
 r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
 check("no se asignan dos tribunales al mismo tema", r.status >= 400, `${r.status}`);
+defense = await call(juan, "GET", "/api/v1/defense");
+const people = defense.data.defense?.people ?? [];
+check("«Mi defensa» programada, de 11:00 a 12:00", defense.data.stage === "SCHEDULED" && defense.data.defense?.endTime === "12:00", JSON.stringify(defense.data.defense).slice(0, 160));
+check("el tribunal trae el título académico del catálogo", people.find((p) => p.name === "Ing. Paola Alcívar Vaca")?.title === "Magíster en Agronegocios", JSON.stringify(people));
+check("presidente/a primero y tutor/a como observador/a", people[0]?.name === tribunal.president && people[3]?.name === tribunal.tutor);
+check("enlaces a Google Calendar, Outlook y Google Maps", ["google", "outlook", "maps"].every((k) => defense.data.defense?.links?.[k]?.startsWith("https://")));
+check("la compañera también ve su defensa", (await call(ana, "GET", "/api/v1/defense")).data.stage === "SCHEDULED");
+check("sin cambios no se muestra aviso", defense.data.defense?.change === null);
+// Secretaría anula y reprograma: el estudiante ve cómo estaba antes.
+const assigned = await call(sec, "GET", "/api/v1/tribunals");
+const tribunalId = (assigned.data.tribunals ?? assigned.data).find?.((t) => t.registration_id === id)?.id;
+r = await call(sec, "DELETE", `/api/v1/tribunals/${tribunalId}`);
+check("secretaría anula la convocatoria", r.status === 200, `${r.status} ${tribunalId}`);
+r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, defenseTime: "15:00", place: "Sala de Docentes, bloque B" });
+check("secretaría la reprograma", r.status === 201, JSON.stringify(r.data).slice(0, 150));
+defense = await call(juan, "GET", "/api/v1/defense");
+check(
+  "«Tu defensa cambió»: muestra la hora y el lugar anteriores",
+  defense.data.defense?.change?.before?.time === "11:00" && defense.data.defense?.change?.before?.place === "Auditorio Agropecuaria" && defense.data.defense?.place === "Sala de Docentes, bloque B",
+  JSON.stringify(defense.data.defense?.change),
+);
+r = await call(sec, "DELETE", `/api/v1/tribunals/${(await call(sec, "GET", "/api/v1/tribunals")).data.tribunals?.find?.((t) => t.registration_id === id)?.id ?? 0}`);
+r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
+check("se devuelve a la convocatoria original", r.status === 201, JSON.stringify(r.data).slice(0, 150));
 anaPat = await call(ana, "GET", "/api/v1/pat");
 check("la compañera ve su convocatoria", anaPat.data.tribunal?.place === "Auditorio Agropecuaria", JSON.stringify(anaPat.data.tribunal));
 // ---------------------------------------------------------------- Calendario (.ics)

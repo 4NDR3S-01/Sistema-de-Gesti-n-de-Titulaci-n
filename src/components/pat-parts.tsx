@@ -81,7 +81,7 @@ export function ProposalSummary({ detail }: { detail: PatDetail }) {
             <dt>Tutor/a solicitado/a</dt>
             <dd>
               {r.requested_tutor || <span className="text-muted">Sin sugerencia</span>}
-              {r.requested_tutor_title ? <small className="text-muted"> · {r.requested_tutor_title}</small> : null}
+              {r.requested_tutor_title ? <small className="text-muted" style={{ display: "block" }}>{r.requested_tutor_title}</small> : null}
             </dd>
           </div>
         </dl>

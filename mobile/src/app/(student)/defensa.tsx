@@ -1,0 +1,285 @@
+import { useSyncExternalStore } from "react";
+import { ImageBackground, Linking, Pressable, Share, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import { CalendarClock, Clock, FilePen, Gavel, MapPin, Navigation, Rss } from "lucide-react-native";
+import { Avatar, Badge, Banner, Button, Card, CardHeader, EmptyState, Loading, PageHeader, Screen, T } from "@/components/ui";
+import { useResource } from "@/hooks/use-resource";
+import { api } from "@/lib/api";
+import { longDate } from "@/lib/format";
+import { colors, fonts, radius } from "@/lib/theme";
+import type { StudentDefense } from "@/lib/types";
+
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const DEFENSE_MINUTES = 60;
+
+const subscribe = (notify: () => void) => {
+  const timer = setInterval(notify, 30_000);
+  return () => clearInterval(timer);
+};
+const now = () => Math.floor(Date.now() / 30_000) * 30_000;
+
+const dateTime = (iso: string) =>
+  new Intl.DateTimeFormat("es-EC", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Guayaquil" }).format(new Date(iso));
+
+const waiting: Record<string, { title: string; text: string; action: string }> = {
+  DRAFT: { title: "Tu registro aún no se envía", text: "Completa la propuesta, las firmas y envíalo. Con el tema aprobado se te asigna el tribunal.", action: "Continuar mi registro" },
+  PENDING: { title: "Tu tema está en revisión", text: "Cuando secretaría lo apruebe, te asignará el tribunal y verás aquí tu defensa.", action: "Ver mi registro" },
+  RETURNED: { title: "Tu registro tiene observaciones", text: "Corrígelo y vuelve a enviarlo. Tu defensa se programa con el tema aprobado.", action: "Corregir mi registro" },
+};
+
+function Countdown({ startsAt }: { startsAt: string }) {
+  const current = useSyncExternalStore(subscribe, now);
+  const start = Date.parse(startsAt);
+  if (current >= start + DEFENSE_MINUTES * 60_000) return <T style={s.state}>Defensa realizada</T>;
+  if (current >= start) return <T style={[s.state, { backgroundColor: colors.ochre, color: colors.harbor900 }]}>Tu defensa está en curso</T>;
+  const left = Math.ceil((start - current) / 60_000);
+  const parts = [
+    { value: Math.floor(left / 1440), unit: Math.floor(left / 1440) === 1 ? "día" : "días" },
+    { value: Math.floor((left % 1440) / 60), unit: Math.floor((left % 1440) / 60) === 1 ? "hora" : "horas" },
+    { value: left % 60, unit: "min" },
+  ];
+  return (
+    <View style={s.countdown} accessibilityLabel={`Faltan ${parts.map((p) => `${p.value} ${p.unit}`).join(", ")}`}>
+      {parts.map((part) => (
+        <View key={part.unit} style={s.countPart}>
+          <T style={s.countValue}>{part.value}</T>
+          <T style={s.countUnit}>{part.unit}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Work({ data }: { data: StudentDefense }) {
+  const r = data.registration!;
+  return (
+    <Card style={{ gap: 12 }}>
+      <CardHeader title="Tu trabajo" />
+      <T variant="heading">{r.title}</T>
+      {[
+        ["Opción", r.option],
+        ["Modalidad", r.modality],
+        ["Carrera", r.career],
+        [r.partner ? "En pareja con" : "Trabajo", r.partner ?? "Individual"],
+      ]
+        .filter(([, value]) => value)
+        .map(([label, value]) => (
+          <View key={label} style={{ flexDirection: "row", gap: 12 }}>
+            <T variant="small" style={{ width: 104 }}>
+              {label}
+            </T>
+            <T variant="body" style={{ flex: 1, fontSize: 14 }}>
+              {value}
+            </T>
+          </View>
+        ))}
+      <Button title="Ir a mi registro" variant="secondary" size="sm" onPress={() => router.push("/(student)/registro")} />
+    </Card>
+  );
+}
+
+function Journey({ journey }: { journey: StudentDefense["journey"] }) {
+  const current = journey.findIndex((step) => !step.at);
+  return (
+    <Card style={{ gap: 4 }}>
+      <CardHeader title="Recorrido" />
+      {journey.map((step, index) => {
+        const done = step.past;
+        const next = !done && (Boolean(step.at) || index === current);
+        const last = index === journey.length - 1;
+        return (
+          <View key={step.key} style={{ flexDirection: "row", gap: 12 }}>
+            <View style={{ alignItems: "center", width: 22 }}>
+              <View
+                style={[
+                  s.dot,
+                  done && { backgroundColor: colors.success, borderColor: colors.success },
+                  next && { backgroundColor: colors.ochre50, borderColor: colors.ochre },
+                ]}
+              >
+                {step.key === "defense" ? <CalendarClock size={12} color={next ? colors.ochre700 : done ? "#fff" : colors.faint} /> : null}
+              </View>
+              {!last ? <View style={[s.rail, done && { backgroundColor: colors.success }]} /> : null}
+            </View>
+            <View style={{ flex: 1, paddingBottom: last ? 0 : 14 }}>
+              <T variant="label" color={done || next ? colors.ink : colors.muted}>
+                {step.label}
+              </T>
+              <T variant="caption">{step.at ? dateTime(step.at) : index === current ? "Siguiente paso" : "Pendiente"}</T>
+            </View>
+          </View>
+        );
+      })}
+    </Card>
+  );
+}
+
+export default function MyDefense() {
+  const { data, error, refreshing, refresh, reload } = useResource(() => api.get<StudentDefense>("/api/v1/defense"));
+
+  if (error) {
+    return (
+      <Screen tabbed header={<PageHeader title="Mi defensa" />}>
+        <Banner tone="danger" title="No se pudo cargar tu defensa">
+          {error.message}
+        </Banner>
+        <Button title="Reintentar" onPress={reload} />
+      </Screen>
+    );
+  }
+  if (!data) return <Loading />;
+
+  if (data.stage !== "SCHEDULED" && data.stage !== "DONE") {
+    const state = data.registration ? waiting[data.registration.status] : null;
+    return (
+      <Screen tabbed refreshing={refreshing} onRefresh={refresh} header={<PageHeader title="Mi defensa" subtitle="Tu convocatoria y tu tribunal" />}>
+        <Card>
+          {data.stage === "WAITING_TRIBUNAL" ? (
+            <EmptyState icon={Gavel} title="Tu tema fue aprobado">
+              Secretaría asignará tu tribunal, la fecha y el lugar. Te avisaremos por correo y con una notificación.
+            </EmptyState>
+          ) : data.stage === "NO_PROFILE" ? (
+            <EmptyState icon={FilePen} title="Tu perfil académico aún no está registrado">
+              Pide a secretaría académica que registre tus datos de estudiante.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={FilePen}
+              title={state?.title ?? "Aún no tienes un registro de tema"}
+              action={<Button title={state?.action ?? "Crear mi registro"} onPress={() => router.push("/(student)/registro")} />}
+            >
+              {state?.text ?? "Cuando secretaría apruebe tu tema, se te asigna el tribunal y aquí verás tu defensa."}
+            </EmptyState>
+          )}
+        </Card>
+        {data.registration && data.stage === "WAITING_TRIBUNAL" ? <Work data={data} /> : null}
+        {data.journey.length ? <Journey journey={data.journey} /> : null}
+      </Screen>
+    );
+  }
+
+  const defense = data.defense!;
+  const [y, m, d] = defense.date.split("-").map(Number);
+  const weekday = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const done = data.stage === "DONE";
+  const open = (url: string) => void Linking.openURL(url);
+
+  return (
+    <Screen tabbed refreshing={refreshing} onRefresh={refresh} header={<PageHeader title="Mi defensa" subtitle="Tu convocatoria y tu tribunal" />}>
+      <View style={s.summons}>
+        <ImageBackground source={require("../../../assets/home-photo.jpg")} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <LinearGradient colors={["rgba(4,31,51,0.82)", "rgba(6,49,79,0.94)"]} style={StyleSheet.absoluteFill} />
+        <T style={s.kicker}>{done ? "Tu defensa se realizó" : "Convocatoria a tu defensa"}</T>
+        <View style={s.dateRow}>
+          <T style={s.day}>{d}</T>
+          <View style={s.monthBlock}>
+            <T style={s.weekday}>{weekday}</T>
+            <T style={s.month}>
+              {MONTHS[m - 1]} {y}
+            </T>
+          </View>
+        </View>
+        <View style={{ gap: 6 }}>
+          <View style={s.fact}>
+            <Clock size={17} color={colors.ochre} />
+            <T style={s.factText}>
+              {defense.time} a {defense.endTime}, hora de Ecuador
+            </T>
+          </View>
+          <View style={s.fact}>
+            <MapPin size={17} color={colors.ochre} />
+            <T style={s.factText}>{defense.place}</T>
+          </View>
+        </View>
+        <Countdown startsAt={defense.startsAt} />
+        {!done ? (
+          <View style={{ gap: 8 }}>
+            <Pressable style={s.primary} onPress={() => open(defense.links.google)} accessibilityRole="button">
+              <T style={s.primaryText}>Agregar a Google Calendar</T>
+            </Pressable>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Pressable style={s.glass} onPress={() => open(defense.links.outlook)} accessibilityRole="button">
+                <T style={s.glassText}>Outlook</T>
+              </Pressable>
+              <Pressable style={s.glass} onPress={() => open(defense.links.maps)} accessibilityRole="button">
+                <Navigation size={15} color="#fff" />
+                <T style={s.glassText}>Cómo llegar</T>
+              </Pressable>
+            </View>
+            {defense.links.subscribe ? (
+              <Pressable
+                style={s.glass}
+                accessibilityRole="button"
+                onPress={() =>
+                  void Share.share({
+                    title: "Mi calendario de defensa",
+                    message: `Enlace de mi calendario de defensa (agrégalo en Google Calendar «Desde URL» u Outlook «Suscribirse desde la web»; se actualiza solo):\n${defense.links.subscribe}`,
+                  })
+                }
+              >
+                <Rss size={15} color="#fff" />
+                <T style={s.glassText}>Suscribirme (enlace que se actualiza solo)</T>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
+      {defense.change && !done ? (
+        <Banner tone="warning" title="Tu defensa cambió">
+          {`Antes: ${longDate(defense.change.before.date)}, ${defense.change.before.time}, en ${defense.change.before.place}\nAhora: ${longDate(defense.date)}, ${defense.time}, en ${defense.place}\nActualizada el ${dateTime(defense.change.changedAt)}`}
+        </Banner>
+      ) : null}
+
+      <Card padded={false}>
+        <View style={{ padding: 16, paddingBottom: 4 }}>
+          <CardHeader title="Tu tribunal" />
+        </View>
+        {defense.people.map((person, index) => (
+          <View key={`${person.role}-${index}`} style={[s.person, index > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}>
+            <Avatar name={person.name.replace(/^(Ing|Lic|Dr|Dra|Mg|Msc|PhD|Abg|Econ|Arq)\.?\s+/i, "")} size={44} />
+            <View style={{ flex: 1, gap: 3 }}>
+              <T variant="label" color={colors.ink}>
+                {person.name}
+              </T>
+              {person.title ? <T variant="small">{person.title}</T> : null}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
+                <Badge tone={index === 0 ? "info" : index === 3 ? "neutral" : "success"}>{person.role}</Badge>
+                <T variant="caption">{person.duty}</T>
+              </View>
+            </View>
+          </View>
+        ))}
+      </Card>
+
+      <Work data={data} />
+      <Journey journey={data.journey} />
+    </Screen>
+  );
+}
+
+const s = StyleSheet.create({
+  summons: { borderRadius: radius.lg, overflow: "hidden", padding: 20, gap: 14, backgroundColor: colors.harbor },
+  kicker: { color: colors.ochre50, fontFamily: fonts.semibold, fontSize: 14 },
+  dateRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  day: { color: "#fff", fontFamily: fonts.extrabold, fontSize: 76, lineHeight: 80, letterSpacing: -3 },
+  monthBlock: { borderLeftWidth: 3, borderLeftColor: colors.ochre, paddingLeft: 14, gap: 2 },
+  weekday: { color: "rgba(255,255,255,0.75)", fontFamily: fonts.semibold, fontSize: 16 },
+  month: { color: "#fff", fontFamily: fonts.bold, fontSize: 22 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 8 },
+  factText: { color: "rgba(255,255,255,0.92)", fontFamily: fonts.medium, fontSize: 15, flex: 1 },
+  countdown: { flexDirection: "row", gap: 8 },
+  countPart: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: radius.sm, borderWidth: 1, borderColor: "rgba(255,255,255,0.22)", backgroundColor: "rgba(4,31,51,0.5)" },
+  countValue: { color: "#fff", fontFamily: fonts.bold, fontSize: 30, lineHeight: 34, fontVariant: ["tabular-nums"] },
+  countUnit: { color: "rgba(255,255,255,0.72)", fontFamily: fonts.regular, fontSize: 12 },
+  state: { alignSelf: "flex-start", color: "#fff", fontFamily: fonts.semibold, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.14)", overflow: "hidden" },
+  primary: { alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: radius.sm, backgroundColor: "#fff" },
+  primaryText: { color: colors.harbor, fontFamily: fonts.semibold, fontSize: 15 },
+  glass: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1, borderColor: "rgba(255,255,255,0.35)", backgroundColor: "rgba(255,255,255,0.1)" },
+  glassText: { color: "#fff", fontFamily: fonts.semibold, fontSize: 14 },
+  person: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.lineStrong, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  rail: { width: 2, flex: 1, backgroundColor: colors.line, marginVertical: 2 },
+});

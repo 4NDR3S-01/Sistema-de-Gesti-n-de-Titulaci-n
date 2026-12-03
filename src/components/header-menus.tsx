@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { signOut } from "next-auth/react";
-import {
+import { CalendarCheck,
   Bell,
   BellOff,
   ChevronDown,
@@ -63,6 +63,7 @@ const segmentLabels: Record<string, string> = {
   perfil: "Mis datos",
   cuenta: "Mi cuenta",
   "registro-pat-2": "Registro de tema PAT 2",
+  "mi-defensa": "Mi defensa",
   estudiantes: "Estudiantes",
   nuevo: "Nuevo",
   editar: "Editar",
@@ -258,6 +259,9 @@ export function UserMenu({
               <>
                 <MenuLink href="/perfil" icon={<UserPen aria-hidden="true" />} onClick={close}>
                   Mis datos personales
+                </MenuLink>
+                <MenuLink href="/mi-defensa" icon={<CalendarCheck aria-hidden="true" />} onClick={close}>
+                  Mi defensa
                 </MenuLink>
                 <MenuLink href="/registro-pat-2" icon={<FilePen aria-hidden="true" />} onClick={close}>
                   Mi registro PAT 2
