@@ -229,7 +229,7 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
     };
   } else {
     next = {
-      action: { href: "/registro-pat-2", label: "Ver convocatoria", icon: Gavel },
+      action: { href: "/mi-defensa", label: "Ver mi defensa", icon: Gavel },
       text: defended
         ? "Tu defensa ya se realizó. ¡Felicitaciones por completar el proceso!"
         : `Tu defensa es el ${longDate(tribunal.defense_date)} a las ${tribunal.defense_time}.`,

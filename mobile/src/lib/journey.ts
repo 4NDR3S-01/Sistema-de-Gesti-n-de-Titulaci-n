@@ -2,7 +2,7 @@ import type { StepState } from "@/components/pat";
 import { longDate, statusLabel, todayIso } from "@/lib/format";
 import type { Profile, Student, StudentPat } from "@/lib/types";
 
-export type NextStep = { text: string; action: string; route: "/cuenta/perfil" | "/(student)/registro" | "/pat/crear" };
+export type NextStep = { text: string; action: string; route: "/cuenta/perfil" | "/(student)/registro" | "/(student)/defensa" | "/pat/crear" };
 
 /** Etapas del proceso y siguiente acción del estudiante (mismas reglas que la web). */
 export function studentJourney(student: Student | null, pat: StudentPat | null, profile?: Profile | null) {
@@ -66,8 +66,8 @@ export function studentJourney(student: Student | null, pat: StudentPat | null, 
   else if (!tribunal) next = { text: "¡Tu tema fue aprobado! Secretaría asignará tu tribunal de defensa.", action: "Ver mi registro", route: "/(student)/registro" };
   else next = {
     text: defended ? "Tu defensa ya se realizó. ¡Felicitaciones por completar el proceso!" : `Tu defensa es el ${longDate(tribunal.defense_date)} a las ${tribunal.defense_time}.`,
-    action: "Ver convocatoria",
-    route: "/(student)/registro",
+    action: "Ver mi defensa",
+    route: "/(student)/defensa",
   };
 
   return { steps, next };

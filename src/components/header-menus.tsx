@@ -4,12 +4,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { signOut } from "next-auth/react";
-import { CalendarCheck,
+import {
   Bell,
   BellOff,
   ChevronDown,
   ChevronRight,
-  FilePen,
   KeyRound,
   LoaderCircle,
   LogOut,
@@ -253,22 +252,14 @@ export function UserMenu({
             </span>
           </div>
           <div className="menu-group">
-            <MenuLink href="/cuenta" icon={<KeyRound aria-hidden="true" />} onClick={close} autoFocus>
-              Mi cuenta y contraseña
-            </MenuLink>
             {role === "STUDENT" && (
-              <>
-                <MenuLink href="/perfil" icon={<UserPen aria-hidden="true" />} onClick={close}>
-                  Mis datos personales
-                </MenuLink>
-                <MenuLink href="/mi-defensa" icon={<CalendarCheck aria-hidden="true" />} onClick={close}>
-                  Mi defensa
-                </MenuLink>
-                <MenuLink href="/registro-pat-2" icon={<FilePen aria-hidden="true" />} onClick={close}>
-                  Mi registro PAT 2
-                </MenuLink>
-              </>
+              <MenuLink href="/perfil" icon={<UserPen aria-hidden="true" />} onClick={close} autoFocus>
+                Mis datos personales
+              </MenuLink>
             )}
+            <MenuLink href="/cuenta" icon={<KeyRound aria-hidden="true" />} onClick={close} autoFocus={role !== "STUDENT"}>
+              Cambiar contraseña
+            </MenuLink>
           </div>
           <div className="menu-group">
             <button className="menu-item is-danger" type="button" role="menuitem" onClick={handleSignOut} disabled={signingOut}>
