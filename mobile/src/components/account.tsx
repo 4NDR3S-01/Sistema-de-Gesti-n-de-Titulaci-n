@@ -1,7 +1,7 @@
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import Constants from "expo-constants";
-import { Bell, ChevronRight, KeyRound, LogOut, ShieldCheck, UserPen } from "lucide-react-native";
+import { Bell, ChevronRight, KeyRound, LifeBuoy, LogOut, ShieldCheck, UserPen } from "lucide-react-native";
 import { Avatar, Badge, Button, Card, ListRow, PageHeader, Screen, SectionTitle, T } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { appRouteFor } from "@/lib/notification-routes";
@@ -78,6 +78,11 @@ export function AccountScreen() {
         ) : (
           <ListRow icon={ShieldCheck} title="Contraseña de Microsoft 365" subtitle="Se cambia en tu cuenta institucional" last />
         )}
+      </Card>
+
+      <SectionTitle>Soporte</SectionTitle>
+      <Card padded={false}>
+        <ListRow icon={LifeBuoy} title="Ayuda" subtitle="Preguntas frecuentes y contacto" onPress={() => router.push("/cuenta/ayuda")} last />
       </Card>
 
       {!isStudent ? (

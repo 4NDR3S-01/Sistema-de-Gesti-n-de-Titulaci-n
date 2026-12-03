@@ -170,7 +170,7 @@ export const mailTemplates = {
         "Abre el archivo adjunto «defensa.ics» para agregarla a tu calendario de Google u Outlook.",
         ...(subscribeUrl ? [`Para que se actualice sola si cambia, suscríbete con tu enlace personal: ${subscribeUrl}`] : []),
       ],
-      action: { label: "Ver la convocatoria", href: `${base}/registro-pat-2` },
+      action: { label: "Ver mi defensa", href: `${base}/mi-defensa` },
     }),
 
   tribunalRemoved: ({ base, title }: Base & { title: string }) =>
@@ -178,7 +178,7 @@ export const mailTemplates = {
       tag: { label: "Defensa anulada", tone: "danger" },
       heading: "Convocatoria anulada",
       lines: [`Secretaría anuló la convocatoria de «${title}».`, "Recibirás un aviso cuando se asigne una nueva."],
-      action: registro(base),
+      action: { label: "Ver mi defensa", href: `${base}/mi-defensa` },
     }),
 
   registrationDeleted: ({ base, title }: Base & { title: string }) =>

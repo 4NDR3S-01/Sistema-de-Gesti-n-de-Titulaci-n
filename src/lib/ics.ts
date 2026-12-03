@@ -56,7 +56,7 @@ export function defenseEvent(defense: DefenseLike, base: string): CalendarEvent 
     summary: `Defensa: ${defense.studentName}`,
     location: defense.place,
     description: [`Tema: ${defense.title}`, `Tribunal: ${defense.members.join(", ")}`].join("\n"),
-    url: `${base}/registro-pat-2`,
+    url: `${base}/mi-defensa`,
   };
 }
 

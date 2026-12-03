@@ -62,6 +62,7 @@ const segmentLabels: Record<string, string> = {
   panel: "Inicio",
   perfil: "Mis datos",
   cuenta: "Mi cuenta",
+  ayuda: "Ayuda",
   "registro-pat-2": "Registro de tema PAT 2",
   "mi-defensa": "Mi defensa",
   estudiantes: "Estudiantes",

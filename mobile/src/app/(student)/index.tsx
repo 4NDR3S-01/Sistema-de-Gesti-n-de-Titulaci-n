@@ -1,17 +1,19 @@
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { ChevronRight, FilePen, LifeBuoy, MailOpen } from "lucide-react-native";
+import { CalendarCheck, ChevronRight, FilePen, LifeBuoy, MailOpen } from "lucide-react-native";
 import { Hero } from "@/components/hero";
-import { Defense, Journey, Members } from "@/components/pat";
+import { Journey, Members } from "@/components/pat";
 import { useTabBarSpace } from "@/components/floating-tab-bar";
-import { Badge, Banner, Card, Loading, SectionTitle, T } from "@/components/ui";
+import { Badge, Banner, Button, Card, Loading, SectionTitle, T } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { statusLabel, statusTone } from "@/lib/format";
+import { longDate, statusLabel, statusTone } from "@/lib/format";
 import { studentJourney } from "@/lib/journey";
 import { colors, radius } from "@/lib/theme";
 import type { StudentPat } from "@/lib/types";
+
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export default function StudentHome() {
   const { me, refresh: refreshMe } = useAuth();
@@ -149,24 +151,33 @@ export default function StudentHome() {
         <Card padded={false}>
           <View style={{ padding: 16 }}>
             {full?.tribunal ? (
-              <Defense tribunal={full.tribunal} />
+              <View style={{ gap: 10 }}>
+                <View style={{ gap: 2 }}>
+                  <T variant="heading">{upperFirst(longDate(full.tribunal.defense_date))}</T>
+                  <T variant="small">
+                    {full.tribunal.defense_time.slice(0, 5)}, en {full.tribunal.place}
+                  </T>
+                </View>
+                <Button title="Ver mi defensa" icon={CalendarCheck} variant="secondary" onPress={() => router.push("/(student)/defensa")} />
+              </View>
             ) : (
               <T variant="small">Cuando tu tema esté aprobado, secretaría asignará el tribunal y verás aquí la fecha, hora y lugar.</T>
             )}
           </View>
         </Card>
 
-        <View style={s.help}>
+        <Pressable style={s.help} accessibilityRole="button" onPress={() => router.push("/cuenta/ayuda")}>
           <LifeBuoy color={colors.uleam} size={22} />
           <View style={{ flex: 1, gap: 2 }}>
             <T variant="label" color={colors.ink}>
               ¿Tienes dudas?
             </T>
             <T variant="small" color={colors.ink2}>
-              Escribe a la secretaría académica de tu facultad indicando tu cédula y carrera.
+              Revisa las preguntas frecuentes o escribe a secretaría académica con tu cédula y carrera.
             </T>
           </View>
-        </View>
+          <ChevronRight size={18} color={colors.muted} />
+        </Pressable>
       </View>
     </ScrollView>
   );

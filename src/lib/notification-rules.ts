@@ -66,8 +66,8 @@ export function studentNotifications({ profileComplete, registration: r }: Stude
       return [
         ...items,
         r.hasTribunal
-          ? { id: "approved", title: "Tienes convocatoria a la defensa", detail: "Revisa la fecha, la hora y el lugar.", href: PAT, tone: "success" }
-          : { id: "approved", title: "Tu tema fue aprobado", detail: "Secretaría asignará tu tribunal de defensa.", href: PAT, tone: "success" },
+          ? { id: "approved", title: "Tienes convocatoria a la defensa", detail: "Revisa la fecha, la hora, el lugar y tu tribunal.", href: "/mi-defensa", tone: "success" }
+          : { id: "approved", title: "Tu tema fue aprobado", detail: "Secretaría asignará tu tribunal de defensa.", href: "/mi-defensa", tone: "success" },
       ];
     case "RETURNED":
       items.push({ id: "returned", title: "Te devolvieron el registro", detail: r.observations ?? "Revisa las observaciones de secretaría.", href: PAT, tone: "danger" });

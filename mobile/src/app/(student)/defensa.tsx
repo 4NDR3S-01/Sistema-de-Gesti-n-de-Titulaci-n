@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
-import { ImageBackground, Linking, Pressable, Share, StyleSheet, View } from "react-native";
+import { Alert, ImageBackground, Linking, Pressable, StyleSheet, View } from "react-native";
+import * as IntentLauncher from "expo-intent-launcher";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { CalendarClock, Clock, FilePen, Gavel, MapPin, Navigation, Rss } from "lucide-react-native";
+import { CalendarClock, CalendarPlus, Clock, FilePen, Gavel, History, MapPin, Navigation } from "lucide-react-native";
 import { Avatar, Badge, Banner, Button, Card, CardHeader, EmptyState, Loading, PageHeader, Screen, T } from "@/components/ui";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
@@ -28,6 +29,34 @@ const waiting: Record<string, { title: string; text: string; action: string }> =
   PENDING: { title: "Tu tema está en revisión", text: "Cuando secretaría lo apruebe, te asignará el tribunal y verás aquí tu defensa.", action: "Ver mi registro" },
   RETURNED: { title: "Tu registro tiene observaciones", text: "Corrígelo y vuelve a enviarlo. Tu defensa se programa con el tema aprobado.", action: "Corregir mi registro" },
 };
+
+/**
+ * Abre el calendario del teléfono (Google Calendar, Samsung, Outlook…) con la defensa ya llena:
+ * el estudiante solo toca «Guardar». Si el teléfono no tiene una app de calendario, abre Google
+ * Calendar en el navegador.
+ */
+async function addToCalendar(data: StudentDefense) {
+  const defense = data.defense!;
+  const begin = Date.parse(defense.startsAt);
+  try {
+    await IntentLauncher.startActivityAsync("android.intent.action.INSERT", {
+      data: "content://com.android.calendar/events",
+      extra: {
+        title: `Defensa de titulación: ${data.registration?.title ?? ""}`.trim(),
+        beginTime: begin,
+        endTime: begin + DEFENSE_MINUTES * 60_000,
+        eventLocation: defense.place,
+        description: `Tribunal: ${defense.people.map((person) => person.name).join(", ")}`,
+      },
+    });
+  } catch {
+    try {
+      await Linking.openURL(defense.links.google);
+    } catch {
+      Alert.alert("No se pudo abrir el calendario", "Instala Google Calendar u otra app de calendario e inténtalo de nuevo.");
+    }
+  }
+}
 
 function Countdown({ startsAt }: { startsAt: string }) {
   const current = useSyncExternalStore(subscribe, now);
@@ -199,41 +228,25 @@ export default function MyDefense() {
         <Countdown startsAt={defense.startsAt} />
         {!done ? (
           <View style={{ gap: 8 }}>
-            <Pressable style={s.primary} onPress={() => open(defense.links.google)} accessibilityRole="button">
-              <T style={s.primaryText}>Agregar a Google Calendar</T>
+            <Pressable style={s.primary} onPress={() => void addToCalendar(data)} accessibilityRole="button">
+              <CalendarPlus size={18} color={colors.harbor} />
+              <T style={s.primaryText}>Agregar a mi calendario</T>
             </Pressable>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Pressable style={s.glass} onPress={() => open(defense.links.outlook)} accessibilityRole="button">
-                <T style={s.glassText}>Outlook</T>
-              </Pressable>
-              <Pressable style={s.glass} onPress={() => open(defense.links.maps)} accessibilityRole="button">
-                <Navigation size={15} color="#fff" />
-                <T style={s.glassText}>Cómo llegar</T>
-              </Pressable>
-            </View>
-            {defense.links.subscribe ? (
-              <Pressable
-                style={s.glass}
-                accessibilityRole="button"
-                onPress={() =>
-                  void Share.share({
-                    title: "Mi calendario de defensa",
-                    message: `Enlace de mi calendario de defensa (agrégalo en Google Calendar «Desde URL» u Outlook «Suscribirse desde la web»; se actualiza solo):\n${defense.links.subscribe}`,
-                  })
-                }
-              >
-                <Rss size={15} color="#fff" />
-                <T style={s.glassText}>Suscribirme al calendario</T>
-              </Pressable>
-            ) : null}
+            <Pressable style={s.glass} onPress={() => open(defense.links.maps)} accessibilityRole="button">
+              <Navigation size={16} color="#fff" />
+              <T style={s.glassText}>Cómo llegar</T>
+            </Pressable>
           </View>
         ) : null}
       </View>
 
       {defense.change && !done ? (
-        <Banner tone="warning" title="Tu defensa cambió">
-          {`Antes: ${longDate(defense.change.before.date)}, ${defense.change.before.time}, en ${defense.change.before.place}\nAhora: ${longDate(defense.date)}, ${defense.time}, en ${defense.place}\nActualizada el ${dateTime(defense.change.changedAt)}`}
-        </Banner>
+        <View style={s.changed}>
+          <History size={16} color={colors.ochre} />
+          <T variant="small" color={colors.ink2} style={{ flex: 1 }}>
+            {`Secretaría la reprogramó el ${dateTime(defense.change.changedAt)}. Antes era el ${longDate(defense.change.before.date)} a las ${defense.change.before.time}, en ${defense.change.before.place}.`}
+          </T>
+        </View>
       ) : null}
 
       <Card padded={false}>
@@ -278,9 +291,10 @@ const s = StyleSheet.create({
   countValue: { color: "#fff", fontFamily: fonts.bold, fontSize: 30, lineHeight: 34, fontVariant: ["tabular-nums"] },
   countUnit: { color: "rgba(255,255,255,0.72)", fontFamily: fonts.regular, fontSize: 12 },
   state: { alignSelf: "flex-start", color: "#fff", fontFamily: fonts.semibold, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.14)", overflow: "hidden" },
-  primary: { alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: radius.sm, backgroundColor: "#fff" },
+  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: radius.sm, backgroundColor: "#fff" },
   primaryText: { color: colors.harbor, fontFamily: fonts.semibold, fontSize: 15 },
-  glass: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1, borderColor: "rgba(255,255,255,0.35)", backgroundColor: "rgba(255,255,255,0.1)" },
+  glass: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1, borderColor: "rgba(255,255,255,0.35)", backgroundColor: "rgba(255,255,255,0.1)" },
+  changed: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: colors.ochre50, borderWidth: 1, borderColor: "rgba(201,138,27,0.25)" },
   glassText: { color: "#fff", fontFamily: fonts.semibold, fontSize: 14 },
   person: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.lineStrong, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },

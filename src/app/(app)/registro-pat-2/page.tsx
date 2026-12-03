@@ -3,6 +3,7 @@ import { FlashToast } from "@/components/toast";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
+  CalendarCheck,
   Check,
   FileDown,
   FileText,
@@ -28,7 +29,6 @@ import {
   withdrawPatAction,
   updateProposalAction,
 } from "@/app/(app)/registro-pat-2/actions";
-import { DefenseDetails } from "@/components/defense-card";
 import { ConfirmButton, SubmitButton } from "@/components/form-controls";
 import { PatPdfButton, PdfViewerButton } from "@/components/pat-document";
 import { PatCreateForm, PatProposalForm } from "@/components/pat-form";
@@ -44,8 +44,7 @@ import { getPatDetailForStudent } from "@/lib/data/pat";
 import { getStudentByUserId } from "@/lib/data/students";
 import { listTeachers } from "@/lib/data/teachers";
 import { studentApprovalOptions } from "@/lib/services/pat-student";
-import { calendarTokenForUser, getTribunalByStudent } from "@/lib/data/tribunals";
-import { appUrl } from "@/lib/mail";
+import { getTribunalByStudent } from "@/lib/data/tribunals";
 import { patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
 import { proposalFormValues } from "@/lib/pat-document-data";
 import { canSubmit, isEditable, personalDataComplete } from "@/lib/pat-rules";
@@ -264,8 +263,6 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
   if (!editable) {
     const approved = r.status === "APPROVED";
     const tribunal = approved ? await getTribunalByStudent(student.id) : null;
-    const calendarToken = tribunal ? await calendarTokenForUser(user.id) : null;
-    const calendarUrl = calendarToken ? `${appUrl()}/api/calendario/${calendarToken}.ics` : null;
     return (
       <div className="stack">
         <PageHeader eyebrow="Formato PAT-04-F-002" title="Registro de modalidad y tema" />
@@ -279,13 +276,18 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
             <p>
               {approved
                 ? tribunal
-                  ? "Tu tribunal ya está asignado. Revisa la convocatoria abajo."
+                  ? "Tu tribunal ya está asignado. La fecha, el lugar y quiénes te evalúan están en «Mi defensa»."
                   : "El siguiente paso es la asignación de tu tribunal de defensa."
                 : `Secretaría está revisando tu registro. Enviado el ${r.submitted_at ? shortDateTime(r.submitted_at) : "—"}`}
             </p>
             {approved && r.observations && <p className="observations is-positive">{r.observations}</p>}
           </div>
           <div className="status-banner-actions">
+            {approved && (
+              <Link className="btn btn-primary" href="/mi-defensa">
+                <CalendarCheck aria-hidden="true" /> Ver mi defensa
+              </Link>
+            )}
             <PatPdfButton registrationId={r.id} label="Ver mi formato" />
             {scan && <PdfViewerButton href={`/api/pat/${r.id}/escaneado`} title="Tu formato escaneado" label="Ver mi escaneado" className="btn btn-ghost" />}
             {!approved && membership.role === "LEADER" && (
@@ -308,17 +310,6 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
 
         <div className="review-layout">
           <div className="stack">
-            {tribunal && (
-              <section className="panel-card">
-                <header className="panel-card-head">
-                  <h2>Convocatoria a la defensa</h2>
-                  <Link className="btn btn-ghost btn-sm" href="/mi-defensa">
-                    Ver todo en Mi defensa
-                  </Link>
-                </header>
-                <DefenseDetails tribunal={tribunal} downloadHref={`/api/pat/${tribunal.registration_id}/defensa`} subscribeUrl={calendarUrl ?? undefined} />
-              </section>
-            )}
             <section className="panel-card">
               <header className="panel-card-head">
                 <h2>Propuesta</h2>
