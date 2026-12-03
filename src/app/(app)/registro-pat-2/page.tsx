@@ -311,6 +311,9 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
               <section className="panel-card">
                 <header className="panel-card-head">
                   <h2>Convocatoria a la defensa</h2>
+                  <Link className="btn btn-ghost btn-sm" href="/mi-defensa">
+                    Ver todo en Mi defensa
+                  </Link>
                 </header>
                 <DefenseDetails tribunal={tribunal} downloadHref={`/api/pat/${tribunal.registration_id}/defensa`} subscribeUrl={calendarUrl ?? undefined} />
               </section>
@@ -509,20 +512,23 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
                 </p>
                 {me.signature ? (
                   <div className="my-signature">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- firma en data URL */}
-                    <img src={me.signature} alt="Tu firma" />
-                    <div>
-                      <strong>Ya firmaste</strong>
+                    <div className="signature-sheet is-compact">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- firma en data URL */}
+                      <img src={me.signature} alt="Tu firma" />
+                      <span className="signature-sheet-line">{`${me.name} ${me.lastname}`}</span>
+                    </div>
+                    <div className="my-signature-info">
+                      <Badge tone="success">Firmaste</Badge>
                       <small>
-                        {me.signature_method === "PHOTO" ? "Con foto" : "Dibujada"}
+                        {me.signature_method === "PHOTO" ? "Con foto de tu firma" : "Dibujada en pantalla"}
                         {me.signed_at && `, ${shortDateTime(me.signed_at)}`}
                       </small>
+                      <form action={removeSignatureAction}>
+                        <ConfirmButton className="btn btn-ghost btn-sm" message="¿Borrar tu firma para volver a firmar?">
+                          Volver a firmar
+                        </ConfirmButton>
+                      </form>
                     </div>
-                    <form action={removeSignatureAction}>
-                      <ConfirmButton className="btn btn-ghost btn-sm" message="¿Borrar tu firma para volver a firmar?">
-                        Volver a firmar
-                      </ConfirmButton>
-                    </form>
                   </div>
                 ) : myDataDone ? (
                   <SignaturePad signerName={`${me.name} ${me.lastname}`} />
@@ -605,8 +611,8 @@ export default async function PatRegistrationPage(props: PageProps<"/registro-pa
       </div>
 
       <p className="text-muted" style={{ fontSize: 13 }}>
-        <FileDown aria-hidden="true" style={{ width: 14, height: 14, display: "inline", verticalAlign: "-2px" }} /> El
-        Cada integrante tiene su propio formato con el número de registro y la versión; solo tú ves el tuyo.
+        <FileDown aria-hidden="true" style={{ width: 14, height: 14, display: "inline", verticalAlign: "-2px" }} /> Cada
+        integrante tiene su propio formato con el número de registro y la versión; solo tú ves el tuyo.
       </p>
     </div>
   );

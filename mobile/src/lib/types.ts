@@ -214,3 +214,28 @@ export type StaffSummary = {
   upcoming: Tribunal[];
   activity: (PatEvent & { title: string })[];
 };
+
+/** «Mi defensa» (GET /api/v1/defense). */
+export type StudentDefense = {
+  stage: "NO_PROFILE" | "NO_REGISTRATION" | "IN_PROGRESS" | "WAITING_TRIBUNAL" | "SCHEDULED" | "DONE";
+  registration: {
+    id: number;
+    title: string;
+    status: string;
+    option: string;
+    modality: string | null;
+    career: string;
+    partner: string | null;
+  } | null;
+  defense: {
+    date: string;
+    time: string;
+    endTime: string;
+    startsAt: string;
+    place: string;
+    people: { role: string; duty: string; name: string; title: string | null }[];
+    change: { before: { date: string; time: string; place: string }; changedAt: string } | null;
+    links: { download: string; subscribe: string | null; google: string; outlook: string; maps: string };
+  } | null;
+  journey: { key: string; label: string; at: string | null; past: boolean }[];
+};

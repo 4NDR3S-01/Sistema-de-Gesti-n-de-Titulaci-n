@@ -31,7 +31,7 @@ async function visit(jar, path, expect = 200) {
 }
 
 const student = await session("juan.perez@live.uleam.edu.ec", "student");
-for (const p of ["/panel", "/perfil", "/registro-pat-2", "/registro-pat-2?editar=propuesta", "/registro-pat-2?editar=datos", "/cuenta", "/app"]) await visit(student, p);
+for (const p of ["/panel", "/perfil", "/registro-pat-2", "/registro-pat-2?editar=propuesta", "/registro-pat-2?editar=datos", "/mi-defensa", "/cuenta", "/app"]) await visit(student, p);
 
 const secretary = await session("secretaria@uleam.edu.ec", "staff");
 for (const p of ["/panel", "/estudiantes", "/estudiantes/nuevo", "/estudiantes/1/editar", "/aprobacion-pat-2", "/aprobacion-pat-2?estado=APPROVED", "/tribunales", "/opciones-titulacion", "/cuenta"]) await visit(secretary, p);

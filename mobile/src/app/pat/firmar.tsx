@@ -165,7 +165,7 @@ export default function Sign() {
         <Card style={{ gap: 14 }}>
           <T variant="heading">Así quedará en el formato</T>
           <View style={s.preview}>
-            <Image source={{ uri: preview }} style={{ width: "100%", height: 150 }} resizeMode="contain" accessibilityLabel="Vista previa de tu firma" />
+            <Image source={{ uri: preview }} style={{ width: "100%", height: 120 }} resizeMode="contain" accessibilityLabel="Vista previa de tu firma" />
             <View style={s.previewLine} />
             <T variant="caption" center>
               {name}
@@ -246,7 +246,8 @@ const s = StyleSheet.create({
   canvas: { height: 220, borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: "#FFFFFF", overflow: "hidden" },
   placeholder: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center", gap: 6 },
   baseline: { position: "absolute", left: 24, right: 24, bottom: 40, height: 1, backgroundColor: colors.line },
-  preview: { padding: 16, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: "#FFFFFF", gap: 4 },
-  previewLine: { height: 1, backgroundColor: colors.ink, marginHorizontal: 20 },
+  // Tinta sobre una línea, sin recuadro: como firmar en papel.
+  preview: { paddingTop: 8, gap: 4 },
+  previewLine: { height: 1, backgroundColor: colors.ink, marginHorizontal: 28, marginTop: -6 },
   tipIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.uleam50, alignItems: "center", justifyContent: "center" },
 });

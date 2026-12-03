@@ -243,9 +243,11 @@ export function SignaturePad({ signerName }: { signerName: string }) {
       ) : (
         <div className="signature-photo">
           {preview ? (
-            <div className="signature-preview">
+            <div className="signature-sheet">
               {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
               <img src={preview} alt="Firma procesada" />
+              <span className="signature-sheet-line">{signerName}</span>
+              <small className="signature-sheet-hint">Así quedará en tu formato</small>
             </div>
           ) : (
             <label className="dropzone">
