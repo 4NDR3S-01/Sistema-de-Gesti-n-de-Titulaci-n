@@ -180,7 +180,6 @@ export default function Sign() {
         <Card style={{ gap: 12 }}>
           <T variant="small">Firma con el dedo dentro del recuadro, como lo harías en papel.</T>
           <View
-            ref={canvasRef}
             collapsable={false}
             style={s.canvas}
             onLayout={(event) => {
@@ -190,11 +189,15 @@ export default function Sign() {
           >
             {/* Sin toques en el SVG: si el dedo cae sobre un trazo, Android mide la posición
                 respecto a ese trazo y la línea salta. Así el destino siempre es el recuadro. */}
-            <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-              {[...paths, current].filter(Boolean).map((d, index) => (
-                <Path key={index} d={d} stroke={colors.harbor} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              ))}
-            </Svg>
+            {/* Se captura solo esta capa (trazos sobre fondo transparente): sin el borde, el fondo
+                blanco ni la línea guía, que se confundían con la firma. */}
+            <View ref={canvasRef} collapsable={false} style={[StyleSheet.absoluteFill, { backgroundColor: "transparent" }]} pointerEvents="none">
+              <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                {[...paths, current].filter(Boolean).map((d, index) => (
+                  <Path key={index} d={d} stroke={colors.harbor} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                ))}
+              </Svg>
+            </View>
             {paths.length === 0 && !current ? (
               <View style={s.placeholder} pointerEvents="none">
                 <PenLine color={colors.lineStrong} size={28} />

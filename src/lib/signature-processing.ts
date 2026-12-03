@@ -59,6 +59,13 @@ function luminance(src: Bitmap): { lum: Float32Array; width: number; height: num
 }
 
 
+/** ¿Tiene píxeles transparentes? (firma dibujada, no foto). */
+function hasTransparency(bitmap: Bitmap): boolean {
+  let transparent = 0;
+  for (let i = 3; i < bitmap.data.length; i += 4) if (bitmap.data[i] < 250) transparent++;
+  return transparent > bitmap.width * bitmap.height * 0.05;
+}
+
 /** Umbral de Otsu: separa los tonos claros (papel) de los oscuros (mesa, tinta, sombras). */
 function otsu(lum: Float32Array): number {
   const hist = new Array<number>(256).fill(0);
@@ -195,7 +202,10 @@ export function processSignature(content: Buffer): string | null {
     }
   }
 
-  const inside = paperInterior(lum, width, height);
+  // Una firma dibujada llega con fondo transparente: no hay hoja ni mesa que descartar, y
+  // recortar un margen borraría los trazos hechos cerca del borde. Las fotos nunca son transparentes.
+  const drawn = hasTransparency(bitmap);
+  const inside = drawn ? new Uint8Array(width * height).fill(1) : paperInterior(lum, width, height);
   const radius = Math.max(12, Math.round(Math.max(width, height) / 28));
   const alpha = new Uint8Array(width * height);
   let minX = width, minY = height, maxX = -1, maxY = -1, inked = 0;

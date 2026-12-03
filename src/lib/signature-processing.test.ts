@@ -100,3 +100,23 @@ describe("procesar la foto de una firma en papel", () => {
     expect(result.width / result.height).toBeGreaterThan(2.4);
   });
 });
+
+describe("firma dibujada (fondo transparente)", () => {
+  it("no recorta los trazos que llegan casi al borde del recuadro", () => {
+    const w = 1200, h = 400;
+    const png = new PNG({ width: w, height: h });
+    const ink = (x: number, y: number) => {
+      const i = (y * w + x) * 4;
+      png.data[i] = 6; png.data[i + 1] = 49; png.data[i + 2] = 79; png.data[i + 3] = 255;
+    };
+    // Línea horizontal y una raya vertical pegada al borde izquierdo (x = 2..7).
+    for (let x = 2; x < w - 200; x++) for (let d = -3; d <= 3; d++) ink(x, 200 + d);
+    for (let y = 60; y < 340; y++) for (let x = 2; x < 8; x++) ink(x, y);
+    const out = processSignature(PNG.sync.write(png));
+    expect(out).not.toBeNull();
+    const result = size(out!);
+    // La raya del borde mide 280 px de alto: si se conserva, la salida es alta (≈ 1/3 del ancho);
+    // si el margen la borra, solo queda la línea horizontal (salida muy baja).
+    expect(result.height / result.width).toBeGreaterThan(0.25);
+  });
+});
