@@ -190,3 +190,15 @@ export async function changeOwnPassword(
   );
   return updated.length ? "ok" : "wrong-current";
 }
+
+/**
+ * Contraseña nueva puesta por el personal (el usuario la olvidó). Cierra las sesiones abiertas de
+ * esa cuenta en la web y en la app.
+ */
+export async function resetUserPassword(userId: number, password: string): Promise<boolean> {
+  const rows = await query<{ id: number }>(
+    "UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2 RETURNING id",
+    [await bcrypt.hash(password, 12), userId],
+  );
+  return rows.length > 0;
+}

@@ -459,14 +459,18 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
             ? { href: "/aprobacion-pat-2?estado=PENDING", label: "Revisar registros", icon: ClipboardCheck }
             : withoutTribunal.length > 0
               ? { href: "/tribunales", label: "Asignar tribunales", icon: Gavel }
-              : { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus }
+              : isAdmin
+                ? { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus }
+                : { href: "/tribunales", label: "Ver tribunales", icon: Gavel }
         }
       />
 
       <section className="stat-grid" aria-label="Indicadores">
         {tiles.map((tile) => (
           <Link className={`stat-tile${tile.attention ? " is-attention" : ""}`} href={tile.href} key={tile.label}>
-            <span>{tile.label}</span>
+            <span>
+              {tile.label} <ChevronRight className="stat-tile-go" aria-hidden="true" />
+            </span>
             <strong>{tile.value.toLocaleString("es-EC")}</strong>
           </Link>
         ))}
@@ -562,11 +566,11 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
           </section>
 
           <section className="panel-card" aria-labelledby="pat-status-title">
-            <header className="panel-card-head">
+            <header className="panel-card-head is-stacked">
               <h2 id="pat-status-title">Registros PAT 2</h2>
-              <span className="text-muted tabular" style={{ fontSize: 13 }}>
-                {patTotal} enviados · {counts.DRAFT} en preparación
-              </span>
+              <p className="text-muted tabular">
+                {patTotal} {patTotal === 1 ? "enviado" : "enviados"} y {counts.DRAFT} en preparación
+              </p>
             </header>
             <ul className="bar-list">
               {(["PENDING", "RETURNED", "APPROVED"] as const).map((status) => (

@@ -5699,3 +5699,49 @@ select {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Indicadores de Inicio: se ve que llevan a su lista. */
+.stat-tile span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.stat-tile-go {
+  width: 15px;
+  height: 15px;
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity 0.15s, transform 0.15s;
+}
+.stat-tile:hover .stat-tile-go,
+.stat-tile:focus-visible .stat-tile-go {
+  opacity: 1;
+  transform: none;
+}
+.stat-tile:hover {
+  background: var(--uleam-50);
+}
+.stat-tile:focus-visible {
+  outline: 3px solid var(--uleam);
+  outline-offset: -3px;
+}
+@media (hover: none) {
+  .stat-tile-go {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat-tile-go {
+    transition: none;
+  }
+}
+.panel-card-head.is-stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.panel-card-head.is-stacked p {
+  margin: 0;
+  font-size: 13px;
+}

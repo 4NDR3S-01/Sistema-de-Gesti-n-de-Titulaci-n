@@ -21,7 +21,7 @@ export default function StaffTabs() {
       <Tabs.Screen
         name="bandeja"
         options={{
-          title: "Bandeja",
+          title: "Aprobación",
           tabBarIcon: ({ color, size }) => <ClipboardCheck color={color} size={size} />,
           tabBarBadge: count,
         }}
