@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Search, TriangleAlert, UserPlus, X } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, ExternalLink, Search, TriangleAlert, UserPlus, X } from "lucide-react";
 import { saveDraftAction } from "@/app/(app)/tribunales/actions";
 import { toast } from "@/components/toast";
 import { dayLabel, longDay } from "@/components/tribunals/dates";
@@ -18,16 +18,21 @@ import {
   workload,
   type TeacherCell,
 } from "@/lib/schedule-rules";
-import { activeOf, busyOf, type Board, type DraftFields } from "@/lib/tribunal-board";
+import { SearchSelect } from "@/components/search-select";
+import {
+  activeOf,
+  busyOf,
+  firstEmptyRole,
+  missingForPublish,
+  placeTeacher,
+  ROLE_KEYS,
+  ROLE_LABELS,
+  type Board,
+  type BoardCandidate,
+  type RoleKey,
+} from "@/lib/tribunal-board";
 
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-const ROLES: { key: keyof DraftFields; label: string }[] = [
-  { key: "president", label: "Presidente/a" },
-  { key: "memberOne", label: "Evaluador/a 1" },
-  { key: "memberTwo", label: "Evaluador/a 2" },
-  { key: "tutor", label: "Tutor/a (observador/a)" },
-];
 
 /**
  * Buscar un docente y ver su semana (clases, defensas, borradores y horas libres) y cuántos
@@ -44,7 +49,7 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
   const [monday, setMonday] = useState(mondayOf(board.now.date));
   const [slot, setSlot] = useState<TeacherCell | null>(null);
   const [topic, setTopic] = useState<number | "">("");
-  const [role, setRole] = useState<keyof DraftFields>("memberOne");
+  const [role, setRole] = useState<RoleKey>("memberOne");
   const [useSlot, setUseSlot] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -64,51 +69,42 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
     setSlot(cell);
     setError(null);
     setUseSlot(true);
+    if (candidate) setRole(firstEmptyRole(candidate.draft));
     dialog.current?.showModal();
   };
 
-  // Con la hora elegida: ¿choca con los demás docentes o el lugar del borrador?
-  const merged: DraftFields | null =
-    candidate && slot
-      ? {
-          ...candidate.draft,
-          ...Object.fromEntries(ROLES.filter((item) => candidate.draft[item.key] === teacher).map((item) => [item.key, ""])),
-          [role]: teacher,
-          ...(useSlot ? { defenseDate: slot.date, defenseTime: hourLabel(slot.hour) } : {}),
-        }
-      : null;
-  const problems =
-    merged && merged.defenseDate && merged.defenseTime
-      ? slotProblems(
-          merged.defenseDate,
-          Number(merged.defenseTime.slice(0, 2)),
-          {
-            people: [merged.tutor, merged.president, merged.memberOne, merged.memberTwo],
-            place: merged.place,
-            excludeRegistrationId: candidate?.registrationId,
-          },
-          busy,
-          board.now,
-        )
-      : [];
-  const warnings =
-    merged && merged.defenseDate && merged.defenseTime && !problems.length
-      ? slotWarnings(
-          merged.defenseDate,
-          Number(merged.defenseTime.slice(0, 2)),
-          {
-            people: [merged.tutor, merged.president, merged.memberOne, merged.memberTwo],
-            place: merged.place,
-            excludeRegistrationId: candidate?.registrationId,
-          },
-          busy,
-          board.now,
-          activeOf(board),
-        )
-      : [];
-  const replaced = candidate && candidate.draft[role] && candidate.draft[role] !== teacher ? candidate.draft[role] : null;
+  const chooseTopic = (next: BoardCandidate | undefined) => {
+    setTopic(next ? next.registrationId : "");
+    setError(null);
+    if (!next) return;
+    // Si ya está en ese tribunal, se queda en su rol; si no, el primer rol libre.
+    setRole(ROLE_KEYS.find((key) => next.draft[key] === teacher) ?? firstEmptyRole(next.draft));
+    setUseSlot(!next.draft.defenseDate || next.draft.defenseDate < board.now.date);
+  };
 
-  const propose = () => {
+  // Cómo quedaría el borrador: el docente en el rol elegido (si estaba en otro, se mueve).
+  const placed = candidate ? placeTeacher(candidate.draft, teacher, role) : null;
+  const merged =
+    placed && slot ? { ...placed.fields, ...(useSlot ? { defenseDate: slot.date, defenseTime: hourLabel(slot.hour) } : {}) } : null;
+  const wanted = merged
+    ? {
+        people: [merged.tutor, merged.president, merged.memberOne, merged.memberTwo],
+        place: merged.place,
+        excludeRegistrationId: candidate?.registrationId,
+      }
+    : null;
+  const when =
+    merged?.defenseDate && merged.defenseTime ? { date: merged.defenseDate, hour: Number(merged.defenseTime.slice(0, 2)) } : null;
+  const problems = wanted && when ? slotProblems(when.date, when.hour, wanted, busy, board.now) : [];
+  const warnings = wanted && when && !problems.length ? slotWarnings(when.date, when.hour, wanted, busy, board.now, activeOf(board)) : [];
+  const unchanged = Boolean(candidate && placed && !placed.movedFrom && candidate.draft[role] === teacher && !useSlot);
+  // El tutor/a que sugirió el estudiante asiste como observador/a: no conviene que evalúe.
+  const tutorNote =
+    candidate?.requestedTutor === teacher && role !== "tutor"
+      ? `${teacher} es el tutor/a que sugirió el estudiante: normalmente asiste como observador/a, no evalúa.`
+      : null;
+
+  const propose = (openAfter: boolean) => {
     if (!candidate || !merged) {
       setError("Elige el tema.");
       return;
@@ -124,10 +120,11 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
         return;
       }
       dialog.current?.close();
-      toast(`${teacher} quedó en el borrador de ${candidate.student}.`, {
-        detail: "Ábrelo en «Por asignar» para completarlo y publicarlo.",
+      toast(`${teacher} quedó como ${ROLE_LABELS[role].toLowerCase()} en el borrador de ${candidate.student}.`, {
+        detail: "El estudiante aún no lo ve. Complétalo y publícalo en «Por asignar».",
       });
-      router.refresh();
+      if (openAfter) router.push(`/tribunales?registro=${candidate.registrationId}`);
+      else router.refresh();
     });
   };
 
@@ -284,100 +281,160 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
 
       <dialog ref={dialog} className="confirm-dialog propose-dialog" aria-labelledby="propose-title">
         {slot ? (
-          <div className="defense-detail-body">
-            <div className="subscribe-head">
-              <h2 id="propose-title">Proponer a {teacher}</h2>
+          <div className="propose-body">
+            <header className="propose-head">
+              <div>
+                <p className="page-eyebrow">Proponer para un tribunal</p>
+                <h2 id="propose-title">{teacher}</h2>
+                <p className="propose-slot">
+                  <CalendarClock aria-hidden="true" /> Libre el {longDay(slot.date).toLowerCase()}, de {hourLabel(slot.hour)} a{" "}
+                  {hourLabel(slot.hour + 1)}
+                </p>
+              </div>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => dialog.current?.close()} aria-label="Cerrar">
                 <X aria-hidden="true" />
               </button>
-            </div>
-            <p className="text-muted">
-              Libre el {longDay(slot.date).toLowerCase()} a las {hourLabel(slot.hour)}. Queda en el borrador del tema: el estudiante no lo
-              ve hasta que publiques.
-            </p>
+            </header>
+
             {board.candidates.length === 0 ? (
-              <p className="field-error">No hay temas aprobados esperando tribunal.</p>
+              <p className="text-muted">No hay temas aprobados esperando tribunal.</p>
             ) : (
               <>
                 <div className="field">
                   <label className="field-label" htmlFor="propose-topic">
                     Tema
                   </label>
-                  <select
+                  <SearchSelect
                     id="propose-topic"
-                    value={topic}
-                    onChange={(event) => setTopic(event.target.value ? Number(event.target.value) : "")}
-                  >
-                    <option value="">Elige el tema</option>
-                    {board.candidates.map((item) => (
-                      <option key={item.registrationId} value={item.registrationId}>
-                        {item.student}
-                        {item.draftId ? " (borrador)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                  {candidate ? <small className="field-hint">{candidate.title}</small> : null}
+                    name="topic"
+                    value={topic === "" ? "" : String(topic)}
+                    options={board.candidates.map((item) => {
+                      const missing = missingForPublish(item.draft);
+                      return {
+                        value: String(item.registrationId),
+                        label: item.title,
+                        detail: `${item.student} · ${item.career} · ${
+                          item.draftId ? (missing.length ? `borrador, falta ${missing.join(", ")}` : "borrador listo") : "sin tribunal"
+                        }`,
+                      };
+                    })}
+                    onChange={(option) => chooseTopic(board.candidates.find((item) => String(item.registrationId) === option?.value))}
+                    placeholder="Busca por tema, estudiante o carrera"
+                    emptyText="Ningún tema coincide."
+                  />
+                  {candidate ? (
+                    <small className="field-hint">
+                      {candidate.student} · {candidate.career}
+                    </small>
+                  ) : null}
                 </div>
-                <div className="field">
-                  <label className="field-label" htmlFor="propose-role">
-                    Como
-                  </label>
-                  <select id="propose-role" value={role} onChange={(event) => setRole(event.target.value as keyof DraftFields)}>
-                    {ROLES.map((item) => (
-                      <option key={item.key} value={item.key}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {replaced ? (
-                  <div className="alert alert-warning" role="status">
-                    <TriangleAlert aria-hidden="true" />
-                    <strong>
-                      Reemplaza a {replaced} como {ROLES.find((item) => item.key === role)?.label.toLowerCase()}.
-                    </strong>
-                    <span>{replaced} sale del borrador de este tema. Si no quieres eso, elige otro rol.</span>
-                  </div>
-                ) : null}
-                <label className="choice">
-                  <input type="checkbox" checked={useSlot} onChange={(event) => setUseSlot(event.target.checked)} />
-                  <span>
-                    Usar este día y hora para la defensa
-                    {candidate?.draft.defenseDate && candidate.draft.defenseDate !== slot.date ? (
-                      <small>
-                        Hoy el borrador dice {longDay(candidate.draft.defenseDate).toLowerCase()}, {candidate.draft.defenseTime}.
-                      </small>
+
+                {candidate && placed ? (
+                  <>
+                    <fieldset className="propose-roles">
+                      <legend className="field-label">Como</legend>
+                      {ROLE_KEYS.map((key) => {
+                        const occupant = candidate.draft[key];
+                        const mine = occupant === teacher;
+                        return (
+                          <label key={key} className={`propose-role${role === key ? " is-selected" : ""}`}>
+                            <input type="radio" name="propose-role" value={key} checked={role === key} onChange={() => setRole(key)} />
+                            <span>
+                              <strong>{ROLE_LABELS[key]}</strong>
+                              <small className={occupant && !mine ? "is-taken" : undefined}>
+                                {mine ? "Ya está aquí" : occupant ? `Hoy: ${occupant}` : "Libre"}
+                              </small>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </fieldset>
+
+                    {placed.replaced || placed.movedFrom ? (
+                      <div className="alert alert-warning" role="status">
+                        <TriangleAlert aria-hidden="true" />
+                        <strong>
+                          {placed.replaced
+                            ? `Reemplaza a ${placed.replaced} como ${ROLE_LABELS[role].toLowerCase()}.`
+                            : `${teacher} pasa de ${ROLE_LABELS[placed.movedFrom!].toLowerCase()} a ${ROLE_LABELS[role].toLowerCase()}.`}
+                        </strong>
+                        <span>
+                          {[
+                            placed.replaced ? `${placed.replaced} sale del borrador.` : "",
+                            placed.movedFrom
+                              ? `Una persona no puede tener dos roles: ${ROLE_LABELS[placed.movedFrom].toLowerCase()} queda libre.`
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
+                        </span>
+                      </div>
                     ) : null}
-                  </span>
-                </label>
-                {problems.length ? (
-                  <div className="assign-slot-busy">
-                    <strong>Esa hora no sirve para todo el tribunal:</strong>
-                    <ul>
-                      {problems.map((problem) => (
-                        <li key={problem}>{problem}</li>
-                      ))}
-                    </ul>
-                  </div>
+                    {tutorNote ? (
+                      <div className="alert alert-info" role="status">
+                        <TriangleAlert aria-hidden="true" />
+                        <strong>Revisa el rol</strong>
+                        <span>{tutorNote}</span>
+                      </div>
+                    ) : null}
+
+                    <label className="choice propose-use-slot">
+                      <input type="checkbox" checked={useSlot} onChange={(event) => setUseSlot(event.target.checked)} />
+                      <span>
+                        Usar este día y hora para la defensa
+                        <small>
+                          {candidate.draft.defenseDate
+                            ? `Hoy el borrador dice ${longDay(candidate.draft.defenseDate).toLowerCase()}, ${candidate.draft.defenseTime}.`
+                            : "El borrador aún no tiene fecha."}
+                        </small>
+                      </span>
+                    </label>
+
+                    {problems.length ? (
+                      <div className="alert alert-error" role="alert">
+                        <TriangleAlert aria-hidden="true" />
+                        <strong>
+                          {useSlot ? "Esa hora no sirve para todo el tribunal" : "La hora del borrador no sirve con este cambio"}
+                        </strong>
+                        <ul>
+                          {problems.map((problem) => (
+                            <li key={problem}>{problem}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                    {warnings.length ? (
+                      <ul className="alert alert-info propose-warnings">
+                        {warnings.map((warning) => (
+                          <li key={warning}>{warning}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </>
                 ) : null}
-                {warnings.length ? (
-                  <ul className="alert alert-info propose-warnings">
-                    {warnings.map((warning) => (
-                      <li key={warning}>{warning}</li>
-                    ))}
-                  </ul>
-                ) : null}
+
                 {error ? (
                   <p className="field-error" role="alert">
                     {error}
                   </p>
                 ) : null}
-                <div className="defense-detail-actions">
+                <div className="propose-actions">
+                  <button type="button" className="btn btn-ghost" onClick={() => dialog.current?.close()}>
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={pending || !candidate || problems.length > 0 || unchanged}
+                    onClick={() => propose(true)}
+                  >
+                    <ExternalLink aria-hidden="true" /> Agregar y abrir
+                  </button>
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={pending || !candidate || problems.length > 0}
-                    onClick={propose}
+                    disabled={pending || !candidate || problems.length > 0 || unchanged}
+                    onClick={() => propose(false)}
                   >
                     <UserPlus aria-hidden="true" /> {pending ? "Guardando…" : "Agregar al borrador"}
                   </button>
