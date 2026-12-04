@@ -10,7 +10,9 @@ import { colors } from "@/lib/theme";
 import type { Candidate, Tribunal } from "@/lib/types";
 
 export default function Tribunales() {
-  const { data, refreshing, refresh, reload } = useResource(() => api.get<{ tribunals: Tribunal[]; candidates: Candidate[] }>("/api/v1/tribunals"));
+  const { data, refreshing, refresh, reload } = useResource(() =>
+    api.get<{ tribunals: Tribunal[]; candidates: Candidate[] }>("/api/v1/tribunals"),
+  );
   const [error, setError] = useState("");
   if (!data) return <Loading />;
   const today = todayIso();
@@ -78,7 +80,15 @@ export default function Tribunales() {
                   size="sm"
                   onPress={() => router.push({ pathname: "/staff/tribunal-nuevo", params: { registro: String(row.registration_id) } })}
                 />
-                {row.draft_id ? <Button title="Descartar" icon={Trash2} variant="ghost" size="sm" onPress={() => remove(row.draft_id!, row.student_name, true)} /> : null}
+                {row.draft_id ? (
+                  <Button
+                    title="Descartar"
+                    icon={Trash2}
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => remove(row.draft_id!, row.student_name, true)}
+                  />
+                ) : null}
               </View>
             </View>
           ))
@@ -93,7 +103,16 @@ export default function Tribunales() {
           </EmptyState>
         ) : (
           data.tribunals.map((row, index) => (
-            <View key={row.id} style={{ padding: 16, gap: 4, borderTopWidth: index ? 1 : 0, borderTopColor: colors.line, opacity: row.defense_date < today ? 0.6 : 1 }}>
+            <View
+              key={row.id}
+              style={{
+                padding: 16,
+                gap: 4,
+                borderTopWidth: index ? 1 : 0,
+                borderTopColor: colors.line,
+                opacity: row.defense_date < today ? 0.6 : 1,
+              }}
+            >
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <T variant="label" color={colors.ink}>
@@ -108,7 +127,7 @@ export default function Tribunales() {
               <T variant="small">
                 Preside: {row.president}. Evaluadores: {row.member_one}; {row.member_two}. Observador/a: {row.tutor}.
               </T>
-              {row.defense_date >= today ? (
+              {
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
                   <Button
                     title="Reprogramar"
@@ -117,9 +136,17 @@ export default function Tribunales() {
                     size="sm"
                     onPress={() => router.push({ pathname: "/staff/tribunal-nuevo", params: { convocatoria: String(row.id) } })}
                   />
-                  <Button title="Anular" icon={Trash2} variant="ghost" size="sm" onPress={() => remove(row.id, row.student_name, false)} />
+                  {row.defense_date >= today ? (
+                    <Button
+                      title="Anular"
+                      icon={Trash2}
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => remove(row.id, row.student_name, false)}
+                    />
+                  ) : null}
                 </View>
-              ) : null}
+              }
             </View>
           ))
         )}

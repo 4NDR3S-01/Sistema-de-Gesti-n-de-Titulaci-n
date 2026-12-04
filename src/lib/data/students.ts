@@ -250,3 +250,22 @@ export async function updateStudentSelf(
 export async function updateStudentPersonalData(userId: number, data: StudentPersonalData): Promise<void> {
   await query("UPDATE students SET personal_data = $1 WHERE user_id = $2", [JSON.stringify(data), userId]);
 }
+
+/**
+ * La carrera no se cambia si el estudiante tiene un registro PAT enviado o aprobado: su tema,
+ * su tribunal y los filtros de secretaría dependen de ella. Devuelve el motivo, o null si se puede.
+ */
+export async function careerChangeBlocked(studentId: number, careerId: number): Promise<string | null> {
+  const [row] = await query<{ career_id: number; status: string | null }>(
+    `SELECT s.career_id,
+            (SELECT r.status FROM pat_members m JOIN pat_registrations r ON r.id = m.registration_id
+             WHERE m.student_id = s.id AND m.status = 'ACCEPTED' AND r.status IN ('PENDING', 'APPROVED')
+             ORDER BY r.id DESC LIMIT 1) AS status
+     FROM students s WHERE s.id = $1`,
+    [studentId],
+  );
+  if (!row || row.career_id === careerId || !row.status) return null;
+  return row.status === "APPROVED"
+    ? "Su tema ya está aprobado con esta carrera: no se puede cambiar. Si fue un error, primero deshaz la aprobación."
+    : "Tiene un registro PAT en revisión con esta carrera: devuélveselo o pídele que lo retire antes de cambiarla.";
+}

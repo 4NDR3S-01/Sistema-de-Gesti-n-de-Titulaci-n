@@ -55,5 +55,8 @@ export async function deleteTribunalAction(id: number, back: string): Promise<vo
   const result = await removeTribunal(user, id);
   refresh();
   const target = back.startsWith("/tribunales") ? back : "/tribunales";
-  redirect(`${target}${target.includes("?") ? "&" : "?"}ok=${result.ok && result.data.wasPublished ? "anulado" : "descartado"}`);
+  const flash = result.ok
+    ? `ok=${result.data.wasPublished ? "anulado" : "descartado"}`
+    : `error=${result.code === "past" ? "ya-paso" : "ya-no-existe"}`;
+  redirect(`${target}${target.includes("?") ? "&" : "?"}${flash}`);
 }

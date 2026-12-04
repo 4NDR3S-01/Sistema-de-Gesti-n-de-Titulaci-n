@@ -183,7 +183,15 @@ export function ProposalFields({
         ) : null}
       </View>
 
-      <Field label="Tutor/a solicitado/a" hint="Opcional. Elige al docente; su título se completa solo." error={err(errors, "requestedTutor")}>
+      <Field
+        label="Tutor/a solicitado/a"
+        hint={
+          values.requestedTutorTitle
+            ? `${values.requestedTutorTitle}. Debe guardar relación con tu tema.`
+            : "Opcional. Busca al docente por su nombre o título y elígelo de la lista."
+        }
+        error={err(errors, "requestedTutor")}
+      >
         <Select
           title="Tutor/a solicitado/a"
           value={values.requestedTutor ?? ""}
@@ -199,9 +207,6 @@ export function ProposalFields({
           searchable
           invalid={Boolean(err(errors, "requestedTutor"))}
         />
-      </Field>
-      <Field label="Título del docente" hint="Debe guardar relación con tu tema.">
-        <Input value={values.requestedTutorTitle || "Se completa al elegir el tutor/a"} editable={false} />
       </Field>
         </>
       )}

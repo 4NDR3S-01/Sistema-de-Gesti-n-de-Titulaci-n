@@ -226,7 +226,7 @@ check("vuelve a revisión", juanPat.data.registration?.status === "PENDING", jua
 r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "APPROVED" });
 check("aprobar de nuevo", r.status === 200, JSON.stringify(r.data));
 r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "APPROVED" });
-check("no se revisa dos veces", r.status >= 400, `${r.status}`);
+check("no se revisa dos veces y dice quién ya lo aprobó", r.status === 409 && JSON.stringify(r.data).includes("ya lo aprobó"), JSON.stringify(r.data).slice(0, 200));
 r = await call(juan, "DELETE", "/api/v1/pat");
 check("no se elimina un tema aprobado", r.status >= 400, `${r.status}`);
 let defense = await call(juan, "GET", "/api/v1/defense");
@@ -321,10 +321,20 @@ check(
 );
 r = await call(sec, "DELETE", `/api/v1/tribunals/${tribunalId}`);
 check("secretaría anula la convocatoria", r.status === 200 && r.data.wasPublished === true, JSON.stringify(r.data));
+r = await call(sec, "DELETE", `/api/v1/tribunals/${tribunalId}`);
+check("anular algo que ya se anuló avisa que ya no existe", r.status === 404 && JSON.stringify(r.data).includes("ya no existe"), JSON.stringify(r.data).slice(0, 150));
 r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
 check("se devuelve a la convocatoria original", r.status === 201, JSON.stringify(r.data).slice(0, 150));
 anaPat = await call(ana, "GET", "/api/v1/pat");
 check("la compañera ve su convocatoria", anaPat.data.tribunal?.place === "Auditorio Agropecuaria", JSON.stringify(anaPat.data.tribunal));
+{
+  // Una defensa que ya pasó no se anula (queda en el historial); se puede reprogramar si no se realizó.
+  const current = (await call(sec, "GET", "/api/v1/tribunals")).data.tribunals.find((t) => t.registration_id === id);
+  execSync(`psql "${DB}" -qc "UPDATE tribunals SET defense_date = DATE '2026-01-05' WHERE id = ${current.id}"`);
+  r = await call(sec, "DELETE", `/api/v1/tribunals/${current.id}`);
+  check("una defensa que ya pasó no se anula", r.status === 409 && JSON.stringify(r.data).includes("Reprogramar"), JSON.stringify(r.data).slice(0, 150));
+  execSync(`psql "${DB}" -qc "UPDATE tribunals SET defense_date = DATE '${tribunal.defenseDate}' WHERE id = ${current.id}"`);
+}
 // ---------------------------------------------------------------- Calendario (.ics)
 const asText = (res) => (res.data instanceof ArrayBuffer ? new TextDecoder().decode(res.data) : JSON.stringify(res.data));
 let ics = await call(juan, "GET", `/api/pat/${id}/defensa`);

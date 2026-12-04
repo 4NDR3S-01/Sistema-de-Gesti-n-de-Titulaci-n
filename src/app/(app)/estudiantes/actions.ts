@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { staffRoles } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
-import { createStudent, getStudentById, updateStudentByStaff } from "@/lib/data/students";
+import { careerChangeBlocked, createStudent, getStudentById, updateStudentByStaff } from "@/lib/data/students";
 import { resetUserPassword } from "@/lib/data/users";
 import { studentDbError } from "@/lib/db-errors";
 import { formResult, type FormState } from "@/lib/form-state";
@@ -47,6 +47,9 @@ export async function updateStudentAction(
   if (!parsed.success) {
     return validationError(formData, parsed.error.flatten().fieldErrors);
   }
+
+  const blocked = await careerChangeBlocked(studentId, parsed.data.careerId);
+  if (blocked) return validationError(formData, { careerId: [blocked] });
 
   let updated: boolean;
   try {

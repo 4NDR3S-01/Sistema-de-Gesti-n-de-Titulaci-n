@@ -182,10 +182,19 @@ export async function reschedule(user: CurrentUser, registrationId: number, inpu
 export async function removeTribunal(user: CurrentUser, id: number): Promise<ServiceResult<{ wasPublished: boolean }>> {
   if (!isStaff(user)) return FORBIDDEN;
   const registrationId = await registrationOfTribunal(id);
-  const before = registrationId ? await getTribunalByRegistration(registrationId) : null;
+  if (!registrationId) return failure(404, "gone", "Esa convocatoria ya no existe: otra persona la anuló o la descartó.");
+  const before = await getTribunalByRegistration(registrationId);
+  // Una defensa que ya pasó queda en el historial: si no se realizó, se reprograma.
+  if (
+    before &&
+    `${before.defense_date} ${before.defense_time.slice(0, 2)}` <= `${ecuadorNow().date} ${String(ecuadorNow().hour).padStart(2, "0")}`
+  ) {
+    return failure(409, "past", "Esa defensa ya pasó y queda en el historial. Si no se realizó, usa «Reprogramar».");
+  }
   const removed = await deleteTribunal(id, user.id);
-  if (removed?.wasPublished) await notify.tribunalRemoved(removed.registrationId, before);
-  return success({ wasPublished: Boolean(removed?.wasPublished) });
+  if (!removed) return failure(404, "gone", "Esa convocatoria ya no existe: otra persona la anuló o la descartó.");
+  if (removed.wasPublished) await notify.tribunalRemoved(removed.registrationId, before);
+  return success({ wasPublished: removed.wasPublished });
 }
 
 /** Reprogramar por el id del tribunal (la app). */

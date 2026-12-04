@@ -107,7 +107,7 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
                 <ReviewChecklist items={insights.checklist} />
                 <SimilarTopics items={insights.similar} />
               </div>
-              <ReviewForm action={reviewPatAction.bind(null, r.id)} nextId={insights.nextPendingId} />
+              <ReviewForm action={reviewPatAction.bind(null, r.id)} nextId={insights.nextPendingId} registrationId={r.id} />
             </section>
           ) : (
             <section className="panel-card is-decision" aria-labelledby="decision-title">
