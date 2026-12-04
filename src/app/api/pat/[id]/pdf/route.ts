@@ -1,11 +1,14 @@
 import { fail, getRequestUser, handler } from "@/lib/api/http";
-import { getPatDetail, isMemberUser } from "@/lib/data/pat";
+import { getPatDetail } from "@/lib/data/pat";
+import { copyFor } from "@/lib/pat-access";
 import { patDocumentData } from "@/lib/pat-document-data";
 import { buildPatPdf } from "@/lib/pat-pdf";
 
 /**
- * Formato PAT-04-F-002 en PDF. ?firmas=0 lo genera sin firmas (para firmar a mano).
- * Lo pueden descargar sus integrantes (sesión web o token de la app) y el personal.
+ * Formato PAT-04-F-002 en PDF de un integrante: cada estudiante presenta el suyo (Nota 2 del
+ * formato) y solo ve su copia. El personal elige el integrante con ?integrante=<id del estudiante>
+ * (por defecto, el autor) y no ve borradores. ?firmas=0 lo genera sin firmas (para firmar a mano).
+ * ?descargar=1 lo entrega como descarga; si no, se muestra en el navegador.
  */
 export const GET = handler(async (request: Request, ctx: RouteContext<"/api/pat/[id]/pdf">) => {
   const { id } = await ctx.params;
@@ -18,17 +21,21 @@ export const GET = handler(async (request: Request, ctx: RouteContext<"/api/pat/
 
   const detail = await getPatDetail(registrationId);
   if (!detail) return fail({ status: 404, code: "not_found", message: "Registro no encontrado." });
-  const member = await isMemberUser(registrationId, user.id);
-  const staffCanSee = user.role !== "STUDENT" && detail.registration.status !== "DRAFT";
-  if (!member && !staffCanSee) return fail({ status: 403, code: "forbidden", message: "No tienes acceso a este registro." });
+  const params = new URL(request.url).searchParams;
+  const copy = copyFor(detail.members, detail.registration.status, user, params.get("integrante"));
+  if (!copy.ok) return fail(copy);
 
-  const withSignatures = new URL(request.url).searchParams.get("firmas") !== "0";
-  const pdf = buildPatPdf(patDocumentData(detail, { withSignatures }));
-  const name = `PAT-04-F-002_registro-${registrationId}${withSignatures ? "" : "_para-firmar"}.pdf`;
+  const withSignatures = params.get("firmas") !== "0";
+  const pdf = buildPatPdf(patDocumentData(detail, { withSignatures, studentId: copy.studentId }));
+  const owner = detail.members.find((member) => member.student_id === copy.studentId);
+  const who = owner ? `_${owner.lastname.split(" ")[0]}` : "";
+  const name = `PAT-04-F-002_registro-${registrationId}${who}${withSignatures ? "" : "_para-firmar"}.pdf`
+    .normalize("NFD")
+    .replace(/[^\w.\-]+/g, "");
   return new Response(pdf, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${name}"`,
+      "Content-Disposition": `${params.get("descargar") === "1" ? "attachment" : "inline"}; filename="${name}"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

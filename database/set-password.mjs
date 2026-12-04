@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import nextEnv from "@next/env";
 import bcrypt from "bcryptjs";
 import pg from "pg";
+import { passwordIssues } from "../src/lib/password-policy.mjs";
 import { pgConfig } from "./pg-config.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -25,8 +26,9 @@ const rl = createInterface({ input: process.stdin, output: process.stdout });
 const password = await rl.question(`Nueva contraseña para ${email}: `);
 rl.close();
 
-if (password.length < 8) {
-  console.error("La contraseña debe tener al menos 8 caracteres.");
+const issues = passwordIssues(password);
+if (issues.length) {
+  console.error("Requisitos pendientes:\n" + issues.map((issue) => `- ${issue}`).join("\n"));
   process.exit(1);
 }
 

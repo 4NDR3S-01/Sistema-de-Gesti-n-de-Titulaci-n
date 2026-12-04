@@ -1,4 +1,4 @@
-import { patArticulations } from "@/lib/pat-options";
+import { patArticulations, type PatExtraData } from "@/lib/pat-options";
 import type { PatDocumentData } from "@/lib/pat-document-types";
 import type { PatDetail, PatMember } from "@/lib/data/pat";
 
@@ -14,13 +14,19 @@ export function documentVersion(updatedAt: Date): string {
 }
 
 /** Datos del formato PAT-04-F-002 a partir del registro guardado. */
-export function patDocumentData(detail: PatDetail, { withSignatures = true } = {}): PatDocumentData {
+export function patDocumentData(
+  detail: PatDetail,
+  { withSignatures = true, studentId }: { withSignatures?: boolean; studentId?: number } = {},
+): PatDocumentData {
   const r = detail.registration;
+  const accepted = detail.members.filter((member) => member.status === "ACCEPTED");
+  const fullName = (member: PatMember) => `${member.lastname} ${member.name}`; // El formato pide apellidos y nombres.
   return {
     registrationId: r.id,
     version: documentVersion(r.updated_at),
     participationType: r.participation_type,
     approvalOption: r.approval_option,
+    careerOption: (detail.members.find((m) => m.role === "LEADER") ?? detail.members[0])?.career_approval_option,
     modality: r.modality,
     requestedTutor: r.requested_tutor,
     requestedTutorTitle: r.requested_tutor_title,
@@ -28,11 +34,15 @@ export function patDocumentData(detail: PatDetail, { withSignatures = true } = {
     proposal: r.problem,
     researchLine: r.research_line,
     articulationDetails: r.articulation_details ?? {},
-    members: detail.members
-      .filter((member) => member.status === "ACCEPTED")
+    // Cada estudiante presenta su propio formato: con studentId solo sale su copia.
+    members: accepted
+      .filter((member) => studentId === undefined || member.student_id === studentId)
       .map((member) => ({
         ...member.extra_data,
-        fullName: `${member.lastname} ${member.name}`, // El formato pide apellidos y nombres, en ese orden.
+        fullName: fullName(member),
+        partnerName: accepted.find((other) => other.student_id !== member.student_id)
+          ? fullName(accepted.find((other) => other.student_id !== member.student_id)!)
+          : undefined,
         cedula: member.cedula ?? "",
         sex: member.sex ? sexLabel[member.sex] ?? member.sex : "",
         faculty: member.faculty,
@@ -66,7 +76,11 @@ export function proposalFormValues(detail: PatDetail): Record<string, string> {
 
 /** Datos informativos como campos planos del formulario web. */
 export function personalFormValues(member: PatMember): Record<string, string> {
-  const extra = member.extra_data;
+  return formatFormValues(member.extra_data);
+}
+
+export function formatFormValues(extra: PatExtraData | null | undefined): Record<string, string> {
+  extra = extra ?? {};
   const values = Object.fromEntries(
     Object.entries(extra).filter(([, value]) => typeof value === "string"),
   ) as Record<string, string>;

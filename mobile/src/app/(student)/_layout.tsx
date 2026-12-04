@@ -1,7 +1,7 @@
 import { Redirect } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { FloatingTabBar } from "@/components/floating-tab-bar";
-import { FilePen, House, UserRound } from "lucide-react-native";
+import { CalendarCheck, FilePen, House, UserRound } from "lucide-react-native";
 import { useAuth } from "@/lib/auth";
 import { colors } from "@/lib/theme";
 
@@ -25,6 +25,7 @@ export default function StudentTabs() {
           tabBarBadge: pending > 0 ? pending : undefined,
         }}
       />
+      <Tabs.Screen name="defensa" options={{ title: "Defensa", tabBarIcon: ({ color, size }) => <CalendarCheck color={color} size={size} /> }} />
       <Tabs.Screen name="cuenta" options={{ title: "Cuenta", tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} /> }} />
     </Tabs>
   );

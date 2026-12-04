@@ -1,9 +1,9 @@
 import { Image, StyleSheet, View } from "react-native";
-import { CalendarDays, Check, Circle, CircleCheck, Clock, Crown, MapPin } from "lucide-react-native";
+import { Check, Circle, CircleCheck, CircleDashed, Crown } from "lucide-react-native";
 import { Avatar, Badge, T } from "@/components/ui";
-import { dateTime, eventLabels, longDate, requiredPersonalFields } from "@/lib/format";
+import { dateTime, eventLabels, requiredPersonalFields } from "@/lib/format";
 import { colors, fonts, radius } from "@/lib/theme";
-import type { Member, PatEvent, Requirement, Tribunal } from "@/lib/types";
+import type { Member, PatEvent, Requirement } from "@/lib/types";
 
 /* ---------------------------------------------------------- Ruta */
 
@@ -68,19 +68,23 @@ export function Requirements({ items }: { items: Requirement[] }) {
 
 /** Igual que en el servidor: campos obligatorios y la pregunta de NEE respondida. */
 export const personalComplete = (member: Member) =>
-  requiredPersonalFields.every((field) => Boolean(member.extra_data?.[field])) && typeof member.extra_data?.hasNee === "boolean";
+  member.data_complete ??
+  (requiredPersonalFields.every((field) => Boolean(member.extra_data?.[field])) && typeof member.extra_data?.hasNee === "boolean");
 
-function memberState(member: Member, signedByScan: boolean): { label: string; tone: "success" | "warning" | "info" } {
+/** Firmó en el sistema (del compañero/a solo llega `signed`, no la imagen). */
+const hasSigned = (member: Member) => Boolean(member.signature) || Boolean(member.signed);
+
+function memberState(member: Member): { label: string; tone: "success" | "warning" | "info" } {
   if (member.status === "INVITED") return { label: "Invitación pendiente", tone: "warning" };
-  if (member.signature) return { label: "Firmó", tone: "success" };
-  if (signedByScan) return { label: "Firmó (escaneado)", tone: "success" };
+  if (hasSigned(member)) return { label: "Firmó", tone: "success" };
+  if (member.scanned) return { label: "Subió su escaneado", tone: "success" };
   if (!personalComplete(member)) return { label: "Faltan sus datos", tone: "warning" };
   return { label: "Falta su firma", tone: "info" };
 }
 
-export function MemberRow({ member, isYou, signedByScan = false, last }: { member: Member; isYou?: boolean; signedByScan?: boolean; last?: boolean }) {
-  const name = `${member.name} ${member.lastname}`;
-  const state = memberState(member, signedByScan);
+export function MemberRow({ member, isYou, last }: { member: Member; isYou?: boolean; last?: boolean }) {
+  const name = `${member.lastname} ${member.name}`;
+  const state = memberState(member);
   return (
     <View style={[s.member, !last && { borderBottomWidth: 1, borderBottomColor: colors.line }]}>
       <Avatar name={name} pending={member.status === "INVITED"} />
@@ -111,12 +115,68 @@ export function MemberRow({ member, isYou, signedByScan = false, last }: { membe
   );
 }
 
-export function Members({ members, youStudentId, signedByScan }: { members: Member[]; youStudentId?: number; signedByScan?: boolean }) {
+export function Members({ members, youStudentId }: { members: Member[]; youStudentId?: number }) {
   return (
     <View>
       {members.map((member, index) => (
-        <MemberRow key={member.id} member={member} isYou={member.student_id === youStudentId} signedByScan={signedByScan} last={index === members.length - 1} />
+        <MemberRow key={member.id} member={member} isYou={member.student_id === youStudentId} last={index === members.length - 1} />
       ))}
+    </View>
+  );
+}
+
+const shortDay = (value?: string | null) =>
+  value ? new Date(value).toLocaleDateString("es-EC", { day: "numeric", month: "short" }) : "";
+
+/** Quién es el compañero/a y en qué va: invitación, datos y firma, con lo que falta ahora. */
+export function TeammateCard({ teammate, children }: { teammate: Member; children?: React.ReactNode }) {
+  const name = `${teammate.lastname} ${teammate.name}`;
+  const accepted = teammate.status === "ACCEPTED";
+  const dataDone = accepted && personalComplete(teammate);
+  const signed = accepted && (hasSigned(teammate) || Boolean(teammate.scanned));
+  const steps = [
+    { done: accepted, label: accepted ? `Aceptó la invitación ${teammate.responded_at ? `(${shortDay(teammate.responded_at)})` : ""}` : `Invitación pendiente ${teammate.invited_at ? `(enviada el ${shortDay(teammate.invited_at)})` : ""}` },
+    { done: dataDone, label: dataDone ? "Completó sus datos" : "Faltan sus datos" },
+    { done: signed, label: signed ? (teammate.scanned && !hasSigned(teammate) ? "Subió su formato escaneado" : "Firmó su formato") : "Falta su firma" },
+  ];
+  const next = !accepted
+    ? `Esperar a que ${teammate.name} acepte la invitación.`
+    : !dataDone
+      ? `Esperar a que ${teammate.name} complete sus datos.`
+      : !signed
+        ? `Esperar a que ${teammate.name} firme su formato.`
+        : `${teammate.name} ya hizo su parte.`;
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Avatar name={name} pending={!accepted} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="label" color={colors.ink}>
+            {name}
+          </T>
+          <T variant="small" numberOfLines={1}>
+            {teammate.career} · {teammate.email}
+          </T>
+        </View>
+        <Badge tone={signed ? "success" : accepted ? "info" : "warning"}>{signed ? "Listo" : accepted ? "En proceso" : "Invitado/a"}</Badge>
+      </View>
+      {steps.map((step) => {
+        const Icon = step.done ? CircleCheck : CircleDashed;
+        return (
+          <View key={step.label} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon size={18} color={step.done ? colors.success : colors.muted} />
+            <T variant="body" style={{ fontSize: 14, flex: 1 }}>
+              {step.label.trim()}
+            </T>
+          </View>
+        );
+      })}
+      <View style={{ backgroundColor: colors.uleam50, borderRadius: 10, padding: 10 }}>
+        <T variant="small" color={colors.ink}>
+          Siguiente: {next}
+        </T>
+      </View>
+      {children}
     </View>
   );
 }
@@ -164,47 +224,6 @@ export function Timeline({ events, limit }: { events: PatEvent[]; limit?: number
           </View>
         );
       })}
-    </View>
-  );
-}
-
-/* ---------------------------------------------------------- Defensa */
-
-export function Defense({ tribunal }: { tribunal: Tribunal }) {
-  const members = [
-    { name: tribunal.president, role: "Preside" },
-    { name: tribunal.member_one, role: "Docente evaluador" },
-    { name: tribunal.member_two, role: "Docente evaluador" },
-    { name: tribunal.tutor, role: "Tutor/a, observador/a" },
-  ];
-  return (
-    <View style={{ gap: 14 }}>
-      <View style={{ gap: 8 }}>
-        <Info icon={CalendarDays} text={longDate(tribunal.defense_date)} />
-        <Info icon={Clock} text={tribunal.defense_time} />
-        <Info icon={MapPin} text={tribunal.place} />
-      </View>
-      <View style={{ gap: 6 }}>
-        {members.map((member) => (
-          <View key={member.role + member.name} style={s.tribunalRow}>
-            <T variant="label" color={colors.ink} style={{ flex: 1 }}>
-              {member.name}
-            </T>
-            <T variant="caption">{member.role}</T>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function Info({ icon: IconComponent, text }: { icon: typeof Clock; text: string }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <IconComponent color={colors.uleam} size={18} />
-      <T variant="body" style={{ flex: 1, fontSize: 14 }}>
-        {text}
-      </T>
     </View>
   );
 }

@@ -4,6 +4,7 @@ import type { AppRole } from "@/lib/auth-roles";
 declare module "next-auth" {
   interface User {
     role?: AppRole;
+    tokenVersion?: number;
   }
 
   interface Session {
@@ -17,5 +18,6 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     role?: AppRole;
+    tokenVersion?: number;
   }
 }

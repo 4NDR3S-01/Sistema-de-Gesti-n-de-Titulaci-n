@@ -16,28 +16,34 @@ describe("isValidCedula", () => {
 });
 
 describe("passwordChangeSchema", () => {
-  const base = { currentPassword: "anterior1", newPassword: "nueva2024", confirmPassword: "nueva2024" };
+  const base = { currentPassword: "anterior1", newPassword: "Nueva2024!", confirmPassword: "Nueva2024!" };
 
   it("acepta un cambio válido", () => {
     expect(passwordChangeSchema.safeParse(base).success).toBe(true);
+    const maxLength = `Aa1!${"á".repeat(10)}🙂`;
+    expect(passwordChangeSchema.safeParse({ ...base, newPassword: maxLength, confirmPassword: maxLength }).success).toBe(true);
   });
 
-  it("exige letras y números", () => {
-    const result = passwordChangeSchema.safeParse({
-      ...base,
-      newPassword: "solamenteletras",
-      confirmPassword: "solamenteletras",
-    });
+  it.each([
+    ["Aa1!", "Al menos 8 caracteres"],
+    ["nueva2024!", "Una letra mayúscula"],
+    ["NUEVA2024!", "Una letra minúscula"],
+    ["NuevaClave!", "Un número"],
+    ["Nueva2024", "Un símbolo"],
+    [`Aa1!${"á".repeat(12)}`, "Máximo 15 caracteres"],
+  ])("rechaza %s con el mensaje correspondiente", (password, message) => {
+    const result = passwordChangeSchema.safeParse({ ...base, newPassword: password, confirmPassword: password });
     expect(result.success).toBe(false);
+    expect(result.error?.flatten().fieldErrors.newPassword?.[0]).toContain(message);
   });
 
   it("exige que la confirmación coincida y que sea distinta de la actual", () => {
     expect(passwordChangeSchema.safeParse({ ...base, confirmPassword: "otra2024" }).success).toBe(false);
     expect(
       passwordChangeSchema.safeParse({
-        currentPassword: "igual2024",
-        newPassword: "igual2024",
-        confirmPassword: "igual2024",
+        currentPassword: "Igual2024!",
+        newPassword: "Igual2024!",
+        confirmPassword: "Igual2024!",
       }).success,
     ).toBe(false);
   });
@@ -58,14 +64,43 @@ const ticProposal = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+describe("patProposalSchema con examen complexivo", () => {
+  const complexivo = { approvalOption: "Examen de carácter complexivo", participationType: "INDIVIDUAL" };
+
+  it("acepta el complexivo sin tema ni propuesta y descarta lo que no aplica", () => {
+    const result = patProposalSchema.safeParse({ ...complexivo, modality: "Artículo científico", proposal: "algo" });
+    expect(result.success).toBe(true);
+    expect(result.data?.title).toBe("Examen de carácter complexivo");
+    expect(result.data?.modality).toBeUndefined();
+    expect(result.data?.proposal).toBeUndefined();
+    expect(result.data?.articulationDetails).toEqual({});
+  });
+
+  it("rechaza el complexivo en pareja", () => {
+    const result = patProposalSchema.safeParse({ ...complexivo, participationType: "GRUPAL" });
+    expect(result.error?.flatten().fieldErrors.participationType?.[0]).toContain("individual");
+  });
+
+  it("la opción de la carrera sigue exigiendo tema, modalidad y propuesta", () => {
+    const errors = patProposalSchema
+      .safeParse({ approvalOption: "Unidad de Titulación", participationType: "INDIVIDUAL" })
+      .error?.flatten().fieldErrors;
+    expect(errors?.title).toBeDefined();
+    expect(errors?.modality).toBeDefined();
+    expect(errors?.proposal).toBeDefined();
+  });
+});
+
 describe("patProposalSchema V3", () => {
   it("acepta una propuesta TIC de 800 palabras", () => {
     expect(patProposalSchema.safeParse(ticProposal()).success).toBe(true);
   });
 
-  it("acepta propuestas fuera del rango sugerido de palabras", () => {
-    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(799) })).success).toBe(true);
-    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(1201) })).success).toBe(true);
+  it("800 palabras es solo una sugerencia: acepta menos, pero no más de 1.200", () => {
+    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(50) })).success).toBe(true);
+    expect(patProposalSchema.safeParse(ticProposal({ proposal: words(1200) })).success).toBe(true);
+    const over = patProposalSchema.safeParse(ticProposal({ proposal: words(1201) }));
+    expect(over.error?.flatten().fieldErrors.proposal?.[0]).toContain("1.200");
   });
 
   it("rechaza una propuesta vacía", () => {
@@ -74,9 +109,11 @@ describe("patProposalSchema V3", () => {
     expect(result.error?.flatten().fieldErrors.proposal?.[0]).toContain("propuesta");
   });
 
-  it("rechaza un título de 13 palabras", () => {
-    const result = patProposalSchema.safeParse(ticProposal({ title: words(13) }));
-    expect(result.error?.flatten().fieldErrors.title).toBeDefined();
+  it("acepta un título de hasta 25 palabras y rechaza uno de 26", () => {
+    const short = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`).join(" ");
+    expect(patProposalSchema.safeParse(ticProposal({ title: `Tema ${short(24)}` })).success).toBe(true);
+    const result = patProposalSchema.safeParse(ticProposal({ title: `Tema ${short(25)}` }));
+    expect(result.error?.flatten().fieldErrors.title?.[0]).toContain("25");
   });
 
   it("la línea de investigación es opcional, pero debe ser una del formato", () => {
@@ -108,7 +145,7 @@ describe("patProposalSchema V3", () => {
   });
 
   it("rechaza opciones de aprobación antiguas", () => {
-    expect(patProposalSchema.safeParse(ticProposal({ approvalOption: "Examen de carácter complexivo" })).success).toBe(false);
+    expect(patProposalSchema.safeParse(ticProposal({ approvalOption: "NA" })).success).toBe(false);
   });
 
   it("omite articulaciones vacías", () => {
@@ -219,9 +256,96 @@ describe("studentSelfSchema", () => {
     expect(studentSelfSchema.safeParse(self).success).toBe(true);
   });
 
+  it("ignora la cédula y los nombres: solo los cambia secretaría", () => {
+    const result = studentSelfSchema.safeParse({ ...self, cedula: "0000000000", name: "Otro", lastname: "Nombre" });
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("cedula");
+    expect(result.data).not.toHaveProperty("name");
+    expect(result.data).not.toHaveProperty("lastname");
+  });
+
   it("el correo personal sigue siendo obligatorio", () => {
     const { personalEmail: _omit, ...rest } = self;
     void _omit;
     expect(studentSelfSchema.safeParse(rest).error?.flatten().fieldErrors.personalEmail).toBeDefined();
+  });
+});
+
+import { studentPersonalSchema } from "@/lib/validation";
+
+describe("studentPersonalSchema (Mis datos)", () => {
+  const data = {
+    birthDate: "2000-05-10",
+    nationality: "Ecuatoriana",
+    maritalStatus: "Soltero/a",
+    province: "Manabí",
+    canton: "Manta",
+    hasNee: "false",
+  };
+
+  it("acepta los datos sin nivel, paralelo ni periodo y los descarta si llegan", () => {
+    const result = studentPersonalSchema.safeParse({ ...data, level: "Octavo", parallel: "A", academicPeriod: "2026-1" });
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("level");
+    expect(result.data).not.toHaveProperty("parallel");
+    expect(result.data).not.toHaveProperty("academicPeriod");
+    expect(result.data?.hasNee).toBe(false);
+  });
+
+  it("sigue pidiendo responder las NEE", () => {
+    const { hasNee: _omit, ...rest } = data;
+    void _omit;
+    expect(studentPersonalSchema.safeParse(rest).error?.flatten().fieldErrors.hasNee).toBeDefined();
+  });
+});
+
+import { tribunalDraftSchema, tribunalSchema } from "@/lib/validation";
+
+describe("tribunalSchema: fecha y hora de la defensa", () => {
+  const future = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  const tribunal = (overrides: Record<string, unknown> = {}) => ({
+    registrationId: 1,
+    defenseDate: future,
+    defenseTime: "09:00",
+    place: "Auditorio de la facultad",
+    tutor: "Ing. Paola Vaca",
+    president: "Dr. Luis Mero",
+    memberOne: "Ing. Ana Loor",
+    memberTwo: "Mg. Carlos Pin",
+    confirmPresident: "on",
+    confirmMembers: "on",
+    confirmTutor: "on",
+    ...overrides,
+  });
+  const errors = (overrides: Record<string, unknown>) => tribunalSchema.safeParse(tribunal(overrides)).error?.flatten().fieldErrors;
+
+  it("acepta una defensa futura válida", () => {
+    expect(tribunalSchema.safeParse(tribunal()).success).toBe(true);
+  });
+
+  it("rechaza fechas pasadas e imposibles", () => {
+    expect(errors({ defenseDate: "2020-01-15" })?.defenseDate).toBeDefined();
+    expect(errors({ defenseDate: "2027-02-31" })?.defenseDate).toBeDefined();
+  });
+
+  it("rechaza horas imposibles y las que no son en punto", () => {
+    expect(errors({ defenseTime: "25:99" })?.defenseTime).toBeDefined();
+    expect(errors({ defenseTime: "09:30" })?.defenseTime?.[0]).toContain("en punto");
+  });
+
+  it("una persona, un solo rol: dice quién se repite y dónde ya está", () => {
+    expect(errors({ memberTwo: "Ing. Ana Loor" })?.memberTwo).toEqual(["Ing. Ana Loor ya está como evaluador/a 1: elige a otra persona."]);
+    expect(errors({ memberOne: " dr.  luis mero " })?.memberOne?.[0]).toContain("ya está como presidente/a");
+  });
+
+  it("el tutor/a no puede evaluar ni presidir", () => {
+    expect(errors({ president: "Ing. Paola Vaca" })?.president?.[0]).toBe(
+      "Ing. Paola Vaca es el tutor/a: asiste como observador/a y no puede integrar el tribunal.",
+    );
+  });
+
+  it("el borrador también valida los roles", () => {
+    const draft = tribunalDraftSchema.safeParse({ registrationId: 1, president: "Ing. Ana Loor", memberOne: "Ing. Ana Loor" });
+    expect(draft.error?.flatten().fieldErrors.memberOne?.[0]).toContain("ya está como presidente/a");
   });
 });

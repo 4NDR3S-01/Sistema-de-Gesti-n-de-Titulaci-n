@@ -5,6 +5,7 @@ import { isAppRole } from "@/lib/auth-roles";
 import { verifyCredentials } from "@/lib/auth-credentials";
 import { findUserByEmail, syncUserNames } from "@/lib/data/users";
 import { syncStudentFromDirectory } from "@/lib/directory";
+import { query } from "@/lib/db";
 import { isInstitutionalEmail } from "@/lib/institution";
 
 /** Tenant de Microsoft 365 de la ULEAM (live.uleam.edu.ec y uleam.edu.ec). */
@@ -32,6 +33,7 @@ const providers = [
         email: user.email,
         name: `${user.name} ${user.lastname}`,
         role: user.role,
+        tokenVersion: user.tokenVersion,
       };
     },
   }),
@@ -84,12 +86,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return Boolean(dbUser?.is_active && isAppRole(dbUser.role));
     },
     async jwt({ token, user, account, profile }) {
-      if (!user) return token;
+      if (!user) {
+        const id = Number(token.sub);
+        if (!Number.isSafeInteger(id) || id <= 0 || typeof token.tokenVersion !== "number") return null;
+        const [account] = await query<{ token_version: number }>(
+          "SELECT token_version FROM users WHERE id = $1 AND is_active",
+          [id],
+        );
+        return account?.token_version === token.tokenVersion ? token : null;
+      }
 
       if (account?.provider === "microsoft-entra-id") {
         const email = user.email?.trim().toLowerCase();
         const dbUser = email ? await findUserByEmail(email) : null;
-        if (dbUser && isAppRole(dbUser.role)) {
+        if (dbUser?.is_active && isAppRole(dbUser.role)) {
           // El directorio de la universidad es la fuente oficial del nombre.
           const givenName = typeof profile?.given_name === "string" ? profile.given_name.trim() : "";
           const familyName = typeof profile?.family_name === "string" ? profile.family_name.trim() : "";
@@ -100,14 +110,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           }
           token.sub = String(dbUser.id);
           token.role = dbUser.role;
+          token.tokenVersion = dbUser.token_version;
           token.name = givenName && familyName
             ? `${givenName} ${familyName}`
             : `${dbUser.name} ${dbUser.lastname}`;
         }
       } else if (isAppRole(user.role)) {
         token.role = user.role;
+        token.tokenVersion = user.tokenVersion;
       }
-      return token;
+      return typeof token.tokenVersion === "number" ? token : null;
     },
     session({ session, token }) {
       if (session.user && isAppRole(token.role)) {

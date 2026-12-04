@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { profileSections } from "@/lib/profile-rules";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -15,7 +16,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AppPromoCard } from "@/components/app-promo";
-import { DefenseDetails } from "@/components/defense-card";
 import { MembersList, Timeline } from "@/components/pat-parts";
 import { StudentProfileCard } from "@/components/student-profile-card";
 import { Alert, Badge } from "@/components/ui";
@@ -35,6 +35,7 @@ import {
   listTribunals,
   type TribunalRow,
 } from "@/lib/data/tribunals";
+import { DEFENSE_MINUTES } from "@/lib/ics";
 import { longDate, patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
 import { canSubmit, eventLabels, isEditable } from "@/lib/pat-rules";
 
@@ -115,10 +116,18 @@ function Hero({
 type StepState = "done" | "current" | "upcoming" | "blocked";
 type Detail = NonNullable<Awaited<ReturnType<typeof getPatDetailForStudent>>>;
 
+/** Hora de término de la defensa (dura una hora). */
+function endOfDefense(time: string) {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m + DEFENSE_MINUTES;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 function studentJourney(student: StudentRow, detail: Detail | null, tribunal: TribunalRow | null) {
-  const profileComplete = Boolean(
-    student.cedula && student.sex && student.personal_email && student.address && student.phone,
-  );
+  // Las mismas 6 secciones que «Mis datos» y el registro PAT.
+  const sections = profileSections(student);
+  const profileComplete = sections.every((section) => section.done);
+  const missing = sections.filter((section) => !section.done).length;
   const r = detail?.registration;
   const invited = detail?.membership.status === "INVITED";
   const editable = r ? isEditable(r.status) : false;
@@ -131,7 +140,7 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
   const steps: { title: string; detail: string; state: StepState }[] = [
     {
       title: "Datos personales",
-      detail: profileComplete ? "Completos" : "Faltan datos en tu ficha",
+      detail: profileComplete ? "Completos" : `Faltan ${missing} de ${sections.length} secciones`,
       state: profileComplete ? "done" : "current",
     },
     {
@@ -180,7 +189,9 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
   if (!profileComplete) {
     next = {
       action: { href: "/perfil", label: "Completar mis datos", icon: UserPen },
-      text: "Primero completa tu cédula y tus datos de contacto: aparecen en el formato oficial.",
+      text: sections.some((section) => !section.done && section.ownedBy === "secretaria")
+        ? "Secretaría debe completar tus datos de identificación o académicos antes de que registres tu tema. Comunícate con ellos."
+        : `Antes de registrar tu tema, completa tus datos (faltan ${missing} de ${sections.length} secciones): aparecen en el formato oficial.`,
     };
   } else if (invited) {
     next = {
@@ -218,7 +229,7 @@ function studentJourney(student: StudentRow, detail: Detail | null, tribunal: Tr
     };
   } else {
     next = {
-      action: { href: "/registro-pat-2", label: "Ver convocatoria", icon: Gavel },
+      action: { href: "/mi-defensa", label: "Ver mi defensa", icon: Gavel },
       text: defended
         ? "Tu defensa ya se realizó. ¡Felicitaciones por completar el proceso!"
         : `Tu defensa es el ${longDate(tribunal.defense_date)} a las ${tribunal.defense_time}.`,
@@ -311,7 +322,7 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
                     {r.modality}
                   </p>
                 </div>
-                {detail!.members.length > 1 && <MembersList members={detail!.members} youStudentId={student.id} signedByScan={Boolean(detail!.scan)} />}
+                {detail!.members.length > 1 && <MembersList members={detail!.members} youStudentId={student.id} scans={detail!.scans} />}
               </>
             ) : (
               <div className="panel-card-body">
@@ -327,9 +338,20 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
           <section className="panel-card" aria-labelledby="defense-title">
             <header className="panel-card-head">
               <h2 id="defense-title">Mi defensa</h2>
+              {r?.status === "APPROVED" && (
+                <Link className="btn btn-ghost btn-sm" href="/mi-defensa">
+                  Ver mi defensa
+                </Link>
+              )}
             </header>
             {tribunal ? (
-              <DefenseDetails tribunal={tribunal} />
+              <div className="panel-card-body defense-brief">
+                <p className="defense-brief-date">{longDate(tribunal.defense_date)}</p>
+                <p>
+                  De {tribunal.defense_time.slice(0, 5)} a {endOfDefense(tribunal.defense_time)}, en {tribunal.place}
+                </p>
+                <p className="text-muted">Tribunal presidido por {tribunal.president}.</p>
+              </div>
             ) : (
               <div className="panel-card-body">
                 <p className="text-muted">
@@ -341,7 +363,10 @@ async function StudentDashboard({ user }: { user: CurrentUser }) {
 
           <section className="help-card">
             <strong>¿Tienes dudas?</strong>
-            <p>Escribe a la secretaría académica de tu facultad indicando tu cédula y carrera.</p>
+            <p>
+              Revisa las <Link href="/ayuda">preguntas frecuentes</Link> o escribe a secretaría académica de tu facultad con tu cédula y
+              carrera.
+            </p>
           </section>
         </div>
       </div>
@@ -409,7 +434,7 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
     { label: "Temas aprobados", value: counts.APPROVED, href: "/aprobacion-pat-2?estado=APPROVED" },
     metrics
       ? { label: "Estudiantes", value: metrics.students, href: "/estudiantes" }
-      : { label: "Defensas programadas", value: upcoming.length, href: "/tribunales" },
+      : { label: "Defensas programadas", value: upcoming.length, href: "/tribunales/calendario" },
   ];
   const modules = [
     { title: "Usuarios", description: "Cuentas del personal, roles y accesos.", href: "/admin/usuarios", icon: Users },
@@ -434,14 +459,18 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
             ? { href: "/aprobacion-pat-2?estado=PENDING", label: "Revisar registros", icon: ClipboardCheck }
             : withoutTribunal.length > 0
               ? { href: "/tribunales", label: "Asignar tribunales", icon: Gavel }
-              : { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus }
+              : isAdmin
+                ? { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus }
+                : { href: "/tribunales/calendario", label: "Ver calendario de defensas", icon: Gavel }
         }
       />
 
       <section className="stat-grid" aria-label="Indicadores">
         {tiles.map((tile) => (
           <Link className={`stat-tile${tile.attention ? " is-attention" : ""}`} href={tile.href} key={tile.label}>
-            <span>{tile.label}</span>
+            <span>
+              {tile.label} <ChevronRight className="stat-tile-go" aria-hidden="true" />
+            </span>
             <strong>{tile.value.toLocaleString("es-EC")}</strong>
           </Link>
         ))}
@@ -514,8 +543,8 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
           <section className="panel-card" aria-labelledby="upcoming-title">
             <header className="panel-card-head">
               <h2 id="upcoming-title">Próximas defensas</h2>
-              <Link className="btn btn-ghost btn-sm" href="/tribunales">
-                Tribunales
+              <Link className="btn btn-ghost btn-sm" href="/tribunales/calendario">
+                Calendario
               </Link>
             </header>
             {upcoming.length === 0 ? (
@@ -537,11 +566,11 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
           </section>
 
           <section className="panel-card" aria-labelledby="pat-status-title">
-            <header className="panel-card-head">
+            <header className="panel-card-head is-stacked">
               <h2 id="pat-status-title">Registros PAT 2</h2>
-              <span className="text-muted tabular" style={{ fontSize: 13 }}>
-                {patTotal} enviados · {counts.DRAFT} en preparación
-              </span>
+              <p className="text-muted tabular">
+                {patTotal} {patTotal === 1 ? "enviado" : "enviados"} y {counts.DRAFT} en preparación
+              </p>
             </header>
             <ul className="bar-list">
               {(["PENDING", "RETURNED", "APPROVED"] as const).map((status) => (

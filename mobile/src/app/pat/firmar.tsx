@@ -11,6 +11,7 @@ import { Banner, Button, Card, Screen, Segmented, T } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { colors, radius } from "@/lib/theme";
+import { showToast } from "@/components/toast";
 
 type Mode = "draw" | "photo";
 
@@ -136,6 +137,7 @@ export default function Sign() {
     try {
       await api.put("/api/v1/pat/signature", { image: preview, method: mode === "draw" ? "DRAW" : "PHOTO" });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast("Firma guardada.");
       router.back();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "No se pudo guardar la firma.");
@@ -163,7 +165,7 @@ export default function Sign() {
         <Card style={{ gap: 14 }}>
           <T variant="heading">Así quedará en el formato</T>
           <View style={s.preview}>
-            <Image source={{ uri: preview }} style={{ width: "100%", height: 150 }} resizeMode="contain" accessibilityLabel="Vista previa de tu firma" />
+            <Image source={{ uri: preview }} style={{ width: "100%", height: 120 }} resizeMode="contain" accessibilityLabel="Vista previa de tu firma" />
             <View style={s.previewLine} />
             <T variant="caption" center>
               {name}
@@ -178,7 +180,6 @@ export default function Sign() {
         <Card style={{ gap: 12 }}>
           <T variant="small">Firma con el dedo dentro del recuadro, como lo harías en papel.</T>
           <View
-            ref={canvasRef}
             collapsable={false}
             style={s.canvas}
             onLayout={(event) => {
@@ -188,11 +189,15 @@ export default function Sign() {
           >
             {/* Sin toques en el SVG: si el dedo cae sobre un trazo, Android mide la posición
                 respecto a ese trazo y la línea salta. Así el destino siempre es el recuadro. */}
-            <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-              {[...paths, current].filter(Boolean).map((d, index) => (
-                <Path key={index} d={d} stroke={colors.harbor} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              ))}
-            </Svg>
+            {/* Se captura solo esta capa (trazos sobre fondo transparente): sin el borde, el fondo
+                blanco ni la línea guía, que se confundían con la firma. */}
+            <View ref={canvasRef} collapsable={false} style={[StyleSheet.absoluteFill, { backgroundColor: "transparent" }]} pointerEvents="none">
+              <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                {[...paths, current].filter(Boolean).map((d, index) => (
+                  <Path key={index} d={d} stroke={colors.harbor} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                ))}
+              </Svg>
+            </View>
             {paths.length === 0 && !current ? (
               <View style={s.placeholder} pointerEvents="none">
                 <PenLine color={colors.lineStrong} size={28} />
@@ -244,7 +249,8 @@ const s = StyleSheet.create({
   canvas: { height: 220, borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: "#FFFFFF", overflow: "hidden" },
   placeholder: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center", gap: 6 },
   baseline: { position: "absolute", left: 24, right: 24, bottom: 40, height: 1, backgroundColor: colors.line },
-  preview: { padding: 16, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: "#FFFFFF", gap: 4 },
-  previewLine: { height: 1, backgroundColor: colors.ink, marginHorizontal: 20 },
+  // Tinta sobre una línea, sin recuadro: como firmar en papel.
+  preview: { paddingTop: 8, gap: 4 },
+  previewLine: { height: 1, backgroundColor: colors.ink, marginHorizontal: 28, marginTop: -6 },
   tipIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.uleam50, alignItems: "center", justifyContent: "center" },
 });

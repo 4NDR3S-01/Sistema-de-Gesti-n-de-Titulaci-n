@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import * as Haptics from "expo-haptics";
 import {
+  CalendarCheck,
   Check,
   Download,
   Eye,
@@ -19,14 +20,16 @@ import {
   UserMinus,
   UserPlus,
   X,
+  Undo2,
 } from "lucide-react-native";
-import { Defense, Members, Requirements, Timeline, personalComplete } from "@/components/pat";
+import { Members, Requirements, TeammateCard, Timeline, personalComplete } from "@/components/pat";
 import { ProposalSummary } from "@/components/proposal-summary";
 import { Badge, Banner, Button, Card, CardHeader, EmptyState, Loading, Screen, T } from "@/components/ui";
 import { useResource } from "@/hooks/use-resource";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { openPdf } from "@/lib/documents";
+import { openPdf, sharePdfFrom } from "@/lib/documents";
+import { showToast } from "@/components/toast";
 import { dateTime, statusLabel, statusTone } from "@/lib/format";
 import { colors, radius, elevation } from "@/lib/theme";
 import type { StudentPat } from "@/lib/types";
@@ -60,38 +63,37 @@ function Step({ number, title, done, action, last, children }: { number: number;
 }
 
 export default function Registro() {
-  const { refresh: refreshMe } = useAuth();
+  const { me: auth, refresh: refreshMe } = useAuth();
   const { data, error, refreshing, refresh, reload } = useResource(() => api.get<StudentPat>("/api/v1/pat"));
   const [busy, setBusy] = useState<string | null>(null);
-  const [flash, setFlash] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
   /** Ejecuta una acción, muestra el resultado y recarga el registro. */
   async function act(key: string, fn: () => Promise<unknown>, success: string) {
     setBusy(key);
-    setFlash(null);
     try {
       await fn();
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setFlash({ tone: "success", text: success });
+      showToast(success);
       await Promise.all([reload(), refreshMe()]);
     } catch (caught) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setFlash({ tone: "danger", text: caught instanceof ApiError ? caught.message : "No se pudo completar la acción." });
+      showToast(caught instanceof ApiError ? caught.message : "No se pudo completar la acción.", "danger");
     } finally {
       setBusy(null);
     }
   }
 
-  async function download(id: number, unsigned = false) {
-    setBusy(unsigned ? "pdf-unsigned" : "pdf");
+  /** Abre tu formato en el visor del teléfono (no queda en Descargas); `share` abre el menú para guardarlo o enviarlo. */
+  async function download(id: number, unsigned = false, share = false) {
+    setBusy(share ? "pdf-share" : unsigned ? "pdf-unsigned" : "pdf");
     try {
-      await openPdf(
+      await (share ? sharePdfFrom : openPdf)(
         `/api/pat/${id}/pdf${unsigned ? "?firmas=0" : ""}`,
         `PAT-04-F-002_registro-${id}${unsigned ? "_para-firmar" : ""}.pdf`,
         "Formato PAT-04-F-002",
       );
     } catch (caught) {
-      setFlash({ tone: "danger", text: caught instanceof ApiError ? caught.message : "No se pudo abrir el PDF." });
+      showToast(caught instanceof ApiError ? caught.message : "No se pudo abrir el PDF.", "danger");
     } finally {
       setBusy(null);
     }
@@ -102,7 +104,7 @@ export default function Registro() {
     if (picked.canceled) return;
     const file = picked.assets[0];
     if (file.size && file.size > 5 * 1024 * 1024) {
-      setFlash({ tone: "danger", text: "El archivo supera 5 MB. Escanéalo con menor resolución." });
+      showToast("El archivo supera 5 MB. Escanéalo con menor resolución.", "danger");
       return;
     }
     await act(
@@ -158,7 +160,12 @@ export default function Registro() {
               </View>
             ))}
           </Card>
-          <Button title="Registrar mi tema" icon={FilePen} size="lg" onPress={() => router.push("/pat/crear")} />
+          <Button
+            title={auth?.profile && !auth.profile.complete ? "Completar mis datos primero" : "Registrar mi tema"}
+            icon={FilePen}
+            size="lg"
+            onPress={() => router.push(auth?.profile && !auth.profile.complete ? "/cuenta/perfil" : "/pat/crear")}
+          />
         </>
       );
     }
@@ -168,6 +175,8 @@ export default function Registro() {
     const me = members.find((m) => m.student_id === full.me.studentId)!;
     const leader = members.find((m) => m.role === "LEADER");
     const teammate = members.find((m) => m.role === "MEMBER");
+    // El otro integrante, visto desde quien mira.
+    const partner = members.find((m) => m.student_id !== full.me.studentId);
     const isLeader = membership.role === "LEADER";
     const membersDone = r.participation_type === "INDIVIDUAL" || (Boolean(teammate) && members.every((m) => m.status === "ACCEPTED"));
     const myDataDone = personalComplete(me);
@@ -218,7 +227,7 @@ export default function Registro() {
             <T variant="small">
               {approved
                 ? tribunal
-                  ? "Tu tribunal ya está asignado. Revisa la convocatoria."
+                  ? "Tu tribunal ya está asignado. La fecha, el lugar y quiénes te evalúan están en «Defensa»."
                   : "El siguiente paso es la asignación de tu tribunal de defensa."
                 : `Secretaría está revisando tu registro. Enviado el ${dateTime(r.submitted_at)}`}
             </T>
@@ -230,24 +239,32 @@ export default function Registro() {
               </View>
             ) : null}
             <View style={{ gap: 8, marginTop: 4 }}>
-              <Button title="Descargar formato PDF" icon={Download} variant="secondary" loading={busy === "pdf"} onPress={() => download(r.id)} />
-              {scan ? <Button title="Ver escaneado" icon={Eye} variant="ghost" onPress={() => openPdf(`/api/pat/${r.id}/escaneado`, scan.file_name, "Formato escaneado")} /> : null}
+              {approved ? <Button title="Ver mi defensa" icon={CalendarCheck} onPress={() => router.push("/(student)/defensa")} /> : null}
+              <Button title="Ver mi formato" icon={Eye} variant="secondary" loading={busy === "pdf"} onPress={() => download(r.id)} />
+              <Button title="Compartir o guardar" icon={Download} variant="ghost" loading={busy === "pdf-share"} onPress={() => download(r.id, false, true)} />
+              {scan ? <Button title="Ver escaneado" icon={Eye} variant="ghost" onPress={() => openPdf(`/api/pat/${r.id}/escaneado`, scan.file_name, "Tu formato escaneado")} /> : null}
+              {r.status === "PENDING" && isLeader ? (
+                <Button
+                  title="Retirar de revisión"
+                  icon={Undo2}
+                  variant="ghost"
+                  loading={busy === "withdraw"}
+                  onPress={async () => {
+                    if (await confirm("Retirar de revisión", "Vuelve a borrador para que puedas corregir algo. Se conservan las firmas; luego lo vuelves a enviar.", "Retirar")) {
+                      await act("withdraw", () => api.post("/api/v1/pat/withdraw"), "Retiraste el registro de revisión.");
+                    }
+                  }}
+                />
+              ) : null}
             </View>
+            {r.status === "APPROVED" ? <T variant="caption">Si necesitas cambiar tu tema aprobado, comunícate con secretaría académica.</T> : null}
           </View>
-          {tribunal ? (
-            <Card padded={false}>
-              <CardHeader title="Convocatoria a la defensa" />
-              <View style={{ padding: 16 }}>
-                <Defense tribunal={tribunal} />
-              </View>
-            </Card>
-          ) : null}
           <Card>
             <ProposalSummary registration={r} />
           </Card>
           <Card padded={false}>
             <CardHeader title="Integrantes" />
-            <Members members={members} youStudentId={full.me.studentId} signedByScan={Boolean(scan)} />
+            <Members members={members} youStudentId={full.me.studentId} />
           </Card>
           <Card padded={false}>
             <CardHeader title="Historial" />
@@ -290,8 +307,14 @@ export default function Registro() {
 
           <Step number={2} title="Integrantes" done={membersDone}>
             <View style={s.inner}>
-              <Members members={members} youStudentId={full.me.studentId} signedByScan={Boolean(scan)} />
+              <Members members={[me]} youStudentId={full.me.studentId} />
             </View>
+            {partner ? (
+              <View style={[s.inner, { padding: 14, marginTop: 10 }]}>
+                <T variant="caption">Tu compañero/a</T>
+                <TeammateCard teammate={partner} />
+              </View>
+            ) : null}
             {isLeader && r.participation_type === "GRUPAL" ? (
               teammate ? (
                 <View style={{ flexDirection: "row", gap: 8 }}>
@@ -332,8 +355,8 @@ export default function Registro() {
             ) : null}
           </Step>
 
-          <Step number={3} title="Mis datos informativos" done={myDataDone} action={<Button title={myDataDone ? "Editar" : "Completar"} icon={Pencil} variant="ghost" size="sm" onPress={() => router.push("/pat/datos")} />}>
-            <T variant="small">{myDataDone ? "Tus datos están completos. Aparecen en tu página del formato." : "Te faltan nivel, paralelo, nacimiento, estado civil o residencia."}</T>
+          <Step number={3} title="Mis datos informativos" done={myDataDone} action={<Button title={myDataDone ? "Revisar" : "Completar"} icon={Pencil} variant="ghost" size="sm" onPress={() => router.push("/cuenta/perfil")} />}>
+            <T variant="small">{myDataDone ? "Tus datos están completos. Se toman de Mis datos y aparecen en tu página del formato." : "Te faltan datos del formato. Complétalos en Mis datos; lo académico lo registra secretaría."}</T>
           </Step>
 
           <Step number={4} title="Firmas" done={signaturesDone}>
@@ -355,11 +378,17 @@ export default function Registro() {
                 <Button title="Quitar" variant="ghost" size="sm" loading={busy === "scan-del"} onPress={() => act("scan-del", () => api.del("/api/v1/pat/scan"), "Formato escaneado quitado.")} />
               </View>
             ) : me.signature ? (
-              <View style={s.ok}>
-                <Image source={{ uri: me.signature }} style={{ width: 110, height: 44 }} resizeMode="contain" accessibilityLabel="Tu firma" />
-                <View style={{ flex: 1 }}>
-                  <T variant="label" color={colors.ink}>
-                    Ya firmaste
+              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
+                <View style={{ width: 150 }}>
+                  <Image source={{ uri: me.signature }} style={{ width: 150, height: 54 }} resizeMode="contain" accessibilityLabel="Tu firma" />
+                  <View style={{ height: 1, backgroundColor: colors.ink, marginTop: -4 }} />
+                  <T variant="caption" center numberOfLines={1}>
+                    {`${me.name} ${me.lastname}`}
+                  </T>
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T variant="label" color={colors.success}>
+                    Firmaste
                   </T>
                   <T variant="small">{me.signature_method === "PHOTO" ? "Con foto" : "Dibujada"}</T>
                 </View>
@@ -379,9 +408,9 @@ export default function Registro() {
                 <T variant="label" color={colors.ink}>
                   ¿Prefieres firmar a mano?
                 </T>
-                <T variant="small">Descarga el formato, fírmenlo, escanéenlo en un solo PDF (máx. 5 MB) y súbelo.</T>
+                <T variant="small">Abre tu formato sin firmas, fírmalo, escanéalo en PDF (máx. 5 MB) y súbelo. Tu compañero/a sube el suyo.</T>
                 <View style={{ flexDirection: "row", gap: 8 }}>
-                  <Button title="Descargar" icon={Download} variant="secondary" size="sm" style={{ flex: 1 }} loading={busy === "pdf-unsigned"} onPress={() => download(r.id, true)} />
+                  <Button title="Ver para firmar" icon={Eye} variant="secondary" size="sm" style={{ flex: 1 }} loading={busy === "pdf-unsigned"} onPress={() => download(r.id, true)} />
                   <Button title={scan ? "Reemplazar" : "Subir PDF"} icon={FileUp} variant="secondary" size="sm" style={{ flex: 1 }} loading={busy === "scan"} onPress={uploadScan} />
                 </View>
               </View>
@@ -406,7 +435,7 @@ export default function Registro() {
             ) : (
               <T variant="small">{leader?.name} enviará el registro cuando todo esté listo.</T>
             )}
-            <Button title="Vista previa del PDF" icon={Eye} variant="ghost" loading={busy === "pdf"} onPress={() => download(r.id)} />
+            <Button title="Vista previa de mi formato" icon={Eye} variant="ghost" loading={busy === "pdf"} onPress={() => download(r.id)} />
           </Step>
         </Card>
 
@@ -440,7 +469,6 @@ export default function Registro() {
 
   return (
     <Screen tabbed refreshing={refreshing} onRefresh={refresh}>
-      {flash ? <Banner tone={flash.tone}>{flash.text}</Banner> : null}
       {content()}
     </Screen>
   );

@@ -2,6 +2,7 @@ import "server-only";
 import bcrypt from "bcryptjs";
 import { query, withTransaction } from "@/lib/db";
 import { PAGE_SIZE } from "@/lib/data/users";
+import type { StudentPersonalData } from "@/lib/profile-rules";
 
 export type StudentRow = {
   id: number;
@@ -23,6 +24,14 @@ export type StudentRow = {
   career: string;
   faculty_id: number;
   faculty: string;
+  /** Opción de aprobación que asigna la carrera y si ofrece el examen complexivo. */
+  career_approval_option: string;
+  career_offers_complexivo: boolean;
+  /** Datos del formato que llena el estudiante en «Mis datos». */
+  personal_data: StudentPersonalData;
+  /** Paralelo y periodo académico: los registra secretaría. */
+  parallel: string | null;
+  academic_period: string | null;
   updated_at: Date | null;
 };
 
@@ -49,6 +58,8 @@ export type StudentInput = {
   landline?: string;
   curriculumChanges?: number;
   enrollmentYear?: number;
+  parallel?: string;
+  academicPeriod?: string;
 };
 
 const studentSelect = `
@@ -56,6 +67,8 @@ const studentSelect = `
          s.cedula, s.semester, s.phone, s.sex, s.personal_email, s.address,
          s.landline, s.curriculum_changes, s.enrollment_year,
          s.career_id, c.name AS career, f.id AS faculty_id, f.name AS faculty,
+         c.approval_option AS career_approval_option, c.offers_complexivo AS career_offers_complexivo,
+         s.personal_data, s.parallel, s.academic_period,
          s.updated_at
   FROM students s
   JOIN users u ON u.id = s.user_id
@@ -166,8 +179,9 @@ export async function createStudent(
     );
     const student = await client.query<{ id: number }>(
       `INSERT INTO students (user_id, cedula, career_id, semester, phone, enrollment_year,
-                             sex, personal_email, address, landline, curriculum_changes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                             sex, personal_email, address, landline, curriculum_changes,
+                             parallel, academic_period)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING id`,
       [
         user.rows[0].id,
@@ -177,6 +191,8 @@ export async function createStudent(
         data.phone ?? null,
         data.enrollmentYear ?? null,
         ...personalValues(data),
+        data.parallel ?? null,
+        data.academicPeriod ?? null,
       ],
     );
     return student.rows[0].id;
@@ -191,8 +207,9 @@ export async function updateStudentByStaff(
     const student = await client.query<{ user_id: number }>(
       `UPDATE students
        SET cedula = $1, career_id = $2, semester = $3, phone = $4, enrollment_year = $5,
-           sex = $6, personal_email = $7, address = $8, landline = $9, curriculum_changes = $10
-       WHERE id = $11
+           sex = $6, personal_email = $7, address = $8, landline = $9, curriculum_changes = $10,
+           parallel = $11, academic_period = $12
+       WHERE id = $13
        RETURNING user_id`,
       [
         data.cedula,
@@ -201,6 +218,8 @@ export async function updateStudentByStaff(
         data.phone ?? null,
         data.enrollmentYear ?? null,
         ...personalValues(data),
+        data.parallel ?? null,
+        data.academicPeriod ?? null,
         id,
       ],
     );
@@ -213,25 +232,40 @@ export async function updateStudentByStaff(
   });
 }
 
-/** Actualización hecha por el propio estudiante (formulario institucional). */
+/** Actualización hecha por el propio estudiante: cédula, nombres y correo los cambia secretaría. */
 export async function updateStudentSelf(
   userId: number,
-  data: Pick<StudentInput, "cedula" | "name" | "lastname" | "curriculumChanges" | "landline"> &
+  data: Pick<StudentInput, "curriculumChanges" | "landline"> &
     Required<Pick<StudentInput, "sex" | "personalEmail" | "address" | "phone">>,
 ): Promise<void> {
-  await withTransaction(async (client) => {
-    // El correo institucional es la cuenta de acceso: solo lo cambia secretaría.
-    await client.query("UPDATE users SET name = $1, lastname = $2 WHERE id = $3", [
-      data.name,
-      data.lastname,
-      userId,
-    ]);
-    await client.query(
-      `UPDATE students
-       SET cedula = $1, phone = $2, sex = $3, personal_email = $4, address = $5,
-           landline = $6, curriculum_changes = $7
-       WHERE user_id = $8`,
-      [data.cedula, data.phone, ...personalValues(data), userId],
-    );
-  });
+  await query(
+    `UPDATE students
+     SET phone = $1, sex = $2, personal_email = $3, address = $4, landline = $5, curriculum_changes = $6
+     WHERE user_id = $7`,
+    [data.phone, ...personalValues(data), userId],
+  );
+}
+
+/** Datos del formato que guarda el estudiante en «Mis datos». */
+export async function updateStudentPersonalData(userId: number, data: StudentPersonalData): Promise<void> {
+  await query("UPDATE students SET personal_data = $1 WHERE user_id = $2", [JSON.stringify(data), userId]);
+}
+
+/**
+ * La carrera no se cambia si el estudiante tiene un registro PAT enviado o aprobado: su tema,
+ * su tribunal y los filtros de secretaría dependen de ella. Devuelve el motivo, o null si se puede.
+ */
+export async function careerChangeBlocked(studentId: number, careerId: number): Promise<string | null> {
+  const [row] = await query<{ career_id: number; status: string | null }>(
+    `SELECT s.career_id,
+            (SELECT r.status FROM pat_members m JOIN pat_registrations r ON r.id = m.registration_id
+             WHERE m.student_id = s.id AND m.status = 'ACCEPTED' AND r.status IN ('PENDING', 'APPROVED')
+             ORDER BY r.id DESC LIMIT 1) AS status
+     FROM students s WHERE s.id = $1`,
+    [studentId],
+  );
+  if (!row || row.career_id === careerId || !row.status) return null;
+  return row.status === "APPROVED"
+    ? "Su tema ya está aprobado con esta carrera: no se puede cambiar. Si fue un error, primero deshaz la aprobación."
+    : "Tiene un registro PAT en revisión con esta carrera: devuélveselo o pídele que lo retire antes de cambiarla.";
 }

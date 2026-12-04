@@ -1,9 +1,10 @@
-import { Alert, StyleSheet, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import Constants from "expo-constants";
-import { Bell, KeyRound, LogOut, ShieldCheck, UserPen } from "lucide-react-native";
+import { Bell, ChevronRight, KeyRound, LifeBuoy, LogOut, ShieldCheck, UserPen } from "lucide-react-native";
 import { Avatar, Badge, Button, Card, ListRow, PageHeader, Screen, SectionTitle, T } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { appRouteFor } from "@/lib/notification-routes";
 import { colors } from "@/lib/theme";
 
 const toneMap = { info: "info", warning: "warning", danger: "danger", success: "success" } as const;
@@ -44,12 +45,28 @@ export function AccountScreen() {
             <T variant="small">No tienes pendientes.</T>
           </View>
         ) : (
-          notifications.map((item, index) => (
-            <View key={item.id} style={{ padding: 16, gap: 6, borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderTopColor: colors.lineStrong }}>
-              <Badge tone={toneMap[item.tone]}>{item.title}</Badge>
-              <T variant="small">{item.detail}</T>
-            </View>
-          ))
+          notifications.map((item, index) => {
+            const route = appRouteFor(item.href, isStudent);
+            return (
+              <Pressable
+                key={item.id}
+                disabled={!route}
+                onPress={() => route && router.push(route)}
+                accessibilityRole={route ? "button" : undefined}
+                accessibilityHint={route ? "Abre la pantalla de este aviso" : undefined}
+                style={({ pressed }) => [
+                  { padding: 16, flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderTopColor: colors.lineStrong },
+                  pressed && { backgroundColor: colors.uleam50 },
+                ]}
+              >
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Badge tone={toneMap[item.tone]}>{item.title}</Badge>
+                  <T variant="small">{item.detail}</T>
+                </View>
+                {route ? <ChevronRight size={18} color={colors.muted} /> : null}
+              </Pressable>
+            );
+          })
         )}
       </Card>
 
@@ -61,6 +78,11 @@ export function AccountScreen() {
         ) : (
           <ListRow icon={ShieldCheck} title="Contraseña de Microsoft 365" subtitle="Se cambia en tu cuenta institucional" last />
         )}
+      </Card>
+
+      <SectionTitle>Soporte</SectionTitle>
+      <Card padded={false}>
+        <ListRow icon={LifeBuoy} title="Ayuda" subtitle="Preguntas frecuentes y contacto" onPress={() => router.push("/cuenta/ayuda")} last />
       </Card>
 
       {!isStudent ? (

@@ -20,6 +20,16 @@ npm run db:password -- admin@uleam.edu.ec
 npm run dev
 ```
 
+Datos de prueba creíbles (secretaría, 38 docentes con horario, ~340 estudiantes y sus registros en
+todos los estados, tribunales y defensas pasadas y próximas):
+
+```bash
+npm run db:demo -- --clave='Contraseña-de-prueba'   # cuentas en database/cuentas-demo.local.md
+npm run db:demo -- --borrar                          # quita solo lo que cargó el script
+```
+
+Si la base no está en este equipo (Neon), el script pide además `--nube`.
+
 O levantar solo PostgreSQL con Docker: `docker compose up -d` y luego `npm run db:setup`.
 
 ### Despliegue en Vercel + Neon
@@ -63,7 +73,7 @@ Detalles de autenticación, perfiles y rutas en `AUTH_SETUP.md`.
      investigación ULEAM y articulación con investigación, vinculación y docencia (texto libre).
    - Modalidades: Artículo científico, Sistematización de experiencias y Desarrollo o
      Implementación de proceso, producto, servicio, patente, software.
-   - Título de máximo 12 palabras, tutor/a solicitado/a y su título.
+   - Título de máximo 25 palabras; propuesta de hasta 1.200 palabras (se sugieren 800), tutor/a solicitado/a y su título.
    - Datos informativos: discapacidad (uno o varios tipos con su %) y NEE.
 2. **Trabajo en pareja:** quien crea el registro busca a su compañero/a (misma carrera, sin otro
    registro activo) y lo invita. El invitado acepta o rechaza desde su panel. Ambos comparten el

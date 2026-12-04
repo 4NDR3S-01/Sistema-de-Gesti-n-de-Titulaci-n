@@ -1,4 +1,7 @@
 import {
+  countWords,
+  isComplexivo,
+  PROPOSAL_MAX_WORDS,
   patApprovalOptions,
   patResearchLines,
   type PatExtraData,
@@ -37,11 +40,14 @@ export type ProposalLike = {
 export function proposalComplete(r: ProposalLike): boolean {
   if (!r.title?.trim()) return false;
   if (!patApprovalOptions.includes(r.approval_option as (typeof patApprovalOptions)[number])) return false;
+  // El examen complexivo no lleva modalidad, propuesta ni línea.
+  if (isComplexivo(r.approval_option)) return true;
   return (
     Boolean(r.modality) &&
     // La línea de investigación es opcional, pero si se eligió debe ser una del formato.
     (!r.research_line || patResearchLines.includes(r.research_line as (typeof patResearchLines)[number])) &&
-    Boolean(r.problem?.trim())
+    Boolean(r.problem?.trim()) &&
+    countWords(r.problem) <= PROPOSAL_MAX_WORDS
   );
 }
 
@@ -50,6 +56,8 @@ type MemberLike = {
   status: MemberStatus;
   extra_data: PatExtraData;
   signed: boolean;
+  /** Subió su propio formato firmado y escaneado. */
+  scanned?: boolean;
 };
 
 export type Requirement = { key: string; label: string; done: boolean };
@@ -61,7 +69,6 @@ export type Requirement = { key: string; label: string; done: boolean };
 export function submissionRequirements(input: {
   participationType: "INDIVIDUAL" | "GRUPAL";
   members: MemberLike[];
-  hasScan: boolean;
   proposal: ProposalLike;
 }): Requirement[] {
   const active = input.members.filter((member) => member.status !== "DECLINED");
@@ -96,15 +103,12 @@ export function submissionRequirements(input: {
     });
   }
 
-  const unsigned = active.filter((member) => !member.signed).map((member) => member.name);
+  // Cada integrante firma en el sistema o sube su propio formato escaneado.
+  const unsigned = active.filter((member) => !member.signed && !member.scanned).map((member) => member.name);
   requirements.push({
     key: "signatures",
-    label: input.hasScan
-      ? "Formato firmado y escaneado subido"
-      : unsigned.length
-        ? `Firma pendiente: ${unsigned.join(", ")}`
-        : "Firmas de todos los integrantes",
-    done: input.hasScan || (unsigned.length === 0 && active.length > 0),
+    label: unsigned.length ? `Firma pendiente: ${unsigned.join(", ")}` : "Firmas de todos los integrantes",
+    done: unsigned.length === 0 && active.length > 0,
   });
 
   return requirements;
@@ -128,8 +132,11 @@ export const eventLabels: Record<string, string> = {
   SCAN_UPLOADED: "Subió el formato escaneado",
   SCAN_REMOVED: "Quitó el formato escaneado",
   SUBMITTED: "Envió el registro a revisión",
+  WITHDRAWN: "Retiró el registro de revisión",
   RETURNED: "Devolvió el registro con observaciones",
   APPROVED: "Aprobó el tema",
+  APPROVAL_REVERTED: "Revirtió la aprobación del tema",
   TRIBUNAL_ASSIGNED: "Asignó el tribunal de defensa",
-  TRIBUNAL_REMOVED: "Eliminó la convocatoria",
+  TRIBUNAL_RESCHEDULED: "Reprogramó la defensa",
+  TRIBUNAL_REMOVED: "Anuló la convocatoria",
 };

@@ -8,7 +8,6 @@ import {
   answerInvitation,
   createPat,
   dropTeammate,
-  editPersonal,
   editProposal,
   invite,
   leave,
@@ -18,6 +17,7 @@ import {
   submit,
   unsign,
   uploadScan,
+  withdraw,
 } from "@/lib/services/pat-student";
 import type { ServiceResult } from "@/lib/services/result";
 import { formValues } from "@/lib/validation";
@@ -64,11 +64,6 @@ export async function createPatAction(_prev: FormState, formData: FormData): Pro
 export async function updateProposalAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser(["STUDENT"]);
   return toForm(await editProposal(user, entries(formData)), formData, "propuesta");
-}
-
-export async function updatePersonalAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser(["STUDENT"]);
-  return toForm(await editPersonal(user, Object.fromEntries(formData)), formData, "datos");
 }
 
 export async function deleteDraftAction(): Promise<void> {
@@ -118,4 +113,8 @@ export async function deleteScanAction(): Promise<void> {
 
 export async function submitPatAction(): Promise<void> {
   toRedirect(await submit(await requireUser(["STUDENT"])), "enviado");
+}
+
+export async function withdrawPatAction(): Promise<void> {
+  toRedirect(await withdraw(await requireUser(["STUDENT"])), "retirado");
 }

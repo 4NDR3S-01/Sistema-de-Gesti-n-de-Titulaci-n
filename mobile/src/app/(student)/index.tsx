@@ -1,17 +1,21 @@
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { ChevronRight, FilePen, LifeBuoy, MailOpen } from "lucide-react-native";
+import { CalendarCheck, ChevronRight, FilePen, LifeBuoy, MailOpen } from "lucide-react-native";
 import { Hero } from "@/components/hero";
-import { Defense, Journey, Members } from "@/components/pat";
+import { showToast } from "@/components/toast";
+import { Journey, Members } from "@/components/pat";
 import { useTabBarSpace } from "@/components/floating-tab-bar";
-import { Badge, Banner, Card, Loading, SectionTitle, T } from "@/components/ui";
+import { Badge, Banner, Button, Card, Loading, SectionTitle, T } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { statusLabel, statusTone } from "@/lib/format";
+import { longDate, statusLabel, statusTone } from "@/lib/format";
 import { studentJourney } from "@/lib/journey";
 import { colors, radius } from "@/lib/theme";
-import type { StudentPat } from "@/lib/types";
+import { isInPhoneCalendar, syncPhoneCalendar } from "@/lib/defense-calendar";
+import type { StudentDefense, StudentPat } from "@/lib/types";
+
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export default function StudentHome() {
   const { me, refresh: refreshMe } = useAuth();
@@ -24,6 +28,13 @@ export default function StudentHome() {
     try {
       const [data] = await Promise.all([api.get<StudentPat>("/api/v1/pat"), refreshMe()]);
       setPat(data);
+      // Si la defensa está en el calendario del teléfono, se pone al día sin esperar a abrir «Defensa».
+      void (async () => {
+        if (!(await isInPhoneCalendar())) return;
+        const result = await syncPhoneCalendar(await api.get<StudentDefense>("/api/v1/defense"));
+        if (result === "updated") showToast("Tu defensa cambió: actualizamos tu calendario.");
+        if (result === "removed") showToast("Se anuló tu convocatoria: la quitamos de tu calendario.", "info");
+      })().catch(() => undefined);
     } catch {
       setPat(null);
     } finally {
@@ -41,7 +52,7 @@ export default function StudentHome() {
   if (!loaded) return <Loading />;
 
   const student = me.student;
-  const { steps, next } = studentJourney(student, pat);
+  const { steps, next } = studentJourney(student, pat, me.profile);
   const full = pat && pat.registration && "members" in pat ? pat : null;
   const r = full?.registration;
   const invited = full?.membership.status === "INVITED";
@@ -118,7 +129,7 @@ export default function StudentHome() {
                 </View>
                 <ChevronRight color={colors.faint} size={20} />
               </Pressable>
-              {full!.members.length > 1 ? <Members members={full!.members} youStudentId={full!.me.studentId} signedByScan={Boolean(full!.scan)} /> : null}
+              {full!.members.length > 1 ? <Members members={full!.members} youStudentId={full!.me.studentId} /> : null}
             </>
           ) : (
             <View style={{ padding: 16, gap: 12 }}>
@@ -149,24 +160,33 @@ export default function StudentHome() {
         <Card padded={false}>
           <View style={{ padding: 16 }}>
             {full?.tribunal ? (
-              <Defense tribunal={full.tribunal} />
+              <View style={{ gap: 10 }}>
+                <View style={{ gap: 2 }}>
+                  <T variant="heading">{upperFirst(longDate(full.tribunal.defense_date))}</T>
+                  <T variant="small">
+                    {full.tribunal.defense_time.slice(0, 5)}, en {full.tribunal.place}
+                  </T>
+                </View>
+                <Button title="Ver mi defensa" icon={CalendarCheck} variant="secondary" onPress={() => router.push("/(student)/defensa")} />
+              </View>
             ) : (
               <T variant="small">Cuando tu tema esté aprobado, secretaría asignará el tribunal y verás aquí la fecha, hora y lugar.</T>
             )}
           </View>
         </Card>
 
-        <View style={s.help}>
+        <Pressable style={s.help} accessibilityRole="button" onPress={() => router.push("/cuenta/ayuda")}>
           <LifeBuoy color={colors.uleam} size={22} />
           <View style={{ flex: 1, gap: 2 }}>
             <T variant="label" color={colors.ink}>
               ¿Tienes dudas?
             </T>
             <T variant="small" color={colors.ink2}>
-              Escribe a la secretaría académica de tu facultad indicando tu cédula y carrera.
+              Revisa las preguntas frecuentes o escribe a secretaría académica con tu cédula y carrera.
             </T>
           </View>
-        </View>
+          <ChevronRight size={18} color={colors.muted} />
+        </Pressable>
       </View>
     </ScrollView>
   );

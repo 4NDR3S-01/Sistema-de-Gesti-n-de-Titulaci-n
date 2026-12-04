@@ -76,8 +76,11 @@ describe("buildPatPdf V3", () => {
 
   it("en pareja nombra al otro estudiante en cada copia", () => {
     const text = pdfText({ ...base, participationType: "GRUPAL", members: [member, { ...member, fullName: "Luis Mero Cede\u00f1o" }] });
-    expect(text).toContain("Grupal con Luis Mero");
-    expect(text).toContain("Grupal con Ana P");
+    // «Grupal» en una línea y el nombre del compañero/a en la siguiente.
+    expect(text).toContain("(Grupal)");
+    expect(text).not.toContain("Grupal con");
+    expect(text).toContain("(Luis Mero");
+    expect(text).toContain("(Ana P");
   });
 
   it("imprime la cabecera VERSIÓN 3 y la nota del título del tutor", () => {
@@ -100,5 +103,37 @@ describe("buildPatPdf V3", () => {
 
   it("ya no imprime el certificado de votación", () => {
     expect(pdfText(base)).not.toContain("Certificado de Votaci");
+  });
+
+  it("no imprime la instrucción del mecanismo, solo la respuesta", () => {
+    const text = pdfText(base);
+    expect(text).not.toContain("Se especifica aqu");
+    expect(text).toContain("(Individual)");
+  });
+
+  it("la fila 1 lleva la opción de la carrera", () => {
+    expect(pdfText({ ...base, approvalOption: "Unidad de Titulación", careerOption: "Unidad de Titulación" })).toContain(
+      "(Unidad de Titulaci",
+    );
+  });
+
+  it("con complexivo imprime No aplica y no imprime tema, propuesta ni tutor", () => {
+    const text = pdfText({
+      ...base,
+      approvalOption: "Examen de carácter complexivo",
+      careerOption: "Unidad de Titulación",
+      title: "Examen de carácter complexivo",
+      modality: null,
+      proposal: null,
+      researchLine: null,
+      requestedTutor: null,
+      requestedTutorTitle: null,
+      articulationDetails: {},
+    });
+    expect(text).toContain("(Unidad de Titulaci");
+    expect(text).toContain("(No aplica)");
+    expect(text).not.toContain("palabra1099");
+    expect(text).not.toContain("Ing. Paola Vaca");
+    expect(text).not.toContain("Seleccionar la l");
   });
 });

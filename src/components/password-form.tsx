@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { KeyRound } from "lucide-react";
 import { changePasswordAction } from "@/app/(app)/cuenta/actions";
+import { NewPasswordInput } from "@/components/new-password-input";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState } from "@/lib/form-state";
 
@@ -15,14 +16,14 @@ export function PasswordForm() {
       <fieldset className="form-group">
         <div className="form-group-intro">
           <h2>Cambiar contraseña</h2>
-          <p>Mínimo 8 caracteres, combinando letras y números. No la compartas con nadie.</p>
+          <p>Sigue los requisitos indicados debajo de la nueva contraseña.</p>
         </div>
         <div className="form-grid">
           <Field label="Contraseña actual" name="currentPassword" error={errors.currentPassword} className="field-full" required>
             <input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required />
           </Field>
           <Field label="Nueva contraseña" name="newPassword" error={errors.newPassword} required>
-            <input id="newPassword" name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required />
+            <NewPasswordInput name="newPassword" required invalid={Boolean(errors.newPassword?.length)} />
           </Field>
           <Field label="Repite la nueva contraseña" name="confirmPassword" error={errors.confirmPassword} required>
             <input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required />

@@ -4,23 +4,22 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ChevronRight, GraduationCap, NotebookPen, Save, Users, User } from "lucide-react";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
+import { SearchSelect } from "@/components/search-select";
+
+type TeacherOption = { name: string; title: string | null };
 import { initialFormState, type FormState } from "@/lib/form-state";
 import {
-  academicPeriods,
   ageFrom,
   countWords,
   disabilityTypes,
   ecuadorProvinces,
   maritalStatuses,
-  patApprovalOptions,
+  isComplexivo,
   patArticulations,
-  patLevels,
   patModalities,
-  patParallels,
   patResearchLines,
   PROPOSAL_MAX_WORDS,
   PROPOSAL_MIN_WORDS,
-  TIC_OPTION,
   TITLE_MAX_WORDS,
 } from "@/lib/pat-options";
 
@@ -60,15 +59,28 @@ function GroupIntro({ title, children }: { title: string; children: React.ReactN
 
 /* --------------------------------------------------------------- Datos */
 
-function PersonalFields({
+/** Sección de «Mis datos» a la que pertenecen los campos del formato. */
+export type FormatSection = "personal" | "residencia" | "inclusion";
+
+/**
+ * Campos del formato PAT. Con `only` se muestra solo una sección (Mis datos los agrupa
+ * con los mismos nombres de su barra de avance); sin `only`, todos.
+ */
+export function FormatFields({
   value,
   has,
   errors,
+  only,
+  before,
 }: {
   value: (name: string) => string;
   has: (name: string) => boolean;
   errors: Errors;
+  only?: FormatSection;
+  /** Campos que van al inicio de la misma cuadrícula (p. ej. «Sexo» en Datos personales). */
+  before?: React.ReactNode;
 }) {
+  const show = (section: FormatSection) => !only || only === section;
   const [birthDate, setBirthDate] = useState(value("birthDate"));
   const age = ageFrom(birthDate);
   const [hasDisability, setHasDisability] = useState(value("hasDisability") === "on");
@@ -80,21 +92,8 @@ function PersonalFields({
 
   return (
     <div className="form-grid">
-      <Field label="Periodo académico" name="academicPeriod" error={errors.academicPeriod} required>
-        <select id="academicPeriod" name="academicPeriod" defaultValue={value("academicPeriod")} required>
-          <Options values={academicPeriods()} placeholder="Selecciona el periodo" />
-        </select>
-      </Field>
-      <Field label="Nivel" name="level" error={errors.level} required>
-        <select id="level" name="level" defaultValue={value("level")} required>
-          <Options values={patLevels} placeholder="Selecciona tu nivel" />
-        </select>
-      </Field>
-      <Field label="Paralelo" name="parallel" error={errors.parallel} required>
-        <select id="parallel" name="parallel" defaultValue={value("parallel")} required>
-          <Options values={patParallels} placeholder="Selecciona tu paralelo" />
-        </select>
-      </Field>
+      {before}
+      {show("personal") && (<>
       <Field
         label="Fecha de nacimiento"
         name="birthDate"
@@ -119,6 +118,8 @@ function PersonalFields({
           <Options values={maritalStatuses} placeholder="Selecciona una opción" />
         </select>
       </Field>
+      </>)}
+      {show("residencia") && (<>
       <Field label="Provincia de residencia" name="province" error={errors.province} required>
         <select id="province" name="province" defaultValue={value("province") || "Manabí"} required>
           <Options values={ecuadorProvinces} placeholder="Selecciona la provincia" />
@@ -130,6 +131,8 @@ function PersonalFields({
       <Field label="Parroquia de residencia" name="parish" error={errors.parish} hint="Opcional.">
         <input id="parish" name="parish" defaultValue={value("parish")} maxLength={80} placeholder="Ej. Tarqui" />
       </Field>
+      </>)}
+      {show("inclusion") && (<>
       <YesNo
         name="hasDisability"
         label="¿Posee discapacidad?"
@@ -195,6 +198,7 @@ function PersonalFields({
           <input id="neeDetail" name="neeDetail" defaultValue={value("neeDetail")} maxLength={200} required />
         </Field>
       )}
+      </>)}
     </div>
   );
 }
@@ -272,9 +276,11 @@ function WordCounter({
   suggested?: boolean;
 }) {
   if (suggested) {
+    // El mínimo es solo una sugerencia; el máximo sí es un límite.
+    const tone = count > max ? " is-over" : count >= (min ?? 0) ? " is-ok" : "";
     return (
-      <span id={id} className="counter field-full tabular" aria-live="polite">
-        {count.toLocaleString("es-EC")} palabras · sugerencia: {(min ?? 0).toLocaleString("es-EC")}–{max.toLocaleString("es-EC")}
+      <span id={id} className={`counter field-full tabular${tone}`} aria-live="polite">
+        {count.toLocaleString("es-EC")} / {max.toLocaleString("es-EC")} palabras · se sugieren al menos {(min ?? 0).toLocaleString("es-EC")}
       </span>
     );
   }
@@ -290,13 +296,25 @@ function ProposalFields({
   value,
   errors,
   warnGroupChange,
+  approvalOptions,
+  teachers,
 }: {
   value: (name: string) => string;
   errors: Errors;
   warnGroupChange?: boolean;
+  /** Opciones que ofrece la carrera del estudiante. */
+  approvalOptions: string[];
+  /** Catálogo de docentes activos (el tutor/a se elige de aquí). */
+  teachers: TeacherOption[];
 }) {
+  const [tutor, setTutor] = useState(value("requestedTutor"));
+  const [researchLine, setResearchLine] = useState(value("researchLine"));
+  const tutorTitle = teachers.find((teacher) => teacher.name === tutor)?.title ?? "";
   const [participation, setParticipation] = useState(value("participationType") || "INDIVIDUAL");
-  const [approval, setApproval] = useState(value("approvalOption") || TIC_OPTION);
+  // Un registro con una opción que su carrera ya no ofrece debe elegir una vigente.
+  const saved = value("approvalOption");
+  const [approval, setApproval] = useState(approvalOptions.includes(saved) ? saved : approvalOptions[0]);
+  const complexivo = isComplexivo(approval);
   const [titleWords, setTitleWords] = useState(countWords(value("title")));
   const [proposalWords, setProposalWords] = useState(countWords(value("proposal")));
   // Solo se permite marcar una articulación; no se pide nombre.
@@ -312,8 +330,8 @@ function ProposalFields({
           Opción de aprobación previo a titulación <span className="field-required" aria-hidden="true">*</span>
         </span>
         <div className="choice-segmented">
-          {patApprovalOptions.map((option) => {
-            const Icon = option === TIC_OPTION ? NotebookPen : GraduationCap;
+          {approvalOptions.map((option) => {
+            const Icon = isComplexivo(option) ? GraduationCap : NotebookPen;
             return (
               <label className="choice" key={option}>
                 <input
@@ -326,7 +344,7 @@ function ProposalFields({
                 <Icon aria-hidden="true" className="choice-icon" />
                 <span>
                   <strong>{option}</strong>
-                  <small>{option === TIC_OPTION ? "Proyecto, artículo, emprendimiento u otra modalidad" : "Mismo formato: modalidad, propuesta y línea"}</small>
+                  <small>{isComplexivo(option) ? "Examen individual, sin tema ni propuesta" : "Modalidad, tema, propuesta y línea de investigación"}</small>
                 </span>
               </label>
             );
@@ -334,6 +352,20 @@ function ProposalFields({
         </div>
         {errors.approvalOption?.length ? <span className="field-error">{errors.approvalOption[0]}</span> : null}
       </div>
+
+      {complexivo ? (
+        <div className="field field-full">
+          <p className="form-note">
+            El examen complexivo es individual y no lleva tema, propuesta, línea de investigación ni tutor.
+            En el formato esas secciones dirán «No aplica».
+          </p>
+          <input type="hidden" name="participationType" value="INDIVIDUAL" />
+          {warnGroupChange && (
+            <span className="field-error">Para elegir el examen complexivo, primero quita a tu compañero/a.</span>
+          )}
+        </div>
+      ) : (
+        <>
 
         <Field label="Modalidad" name="modality" error={errors.modality} className="field-full" hint="Una sola modalidad, aprobada por tu carrera." required>
           <select id="modality" name="modality" defaultValue={value("modality")} required>
@@ -379,7 +411,7 @@ function ProposalFields({
             name="proposal"
             error={errors.proposal}
             className="field-full"
-            hint={`Sin límite de palabras. Se sugiere entre ${PROPOSAL_MIN_WORDS} y ${PROPOSAL_MAX_WORDS.toLocaleString("es-EC")}.`}
+            hint={`Hasta ${PROPOSAL_MAX_WORDS.toLocaleString("es-EC")} palabras. Se sugieren al menos ${PROPOSAL_MIN_WORDS}.`}
             required
           >
             <textarea
@@ -400,25 +432,24 @@ function ProposalFields({
             suggested
           />
 
-          <div className={`field field-full${errors.researchLine?.length ? " has-error" : ""}`} role="radiogroup" aria-labelledby="line-label">
-            <span className="field-label" id="line-label">
-              Línea de investigación ULEAM <span className="text-muted">(opcional)</span>
-            </span>
-            <div className="choice-list">
-              <label className="choice">
-                <input type="radio" name="researchLine" value="" defaultChecked={!value("researchLine")} />
-                <span>Sin línea de investigación</span>
-              </label>
-              {patResearchLines.map((line) => (
-                <label className="choice" key={line}>
-                  <input type="radio" name="researchLine" value={line} defaultChecked={value("researchLine") === line} />
-                  <span>{line}</span>
-                </label>
-              ))}
-            </div>
-            <span className="field-hint">La que guarde relación directa con tu tema.</span>
-            {errors.researchLine?.length ? <span className="field-error">{errors.researchLine[0]}</span> : null}
-          </div>
+          <Field
+            label="Línea de investigación ULEAM (opcional)"
+            name="researchLine"
+            error={errors.researchLine}
+            className="field-full"
+            hint="La que guarde relación directa con tu tema. Escribe para buscar."
+          >
+            <SearchSelect
+              id="researchLine"
+              name="researchLine"
+              options={patResearchLines.map((line) => ({ value: line, label: line }))}
+              value={researchLine}
+              onChange={(option) => setResearchLine(option?.value ?? "")}
+              placeholder="Sin línea de investigación"
+              emptyText="Ninguna línea coincide."
+              invalid={Boolean(errors.researchLine?.length)}
+            />
+          </Field>
 
           <div className="field field-full">
             <span className="field-label" id="articulation-label">
@@ -487,17 +518,25 @@ function ProposalFields({
         )}
       </div>
 
-      <Field label="Tutor/a solicitado/a" name="requestedTutor" error={errors.requestedTutor} hint="Nombres y apellidos. Opcional.">
-        <input id="requestedTutor" name="requestedTutor" defaultValue={value("requestedTutor")} maxLength={150} placeholder="Ej. Ing. Ana Pérez" />
-      </Field>
       <Field
-        label="Título del docente"
-        name="requestedTutorTitle"
-        error={errors.requestedTutorTitle}
-        hint="Debe guardar relación con tu tema. Puedes consultarlo en la web de la Senescyt."
+        label="Tutor/a solicitado/a"
+        name="requestedTutor"
+        error={errors.requestedTutor}
+        hint={tutorTitle ? `${tutorTitle}. Debe guardar relación con tu tema.` : "Opcional. Busca al docente por su nombre o título y elígelo de la lista."}
       >
-        <input id="requestedTutorTitle" name="requestedTutorTitle" defaultValue={value("requestedTutorTitle")} maxLength={200} placeholder="Ej. Magíster en Ingeniería de Software" />
+        <SearchSelect
+          id="requestedTutor"
+          name="requestedTutor"
+          options={teachers.map((teacher) => ({ value: teacher.name, label: teacher.name, detail: teacher.title }))}
+          value={tutor}
+          onChange={(option) => setTutor(option?.value ?? "")}
+          placeholder="Busca al docente"
+          emptyText="Ningún docente coincide. Si no está, pídele a secretaría que lo agregue."
+          invalid={Boolean(errors.requestedTutor?.length)}
+        />
       </Field>
+        </>
+      )}
     </div>
   );
 }
@@ -505,22 +544,17 @@ function ProposalFields({
 /* --------------------------------------------------------------- Formularios */
 
 /** Primer paso: crea el borrador con la propuesta y los datos de quien lo inicia. */
-export function PatCreateForm({ action }: { action: Action }) {
-  const { state, formAction, value, has, errors } = useFormValues(action, {});
+export function PatCreateForm({ action, approvalOptions, teachers }: { action: Action; approvalOptions: string[]; teachers: TeacherOption[] }) {
+  const { state, formAction, value, errors } = useFormValues(action, {});
   return (
     <form className="form-card" action={formAction} key={state.submittedAt} noValidate>
       <FormMessage state={state} />
       <fieldset className="form-group">
         <GroupIntro title="Propuesta">
           Opción de aprobación, tema y propuesta del formato V3. Si trabajas en pareja, tu compañero/a verá esta misma propuesta.
+          Tus datos informativos se toman de <Link href="/perfil">Mis datos</Link>.
         </GroupIntro>
-        <ProposalFields value={value} errors={errors} />
-      </fieldset>
-      <fieldset className="form-group">
-        <GroupIntro title="Tus datos informativos">
-          Datos del formato oficial que no están en tu ficha. Cada integrante completa los suyos.
-        </GroupIntro>
-        <PersonalFields value={value} has={has} errors={errors} />
+        <ProposalFields value={value} errors={errors} approvalOptions={approvalOptions} teachers={teachers} />
       </fieldset>
       <p className="form-note">
         Se guarda como borrador: aún no llega a secretaría. Después agregarás integrantes (si aplica) y firmarás.
@@ -542,11 +576,15 @@ export function PatProposalForm({
   initial,
   hasTeammate,
   signed,
+  approvalOptions,
+  teachers,
 }: {
   action: Action;
   initial: Values;
   hasTeammate: boolean;
   signed: boolean;
+  approvalOptions: string[];
+  teachers: TeacherOption[];
 }) {
   const { state, formAction, value, errors } = useFormValues(action, initial);
   return (
@@ -559,7 +597,7 @@ export function PatProposalForm({
       )}
       <fieldset className="form-group">
         <GroupIntro title="Propuesta">Lo que cambies aquí lo verán todos los integrantes.</GroupIntro>
-        <ProposalFields value={value} errors={errors} warnGroupChange={hasTeammate} />
+        <ProposalFields value={value} errors={errors} warnGroupChange={hasTeammate} approvalOptions={approvalOptions} teachers={teachers} />
       </fieldset>
       <div className="form-actions">
         <Link className="btn btn-ghost" href="/registro-pat-2">
@@ -573,33 +611,34 @@ export function PatProposalForm({
   );
 }
 
-export function PatPersonalForm({
+/** Datos del formato PAT que el estudiante llena en «Mis datos». */
+export function FormatDataForm({
   action,
   initial,
   signed,
+  returnTo,
 }: {
   action: Action;
   initial: Values;
+  /** Ya firmó un registro en borrador: al guardar se anulará su firma. */
   signed: boolean;
+  returnTo?: string;
 }) {
   const { state, formAction, value, has, errors } = useFormValues(action, initial);
   return (
     <form className="form-card" action={formAction} key={state.submittedAt} noValidate>
       <FormMessage state={state} />
-      {signed && <p className="form-warning">Al guardar cambios tu firma se borrará y deberás firmar de nuevo.</p>}
+      {signed && <p className="form-warning">Ya firmaste tu registro PAT: al guardar cambios tu firma se borrará y deberás firmar de nuevo.</p>}
+      {returnTo ? <input type="hidden" name="volver" value={returnTo} /> : null}
       <fieldset className="form-group">
-        <GroupIntro title="Tus datos informativos">
-          Aparecen en tu página del formato PAT-04-F-002. Tus datos de contacto se toman de{" "}
-          <Link href="/perfil">Mis datos</Link>.
+        <GroupIntro title="Datos para el formato PAT">
+          Aparecen en tu página del formato PAT-04-F-002. Se llenan una sola vez y sirven para todos tus registros.
         </GroupIntro>
-        <PersonalFields value={value} has={has} errors={errors} />
+        <FormatFields value={value} has={has} errors={errors} />
       </fieldset>
       <div className="form-actions">
-        <Link className="btn btn-ghost" href="/registro-pat-2">
-          Cancelar
-        </Link>
         <SubmitButton pendingLabel="Guardando…">
-          <Save aria-hidden="true" /> Guardar mis datos
+          <Save aria-hidden="true" /> Guardar datos del formato
         </SubmitButton>
       </div>
     </form>

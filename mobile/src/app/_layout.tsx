@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Stack } from "expo-router";
+import { useCallback, useEffect } from "react";
+import { router, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import {
@@ -11,14 +11,27 @@ import {
   useFonts,
 } from "@expo-google-fonts/public-sans";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { ToastHost } from "@/components/toast";
 import { UpdateGate } from "@/components/update-gate";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { appRouteFor } from "@/lib/notification-routes";
+import { usePushNavigation } from "@/lib/push";
 import { colors, fonts } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
-  const { status } = useAuth();
+  const { status, me } = useAuth();
+  const isStudent = me?.user.role === "STUDENT";
+  // Una notificación tocada abre la pantalla de su aviso (cuando ya hay sesión).
+  const openFromPush = useCallback(
+    (href: string) => {
+      const route = appRouteFor(href, isStudent);
+      if (route && status === "signedIn") router.push(route);
+    },
+    [isStudent, status],
+  );
+  usePushNavigation(openFromPush);
   const [fontsLoaded] = useFonts({
     PublicSans_400Regular,
     PublicSans_500Medium,
@@ -60,9 +73,11 @@ function RootStack() {
         <Stack.Screen name="pat/firmar" options={{ headerShown: true, title: "Firmar el formato" }} />
         <Stack.Screen name="cuenta/perfil" options={{ headerShown: true, title: "Mis datos personales" }} />
         <Stack.Screen name="cuenta/contrasena" options={{ headerShown: true, title: "Cambiar contraseña" }} />
+        <Stack.Screen name="cuenta/ayuda" options={{ headerShown: true, title: "Ayuda" }} />
         <Stack.Screen name="staff/revision/[id]" options={{ headerShown: true, title: "Revisión" }} />
         <Stack.Screen name="staff/tribunal-nuevo" options={{ headerShown: true, title: "Asignar tribunal" }} />
       </Stack>
+      <ToastHost />
     </UpdateGate>
   );
 }

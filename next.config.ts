@@ -34,6 +34,15 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       {
+        // El formato PDF y el escaneado se muestran en el visor del propio sistema: solo se
+        // pueden incrustar desde el mismo sitio (el resto sigue sin poder incrustarse).
+        source: "/api/pat/:id/:document(pdf|escaneado)",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+      {
         // El APK se descarga como archivo y Android lo reconoce como instalable.
         source: "/downloads/:file*.apk",
         headers: [

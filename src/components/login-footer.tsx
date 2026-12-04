@@ -25,7 +25,7 @@ function GitHubMark() {
   );
 }
 
-export function LoginFooter() {
+export function SiteFooter() {
   const [opened, setOpened] = useState<Content | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
@@ -41,30 +41,26 @@ export function LoginFooter() {
 
   return (
     <>
-      <footer className="login-bottom-bar" aria-label="Información del sistema">
+      <footer className="site-footer" aria-label="Información del sistema">
         <div className="login-bottom-inner">
-          <div className="login-bottom-top">
+          <section className="login-bottom-institution" aria-labelledby="footer-system-title">
             <div className="login-bottom-identity">
               <span className="login-bottom-mark" aria-hidden="true">
                 <Image src="/brand/uleam-seal-white.png" alt="" width={231} height={231} />
               </span>
               <div>
-                <strong>Sistema de Gestión de Titulación</strong>
-                <span>Universidad Laica Eloy Alfaro de Manabí · Manta, Ecuador</span>
+                <h2 id="footer-system-title">Sistema de Gestión de Titulación</h2>
+                <p>Universidad Laica Eloy Alfaro de Manabí · Manta, Ecuador</p>
               </div>
             </div>
-            <nav className="login-bottom-links" aria-label="Información adicional">
-              <button type="button" onClick={() => setOpened("about")}>
-                <Info aria-hidden="true" /> Acerca de
-              </button>
-              <button type="button" onClick={() => setOpened("terms")}>
-                <ShieldCheck aria-hidden="true" /> Términos y condiciones
-              </button>
-            </nav>
-          </div>
+            <div className="login-bottom-course">
+              <strong>Gestión de proyectos de software</strong>
+              <p>Ing. Carlos Eduardo Anchundia Betancourt</p>
+            </div>
+          </section>
 
-          <section className="login-bottom-team" aria-labelledby="login-team-title">
-            <h2 id="login-team-title">Desarrollado por</h2>
+          <section className="login-bottom-team" aria-labelledby="footer-team-title">
+            <h2 id="footer-team-title">Desarrollado por</h2>
             <ul>
               {creators.map((person) => (
                 <li key={person.github}>
@@ -79,8 +75,8 @@ export function LoginFooter() {
                       className="login-dev-avatar"
                       src={`/team/${person.github.toLowerCase()}.jpg`}
                       alt=""
-                      width={44}
-                      height={44}
+                      width={32}
+                      height={32}
                     />
                     <span className="login-dev-text">
                       <strong>{person.name}</strong>
@@ -93,6 +89,27 @@ export function LoginFooter() {
                 </li>
               ))}
             </ul>
+          </section>
+
+          <section className="login-bottom-contact" aria-labelledby="footer-contact-title">
+            <h2 id="footer-contact-title">Contacta</h2>
+            <address>
+              <p>Av. Circunvalación Vía a San Mateo</p>
+              <p>
+                Correo electrónico:{" "}
+                <a className="login-bottom-email" href="mailto:incidencias.diit@uleam.edu.ec">
+                  incidencias.diit@uleam.edu.ec
+                </a>
+              </p>
+            </address>
+            <nav className="login-bottom-links" aria-label="Información adicional">
+              <button type="button" onClick={() => setOpened("about")}>
+                <Info aria-hidden="true" /> Acerca de
+              </button>
+              <button type="button" onClick={() => setOpened("terms")}>
+                <ShieldCheck aria-hidden="true" /> Términos y condiciones
+              </button>
+            </nav>
           </section>
         </div>
 

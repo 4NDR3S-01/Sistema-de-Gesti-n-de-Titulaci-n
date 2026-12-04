@@ -9,7 +9,6 @@ import {
   BellOff,
   ChevronDown,
   ChevronRight,
-  FilePen,
   KeyRound,
   LoaderCircle,
   LogOut,
@@ -62,15 +61,22 @@ const segmentLabels: Record<string, string> = {
   panel: "Inicio",
   perfil: "Mis datos",
   cuenta: "Mi cuenta",
+  ayuda: "Ayuda",
   "registro-pat-2": "Registro de tema PAT 2",
+  "mi-defensa": "Mi defensa",
   estudiantes: "Estudiantes",
   nuevo: "Nuevo",
   editar: "Editar",
   "aprobacion-pat-2": "Aprobación de PAT 2",
   tribunales: "Tribunales de defensa",
+  calendario: "Calendario",
+  disponibilidad: "Disponibilidad docente",
+  docentes: "Docentes",
+  "opciones-titulacion": "Opciones de titulación",
   admin: "Administración",
   usuarios: "Usuarios",
   carreras: "Carreras y facultades",
+  correo: "Correo y notificaciones",
 };
 
 export function Breadcrumbs() {
@@ -248,19 +254,14 @@ export function UserMenu({
             </span>
           </div>
           <div className="menu-group">
-            <MenuLink href="/cuenta" icon={<KeyRound aria-hidden="true" />} onClick={close} autoFocus>
-              Mi cuenta y contraseña
-            </MenuLink>
             {role === "STUDENT" && (
-              <>
-                <MenuLink href="/perfil" icon={<UserPen aria-hidden="true" />} onClick={close}>
-                  Mis datos personales
-                </MenuLink>
-                <MenuLink href="/registro-pat-2" icon={<FilePen aria-hidden="true" />} onClick={close}>
-                  Mi registro PAT 2
-                </MenuLink>
-              </>
+              <MenuLink href="/perfil" icon={<UserPen aria-hidden="true" />} onClick={close} autoFocus>
+                Mis datos personales
+              </MenuLink>
             )}
+            <MenuLink href="/cuenta" icon={<KeyRound aria-hidden="true" />} onClick={close} autoFocus={role !== "STUDENT"}>
+              Cambiar contraseña
+            </MenuLink>
           </div>
           <div className="menu-group">
             <button className="menu-item is-danger" type="button" role="menuitem" onClick={handleSignOut} disabled={signingOut}>

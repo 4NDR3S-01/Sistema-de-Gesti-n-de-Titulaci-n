@@ -9,7 +9,11 @@ import {
   Building2,
   ClipboardCheck,
   FilePen,
+  CalendarSearch,
   Gavel,
+  GraduationCap,
+  UserRound,
+  Mail,
   House,
   LogOut,
   Menu,
@@ -21,6 +25,8 @@ import {
   UsersRound,
   X,
   type LucideIcon,
+  CalendarCheck,
+  LifeBuoy,
 } from "lucide-react";
 import { Breadcrumbs, NotificationsMenu, UserMenu } from "@/components/header-menus";
 import type { AppRole } from "@/lib/auth-roles";
@@ -28,6 +34,8 @@ import type { AppNotification } from "@/lib/data/notifications";
 
 type NavLink = { href: string; label: string; icon: LucideIcon; count?: number };
 type NavSection = { title: string; links: NavLink[] };
+
+const HELP: NavSection = { title: "Soporte", links: [{ href: "/ayuda", label: "Ayuda", icon: LifeBuoy }] };
 
 function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
   const sections: NavSection[] = [
@@ -40,46 +48,43 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
       links: [
         { href: "/perfil", label: "Mis datos", icon: UserPen },
         { href: "/registro-pat-2", label: "Registro de tema PAT 2", icon: FilePen },
+        { href: "/mi-defensa", label: "Mi defensa", icon: CalendarCheck },
       ],
     });
+    sections.push(HELP);
     return sections;
   }
 
-  sections.push(
-    {
-      title: "Estudiantes",
-      links: [
-        { href: "/estudiantes", label: "Listado de estudiantes", icon: UsersRound },
-        { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus },
-      ],
-    },
-    {
-      title: "Secretaría",
-      links: [
-        {
-          href: "/aprobacion-pat-2",
-          label: "Aprobación de PAT 2",
-          icon: ClipboardCheck,
-          count: pendingReviews,
-        },
-        { href: "/tribunales", label: "Tribunales de defensa", icon: Gavel },
-      ],
-    },
-  );
+  sections.push({
+    title: "Secretaría",
+    links: [
+      { href: "/aprobacion-pat-2", label: "Aprobación de PAT 2", icon: ClipboardCheck, count: pendingReviews },
+      { href: "/tribunales", label: "Tribunales de defensa", icon: Gavel },
+      { href: "/tribunales/disponibilidad", label: "Disponibilidad docente", icon: CalendarSearch },
+      { href: "/estudiantes", label: "Estudiantes", icon: UsersRound },
+    ],
+  });
 
   if (role === "ADMIN") {
     sections.push({
       title: "Administración",
       links: [
+        { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus },
+        { href: "/docentes", label: "Docentes", icon: UserRound },
+        { href: "/opciones-titulacion", label: "Opciones de titulación", icon: GraduationCap },
         { href: "/admin/usuarios", label: "Usuarios", icon: Users },
         { href: "/admin/carreras", label: "Carreras y facultades", icon: Building2 },
+        { href: "/admin/correo", label: "Correo y notificaciones", icon: Mail },
       ],
     });
   }
+  sections.push(HELP);
   return sections;
 }
 
 function isActive(pathname: string, href: string) {
+  // «Disponibilidad docente» tiene su propia entrada en el menú.
+  if (href === "/tribunales" && pathname.startsWith("/tribunales/disponibilidad")) return false;
   if (href === "/estudiantes") {
     return pathname === href || /^\/estudiantes\/\d+/.test(pathname);
   }

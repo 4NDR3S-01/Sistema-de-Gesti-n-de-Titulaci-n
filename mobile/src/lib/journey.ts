@@ -1,14 +1,17 @@
 import type { StepState } from "@/components/pat";
 import { longDate, statusLabel, todayIso } from "@/lib/format";
-import type { Student, StudentPat } from "@/lib/types";
+import type { Profile, Student, StudentPat } from "@/lib/types";
 
-export type NextStep = { text: string; action: string; route: "/cuenta/perfil" | "/(student)/registro" | "/pat/crear" };
+export type NextStep = { text: string; action: string; route: "/cuenta/perfil" | "/(student)/registro" | "/(student)/defensa" | "/pat/crear" };
 
 /** Etapas del proceso y siguiente acción del estudiante (mismas reglas que la web). */
-export function studentJourney(student: Student | null, pat: StudentPat | null) {
-  const profileComplete = Boolean(
-    student?.cedula && student.sex && student.personal_email && student.address && student.phone,
-  );
+export function studentJourney(student: Student | null, pat: StudentPat | null, profile?: Profile | null) {
+  // Las mismas 6 secciones que «Mis datos» (las envía el servidor en /api/v1/me).
+  const sections = profile?.sections ?? [];
+  const missing = sections.filter((section) => !section.done).length;
+  const profileComplete = profile
+    ? profile.complete
+    : Boolean(student?.cedula && student.sex && student.personal_email && student.address && student.phone);
   const r = pat?.registration ?? null;
   const full = r && pat && "members" in pat ? pat : null;
   const invited = full?.membership.status === "INVITED";
@@ -21,7 +24,7 @@ export function studentJourney(student: Student | null, pat: StudentPat | null) 
   const done = full ? full.requirements.filter((item) => item.done).length : 0;
 
   const steps: { title: string; detail: string; state: StepState }[] = [
-    { title: "Datos personales", detail: profileComplete ? "Completos" : "Faltan datos en tu ficha", state: profileComplete ? "done" : "current" },
+    { title: "Datos personales", detail: profileComplete ? "Completos" : missing ? `Faltan ${missing} de ${sections.length} secciones` : "Faltan datos en tu ficha", state: profileComplete ? "done" : "current" },
     {
       title: "Propuesta",
       detail: invited ? "Tienes una invitación" : !r ? "Opción, tema y propuesta" : r.participation_type === "GRUPAL" ? (teamReady ? "En pareja, equipo listo" : "Esperando a tu compañero/a") : "Individual",
@@ -46,7 +49,9 @@ export function studentJourney(student: Student | null, pat: StudentPat | null) 
 
   let next: NextStep;
   if (!student) next = { text: "Pide a secretaría que registre tus datos de estudiante.", action: "Ver mi cuenta", route: "/cuenta/perfil" };
-  else if (!profileComplete) next = { text: "Primero completa tu cédula y tus datos de contacto: aparecen en el formato oficial.", action: "Completar mis datos", route: "/cuenta/perfil" };
+  else if (!profileComplete) next = { text: missing
+        ? `Antes de registrar tu tema, completa tus datos (faltan ${missing} de ${sections.length} secciones): aparecen en el formato oficial.`
+        : "Antes de registrar tu tema, completa tus datos: aparecen en el formato oficial.", action: "Completar mis datos", route: "/cuenta/perfil" };
   else if (invited) next = { text: "Un compañero/a te invitó a su trabajo en pareja. Revisa la propuesta y responde.", action: "Ver invitación", route: "/(student)/registro" };
   else if (!r) next = { text: "Registra tu propuesta: opción de aprobación, tema y propuesta del formato V3.", action: "Registrar mi tema", route: "/pat/crear" };
   else if (r.status === "RETURNED") next = { text: "Secretaría devolvió el registro con observaciones. Corrígelo y reenvíalo.", action: "Corregir registro", route: "/(student)/registro" };
@@ -61,8 +66,8 @@ export function studentJourney(student: Student | null, pat: StudentPat | null) 
   else if (!tribunal) next = { text: "¡Tu tema fue aprobado! Secretaría asignará tu tribunal de defensa.", action: "Ver mi registro", route: "/(student)/registro" };
   else next = {
     text: defended ? "Tu defensa ya se realizó. ¡Felicitaciones por completar el proceso!" : `Tu defensa es el ${longDate(tribunal.defense_date)} a las ${tribunal.defense_time}.`,
-    action: "Ver convocatoria",
-    route: "/(student)/registro",
+    action: "Ver mi defensa",
+    route: "/(student)/defensa",
   };
 
   return { steps, next };

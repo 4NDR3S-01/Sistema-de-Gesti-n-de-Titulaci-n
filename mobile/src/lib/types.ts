@@ -29,7 +29,21 @@ export type Student = {
   enrollment_year: number | null;
   career: string;
   faculty: string;
+  /** Datos del formato que el estudiante llena en «Mis datos». */
+  personal_data?: Record<string, unknown>;
+  parallel?: string | null;
+  academic_period?: string | null;
 };
+
+export type ProfileSection = {
+  key: string;
+  label: string;
+  done: boolean;
+  ownedBy: "student" | "secretaria";
+};
+
+/** Avance de «Mis datos»: el registro PAT exige tenerlo completo. */
+export type Profile = { sections: ProfileSection[]; complete: boolean };
 
 export type AppNotification = {
   id: string;
@@ -39,7 +53,7 @@ export type AppNotification = {
   tone: "info" | "warning" | "danger" | "success";
 };
 
-export type Me = { user: User; student: Student | null; notifications: AppNotification[] };
+export type Me = { user: User; student: Student | null; profile?: Profile | null; notifications: AppNotification[] };
 
 export type ExtraData = Partial<{
   level: string;
@@ -81,6 +95,8 @@ export type Registration = {
   members_label: string;
   member_count: number;
   has_tribunal: boolean;
+  /** Secretaría está armando su tribunal (borrador). */
+  has_draft?: boolean;
   has_scan: boolean;
 };
 
@@ -90,21 +106,29 @@ export type Member = {
   student_id: number;
   role: "LEADER" | "MEMBER";
   status: "INVITED" | "ACCEPTED" | "DECLINED";
-  extra_data: ExtraData;
-  signature: string | null;
-  signature_method: "DRAW" | "PHOTO" | null;
+  /** Del compañero/a no llegan sus datos, su firma ni su cédula: solo el estado. */
+  extra_data?: ExtraData;
+  signature?: string | null;
+  signature_method?: "DRAW" | "PHOTO" | null;
   signed_at: string | null;
+  invited_at?: string;
+  responded_at?: string | null;
   name: string;
   lastname: string;
   email: string;
-  cedula: string | null;
-  sex: string | null;
-  personal_email: string | null;
-  phone: string | null;
-  landline: string | null;
-  semester: number | null;
+  cedula?: string | null;
+  sex?: string | null;
+  personal_email?: string | null;
+  phone?: string | null;
+  landline?: string | null;
+  semester?: number | null;
   career: string;
   faculty: string;
+  /** Estado visible del compañero/a. */
+  signed?: boolean;
+  data_complete?: boolean;
+  /** Subió su propio formato escaneado. */
+  scanned?: boolean;
 };
 
 export type PatEvent = {
@@ -155,12 +179,25 @@ export type PatDetail = {
   registration: Registration;
   members: Member[];
   scan: ScanMeta | null;
+  /** Un escaneado por integrante. */
+  scans?: (ScanMeta & { student_id: number })[];
   events: PatEvent[];
   requirements: Requirement[];
+  /** Ayudas para revisar (solo secretaría; versiones anteriores del servidor no lo envían). */
+  insights?: ReviewInsights;
+};
+
+export type ReviewInsights = {
+  checklist: { key: string; label: string; state: "ok" | "warning" | "error"; detail?: string }[];
+  resubmission: { returnedAt: string; observations: string | null; changes: string[] } | null;
+  similar: { id: number; title: string; statusLabel: string; members: string }[];
+  nextPendingId: number | null;
 };
 
 export type Catalog = {
   approvalOptions: string[];
+  /** Docentes del catálogo (versiones anteriores del servidor no lo envían). */
+  teachers?: { name: string; title: string | null }[];
   modalities: string[];
   articulations: { value: string; label: string }[];
   researchLines: string[];
@@ -172,6 +209,7 @@ export type Catalog = {
   provinces: string[];
 };
 
+/** Tema aprobado sin convocatoria publicada (con su borrador, si secretaría ya empezó a armarlo). */
 export type Candidate = {
   registration_id: number;
   student_name: string;
@@ -179,6 +217,14 @@ export type Candidate = {
   career: string;
   title: string;
   requested_tutor: string | null;
+  draft_id?: number | null;
+  defense_date?: string | null;
+  defense_time?: string | null;
+  place?: string | null;
+  tutor?: string | null;
+  president?: string | null;
+  member_one?: string | null;
+  member_two?: string | null;
 };
 
 export type StaffSummary = {
@@ -187,4 +233,29 @@ export type StaffSummary = {
   pending: Registration[];
   upcoming: Tribunal[];
   activity: (PatEvent & { title: string })[];
+};
+
+/** «Mi defensa» (GET /api/v1/defense). */
+export type StudentDefense = {
+  stage: "NO_PROFILE" | "NO_REGISTRATION" | "IN_PROGRESS" | "WAITING_TRIBUNAL" | "SCHEDULED" | "DONE";
+  registration: {
+    id: number;
+    title: string;
+    status: string;
+    option: string;
+    modality: string | null;
+    career: string;
+    partner: string | null;
+  } | null;
+  defense: {
+    date: string;
+    time: string;
+    endTime: string;
+    startsAt: string;
+    place: string;
+    people: { role: string; duty: string; name: string; title: string | null }[];
+    change: { before: { date: string; time: string; place: string }; changedAt: string } | null;
+    links: { download: string; subscribe: string | null; google: string; outlook: string; maps: string };
+  } | null;
+  journey: { key: string; label: string; at: string | null; past: boolean }[];
 };
