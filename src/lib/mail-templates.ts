@@ -253,6 +253,29 @@ export const mailTemplates = {
       action: registro(base),
     }),
 
+  passwordReset: ({ name, url, minutes }: { name: string; url: string; minutes: number }) =>
+    compose("Restablece tu contraseña", {
+      tag: { label: "Contraseña", tone: "info" },
+      heading: `Hola, ${name}`,
+      lines: [
+        "Pediste restablecer tu contraseña del sistema de titulación. Toca el botón para elegir una nueva.",
+        `El enlace sirve una sola vez y vence en ${minutes} minutos.`,
+        "Si no lo pediste, ignora este correo: tu contraseña no cambia.",
+      ],
+      action: { label: "Elegir nueva contraseña", href: url },
+    }),
+
+  passwordChanged: ({ base, name }: Base & { name: string }) =>
+    compose("Tu contraseña cambió", {
+      tag: { label: "Contraseña", tone: "warning" },
+      heading: `Hola, ${name}`,
+      lines: [
+        "Tu contraseña del sistema de titulación se cambió con el enlace del correo, y se cerraron tus sesiones abiertas.",
+        "Si no fuiste tú, comunícate de inmediato con secretaría académica de tu facultad.",
+      ],
+      action: { label: "Iniciar sesión", href: base },
+    }),
+
   test: ({ base, sender }: Base & { sender: string }) =>
     compose("Correo de prueba del sistema de titulación", {
       tag: { label: "Prueba", tone: "info" },

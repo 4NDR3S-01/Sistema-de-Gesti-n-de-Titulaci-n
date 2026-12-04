@@ -76,3 +76,8 @@ export async function clearSuccessfulLogin(accountKey: string): Promise<void> {
     [accountKey, MAX_BY_ACCOUNT],
   );
 }
+
+/** Quien recuperó su contraseña por correo demostró ser el dueño: se levanta el bloqueo de su cuenta. */
+export async function clearAccountLock(accountKey: string): Promise<void> {
+  await query("DELETE FROM login_attempts WHERE attempt_key = $1", [accountKey]);
+}

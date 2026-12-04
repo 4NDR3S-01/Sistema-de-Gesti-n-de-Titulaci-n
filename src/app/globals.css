@@ -7474,3 +7474,245 @@ select {
     flex: 1 1 100%;
   }
 }
+
+/* Por asignar: lista compacta (muchos temas sin estirar la página) */
+.board-toolbar .toolbar-select select {
+  height: 40px;
+  padding: 0 32px 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background-color: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.segmented-count {
+  margin-left: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-3, var(--ink-2));
+  font-size: 12px;
+}
+
+.segmented button[aria-selected="true"] .segmented-count {
+  background: var(--uleam-50);
+  color: var(--uleam);
+}
+
+.segmented button.is-alert .segmented-count {
+  background: var(--danger-50);
+  color: var(--danger);
+}
+
+.pending-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  list-style: none;
+}
+
+.pending-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px auto;
+  gap: 8px 20px;
+  align-items: center;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.pending-row:first-child {
+  border-top: 0;
+}
+
+.pending-row.is-draft {
+  box-shadow: inset 3px 0 0 var(--uleam-100);
+}
+
+.pending-row.has-alert {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.pending-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pending-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.pending-row-name strong {
+  font-weight: 650;
+}
+
+.pending-row-title {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pending-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.pending-row-meta svg {
+  width: 13px;
+  height: 13px;
+  color: var(--uleam);
+}
+
+.pending-row-state {
+  display: grid;
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.pending-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.pending-row .pending-alert {
+  justify-self: start;
+}
+
+.pending-list + .pagination {
+  margin-top: 14px;
+}
+
+@media (max-width: 860px) {
+  .pending-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pending-row-state {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .pending-row-actions {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+  }
+
+  .pending-row-title {
+    white-space: normal;
+  }
+}
+
+/* Disponibilidad: la lista de docentes se desplaza dentro de su recuadro y no estira la página. */
+.availability-list {
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: min(760px, calc(100dvh - var(--header-h) - 40px));
+}
+
+.availability-list ul {
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.board-toolbar:has(.segmented) .toolbar-search {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+/* Recuperar contraseña: tarjeta sola, centrada, con el logo siempre visible. */
+.recover-page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: var(--canvas);
+}
+
+.recover-card {
+  max-width: 440px;
+}
+
+.recover-card .login-card-logo {
+  display: block;
+}
+
+.recover-card .login-card-heading h1 {
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.recover-form {
+  display: grid;
+  gap: 16px;
+}
+
+.recover-card .alert + .btn {
+  margin-top: 16px;
+}
+
+.recover-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 6px;
+}
+
+.recover-back svg,
+.recover-done > svg {
+  width: 16px;
+  height: 16px;
+}
+
+.recover-done {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.recover-done > svg {
+  width: 40px;
+  height: 40px;
+  color: var(--success, var(--uleam));
+}
+
+.recover-done p {
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+
+.recover-done .btn {
+  margin-top: 8px;
+}
+
+/* La lista del buscador flota (position: fixed por JS) y los textos largos no la estiran. */
+.search-select-list.is-floating {
+  z-index: 60;
+  overscroll-behavior: contain;
+}
+
+.search-select-option strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

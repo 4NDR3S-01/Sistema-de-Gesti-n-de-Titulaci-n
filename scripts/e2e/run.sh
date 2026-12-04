@@ -29,4 +29,5 @@ node "$E/paginas.mjs" "$PASS" 1
 node "$E/permisos.mjs" "$PASS"
 sh "$E/reiniciar-base.sh" "$ROOT" "$PASS" >/dev/null
 node "$E/caminos-alternativos.mjs" "$ROOT" "$PASS"
+node "$E/recuperar.mjs" "$OUTBOX"
 node "$E/correos.mjs" "$OUTBOX" "$PUSH_OUTBOX"
