@@ -126,7 +126,7 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
                 {r.status === "APPROVED" && !r.has_tribunal && (
                   <>
                     <Link className="btn btn-primary" href={`/tribunales?registro=${r.id}`}>
-                      <Gavel aria-hidden="true" /> Asignar tribunal
+                      <Gavel aria-hidden="true" /> {r.has_draft ? "Continuar el borrador del tribunal" : "Asignar tribunal"}
                     </Link>
                     <RevertApprovalForm action={revertApprovalAction.bind(null, r.id)} />
                   </>

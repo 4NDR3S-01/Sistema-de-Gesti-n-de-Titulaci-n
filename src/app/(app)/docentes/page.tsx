@@ -4,7 +4,6 @@ import { createTeacherAction, setTeacherActiveAction, updateTeacherAction } from
 import { ConfirmButton, SubmitButton } from "@/components/form-controls";
 import { FlashToast } from "@/components/toast";
 import { Badge, EmptyState, PageHeader, searchParam } from "@/components/ui";
-import { staffRoles } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
 import { listTeachers } from "@/lib/data/teachers";
 
@@ -25,7 +24,7 @@ const errorMessages: Record<string, string> = {
 
 export default async function TeachersPage(props: PageProps<"/docentes">) {
   // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
-  await requireUser(staffRoles);
+  await requireUser(["ADMIN"]);
   const params = await props.searchParams;
   const ok = searchParam(params.ok);
   const error = searchParam(params.error);
@@ -35,7 +34,7 @@ export default async function TeachersPage(props: PageProps<"/docentes">) {
   return (
     <>
       <PageHeader
-        eyebrow="Secretaría"
+        eyebrow="Administración"
         title="Docentes"
         description="Catálogo de docentes con su título académico. Se eligen de aquí al asignar tribunales y como tutor/a en el registro PAT, así no se escriben a mano."
       />

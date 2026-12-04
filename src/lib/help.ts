@@ -132,11 +132,23 @@ const secretary: HelpTopic[] = [
     items: [
       {
         q: "¿Cómo asigno un tribunal?",
-        a: "En «Tribunales de defensa» elige un tema aprobado y completa la fecha, la hora, el lugar, el presidente/a, los dos docentes evaluadores y el tutor/a. La defensa dura una hora. Los estudiantes reciben la convocatoria por correo, con el archivo para su calendario, y una notificación.",
+        a: "En «Tribunales de defensa», pestaña «Por asignar», toca «Asignar» en el tema. Elige al presidente/a, los dos evaluadores, el tutor/a y el lugar; la semana se pinta de verde donde todos están libres (o toca «Buscar el primer horario libre»). Toca una hora verde y «Publicar convocatoria». La defensa dura una hora, de lunes a viernes, entre 07:00 y 20:00.",
       },
       {
-        q: "¿Cómo cambio la fecha o el lugar?",
-        a: "Elimina la convocatoria y asígnala de nuevo con los datos correctos. Los estudiantes reciben el aviso y en «Mi defensa» ven que se reprogramó; si se suscribieron con Google u Outlook, su calendario se actualiza solo.",
+        q: "¿Qué es un borrador de tribunal?",
+        a: "Si aún no tienes a todos, toca «Guardar borrador»: aparta la hora para esos docentes y el lugar, pero el estudiante no lo ve ni recibe avisos. Complétalo después desde «Por asignar» o proponiendo docentes en «Disponibilidad docente», y publícalo cuando esté listo.",
+      },
+      {
+        q: "¿Por qué una hora sale ocupada?",
+        a: "Porque algún docente tiene clase u otra defensa (también en borrador), o el lugar ya tiene otra defensa a esa hora. Toca la celda y el sistema te dice exactamente quién y por qué.",
+      },
+      {
+        q: "¿Cómo veo cuándo está libre un docente?",
+        a: "En «Disponibilidad docente» busca su nombre: ves su semana con clases, defensas, borradores y horas libres, y cuántos tribunales integra. Toca una hora libre para proponerlo en el tribunal de un tema.",
+      },
+      {
+        q: "¿Cómo cambio la fecha, el lugar o un docente?",
+        a: "En «Calendario» toca la defensa y luego «Reprogramar». Elige la nueva hora en la semana y guarda: los estudiantes reciben el aviso por correo, en «Mi defensa» ven que se reprogramó y su calendario se actualiza. «Anular» solo si la defensa ya no va.",
       },
     ],
   },
@@ -155,7 +167,7 @@ const people: HelpTopic = {
     },
     {
       q: "¿Para qué sirven los docentes?",
-      a: "Los docentes no inician sesión: se eligen como tutores y como integrantes de los tribunales.",
+      a: "Los docentes no inician sesión: se eligen como tutores y como integrantes de los tribunales. Administración los agrega en «Docentes» con su horario de clases; secretaría ve su disponibilidad en «Tribunales de defensa»."
     },
   ],
 };

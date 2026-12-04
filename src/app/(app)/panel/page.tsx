@@ -434,7 +434,7 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
     { label: "Temas aprobados", value: counts.APPROVED, href: "/aprobacion-pat-2?estado=APPROVED" },
     metrics
       ? { label: "Estudiantes", value: metrics.students, href: "/estudiantes" }
-      : { label: "Defensas programadas", value: upcoming.length, href: "/tribunales" },
+      : { label: "Defensas programadas", value: upcoming.length, href: "/tribunales/calendario" },
   ];
   const modules = [
     { title: "Usuarios", description: "Cuentas del personal, roles y accesos.", href: "/admin/usuarios", icon: Users },
@@ -461,7 +461,7 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
               ? { href: "/tribunales", label: "Asignar tribunales", icon: Gavel }
               : isAdmin
                 ? { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus }
-                : { href: "/tribunales", label: "Ver tribunales", icon: Gavel }
+                : { href: "/tribunales/calendario", label: "Ver calendario de defensas", icon: Gavel }
         }
       />
 
@@ -543,8 +543,8 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
           <section className="panel-card" aria-labelledby="upcoming-title">
             <header className="panel-card-head">
               <h2 id="upcoming-title">Próximas defensas</h2>
-              <Link className="btn btn-ghost btn-sm" href="/tribunales">
-                Tribunales
+              <Link className="btn btn-ghost btn-sm" href="/tribunales/calendario">
+                Calendario
               </Link>
             </header>
             {upcoming.length === 0 ? (

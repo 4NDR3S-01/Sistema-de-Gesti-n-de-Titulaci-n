@@ -5,6 +5,7 @@ import { pgErrorCode } from "@/lib/db";
 import { listTeachers } from "@/lib/data/teachers";
 import {
   deleteTribunal,
+  listApprovedWithoutTribunal,
   registrationOfTribunal,
   getTribunalState,
   listClassBlocks,
@@ -18,6 +19,7 @@ import { notify } from "@/lib/notify";
 import { ecuadorNow, firstFreeSlot, hourLabel, slotProblems, type Busy } from "@/lib/schedule-rules";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
 import { findTeacher } from "@/lib/teacher-rules";
+import type { Board } from "@/lib/tribunal-board";
 import { tribunalDraftSchema, tribunalRescheduleSchema, tribunalSchema } from "@/lib/validation";
 
 const isStaff = (user: CurrentUser) => (staffRoles as readonly string[]).includes(user.role);
@@ -162,4 +164,42 @@ export async function firstFree(
     now,
   );
   return success(slot ? { date: slot.date, time: hourLabel(slot.hour) } : null);
+}
+
+/** Todo lo que necesitan las pantallas de Tribunales de la web. */
+export async function getTribunalBoard(): Promise<Board> {
+  const [candidates, classes, defenses, teachers] = await Promise.all([
+    listApprovedWithoutTribunal(),
+    listClassBlocks(),
+    listDefenseBlocks(),
+    listTeachers({ onlyActive: true }),
+  ]);
+  const places = [...new Set(defenses.map((defense) => defense.place).filter((place): place is string => Boolean(place)))].sort((a, b) =>
+    a.localeCompare(b, "es"),
+  );
+  return {
+    candidates: candidates.map((row) => ({
+      registrationId: row.registration_id,
+      student: row.student_name ?? "",
+      career: row.career,
+      title: row.title,
+      requestedTutor: row.requested_tutor,
+      approvedAt: row.approved_at,
+      draftId: row.draft_id,
+      draft: {
+        defenseDate: row.defense_date ?? "",
+        defenseTime: row.defense_time ?? "",
+        place: row.place ?? "",
+        tutor: row.tutor ?? "",
+        president: row.president ?? "",
+        memberOne: row.member_one ?? "",
+        memberTwo: row.member_two ?? "",
+      },
+    })),
+    defenses,
+    classes,
+    teachers: teachers.map((teacher) => ({ name: teacher.name, title: teacher.title })),
+    places,
+    now: ecuadorNow(),
+  };
 }
