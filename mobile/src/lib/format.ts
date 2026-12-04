@@ -84,6 +84,7 @@ export const eventLabels: Record<string, string> = {
   SUBMITTED: "envió el registro a revisión",
   RETURNED: "devolvió el registro con observaciones",
   APPROVED: "aprobó el tema",
+  APPROVAL_REVERTED: "revirtió la aprobación del tema",
   TRIBUNAL_ASSIGNED: "asignó el tribunal de defensa",
   TRIBUNAL_REMOVED: "eliminó la convocatoria",
 };

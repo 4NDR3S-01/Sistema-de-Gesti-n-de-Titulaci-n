@@ -607,5 +607,14 @@ export const teacherSchema = z.object({
   ),
 });
 
+/** Motivo para deshacer una aprobación hecha por error. */
+export const revertApprovalSchema = z.object({
+  reason: z
+    .string({ required_error: "Escribe el motivo." })
+    .trim()
+    .min(10, "Explica el motivo en al menos 10 caracteres.")
+    .max(1000, "El motivo es demasiado largo."),
+});
+
 /** Contraseña temporal que secretaría o administración da a un estudiante. */
 export const passwordResetSchema = z.object({ password: passwordField });

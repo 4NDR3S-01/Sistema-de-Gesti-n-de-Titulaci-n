@@ -111,7 +111,15 @@ const secretary: HelpTopic[] = [
     items: [
       {
         q: "¿Cómo reviso un registro?",
-        a: "En «Aprobación de PAT 2», pestaña «Por revisar», abre el registro, revisa la propuesta, los datos y las firmas, y elige «Aprobar» o «Devolver». Al devolver, escribe observaciones claras: el estudiante las ve y recibe un aviso.",
+        a: "En «Aprobación de PAT 2», pestaña «Por revisar», abre el registro. Arriba de tu decisión, el sistema ya comprobó las palabras de la propuesta, el tutor/a, los datos y las firmas, y avisa si hay un tema parecido. Elige «Aprobar» o «Devolver». Al devolver, escribe observaciones claras (puedes tocar las frecuentes para agregarlas): el estudiante las ve y recibe un aviso.",
+      },
+      {
+        q: "¿Cómo sé qué corrigieron en un registro reenviado?",
+        a: "Si lo devolviste antes, el registro muestra arriba tus observaciones de entonces y qué cambiaron los estudiantes desde la devolución.",
+      },
+      {
+        q: "Aprobé un tema por error, ¿puedo deshacerlo?",
+        a: "Sí, mientras no tenga tribunal: en el registro, toca «¿Lo aprobaste por error?», escribe el motivo y «Revertir aprobación». Vuelve a «Por revisar» y los estudiantes reciben el motivo. Si ya tiene tribunal, primero anula su convocatoria.",
       },
       {
         q: "¿Puedo ver el formato oficial?",

@@ -237,11 +237,16 @@ export async function getPatDetailForStudent(
 export async function listRegistrations(filters: {
   status?: string;
   search?: string;
+  careerId?: number;
   page?: number;
 }): Promise<{ rows: PatRegistration[]; total: number }> {
   // Los borradores son privados de los estudiantes hasta que los envían.
   const conditions: string[] = ["r.status <> 'DRAFT'"];
   const params: unknown[] = [];
+  if (filters.careerId) {
+    params.push(filters.careerId);
+    conditions.push(`s.career_id = $${params.length}`);
+  }
   if (filters.status && ["PENDING", "RETURNED", "APPROVED"].includes(filters.status)) {
     params.push(filters.status);
     conditions.push(`r.status = $${params.length}`);
@@ -261,7 +266,7 @@ export async function listRegistrations(filters: {
   const page = Math.max(1, filters.page ?? 1);
 
   const [{ total }] = await query<{ total: number }>(
-    `SELECT COUNT(*)::int AS total FROM pat_registrations r ${where}`,
+    `SELECT COUNT(*)::int AS total FROM pat_registrations r JOIN students s ON s.id = r.student_id ${where}`,
     params,
   );
   const rows = await query<PatRegistration>(
@@ -839,4 +844,60 @@ export async function addEvent(
     "INSERT INTO pat_events (registration_id, actor_id, type, detail) VALUES ($1, $2, $3, $4)",
     [registrationId, actorId, type, detail ?? null],
   );
+}
+
+/** Títulos de los demás registros enviados (para avisar temas parecidos). */
+export async function listOtherTitles(excludeId: number) {
+  return query<{ id: number; title: string; status: PatStatus; members_label: string }>(
+    `SELECT r.id, r.title, r.status,
+            (SELECT string_agg(u.name || ' ' || u.lastname, ' y ' ORDER BY m.role, u.lastname)
+             FROM pat_members m JOIN students ms ON ms.id = m.student_id JOIN users u ON u.id = ms.user_id
+             WHERE m.registration_id = r.id AND m.status = 'ACCEPTED') AS members_label
+     FROM pat_registrations r
+     WHERE r.id <> $1 AND r.status <> 'DRAFT' AND COALESCE(r.title, '') <> ''`,
+    [excludeId],
+  );
+}
+
+/** El registro pendiente más antiguo, sin contar el actual (para «revisar el siguiente»). */
+export async function nextPendingId(excludeId: number): Promise<number | null> {
+  const [row] = await query<{ id: number }>(
+    "SELECT id FROM pat_registrations WHERE status = 'PENDING' AND id <> $1 ORDER BY submitted_at ASC NULLS LAST, id LIMIT 1",
+    [excludeId],
+  );
+  return row?.id ?? null;
+}
+
+/**
+ * Deshace una aprobación hecha por error: vuelve a «En revisión», quita el proyecto creado al
+ * aprobar y deja el motivo en el historial. No se puede si ya tiene tribunal.
+ */
+export async function revertApproval(
+  registrationId: number,
+  actorId: number,
+  reason: string,
+): Promise<"ok" | "not_approved" | "has_tribunal"> {
+  return withTransaction(async (client) => {
+    const current = await client.query<{ status: PatStatus; title: string; has_tribunal: boolean }>(
+      `SELECT status, title, EXISTS (SELECT 1 FROM tribunals t WHERE t.registration_id = r.id) AS has_tribunal
+       FROM pat_registrations r WHERE id = $1 FOR UPDATE`,
+      [registrationId],
+    );
+    const row = current.rows[0];
+    if (!row || row.status !== "APPROVED") return "not_approved";
+    if (row.has_tribunal) return "has_tribunal";
+    await client.query(
+      `UPDATE pat_registrations
+       SET status = 'PENDING', observations = NULL, reviewed_by = NULL, reviewed_at = NULL, project_id = NULL
+       WHERE id = $1`,
+      [registrationId],
+    );
+    await client.query(
+      `DELETE FROM projects_theses WHERE title = $1 AND student_id IN (
+         SELECT student_id FROM pat_members WHERE registration_id = $2 AND status = 'ACCEPTED')`,
+      [row.title.slice(0, 255), registrationId],
+    );
+    await logEvent(client, registrationId, actorId, "APPROVAL_REVERTED", reason);
+    return "ok";
+  });
 }

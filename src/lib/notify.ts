@@ -102,6 +102,14 @@ export const notify = {
       ]);
     }),
 
+  approvalReverted: (registrationId: number, reason: string) =>
+    safely(async () => {
+      const r = await registration(registrationId);
+      if (!r) return;
+      const accepted = r.people.filter((person) => person.status === "ACCEPTED");
+      await deliver(accepted, mailTemplates.approvalReverted({ base: appUrl(), title: r.title, reason }));
+    }),
+
   reviewed: (registrationId: number, decision: "APPROVED" | "RETURNED", observations: string | null | undefined) =>
     safely(async () => {
       const r = await registration(registrationId);

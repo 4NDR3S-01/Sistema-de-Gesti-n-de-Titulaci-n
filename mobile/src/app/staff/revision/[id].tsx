@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { ChevronDown, ChevronUp, CircleCheck, Eye, Gavel, Undo2 } from "lucide-react-native";
+import { ArrowRight, ChevronDown, ChevronUp, CircleAlert, CircleCheck, CircleX, Copy, Eye, Gavel, History, Plus, Undo2 } from "lucide-react-native";
 import { Members, Timeline } from "@/components/pat";
 import { ProposalSummary } from "@/components/proposal-summary";
 import { Badge, Banner, Button, Card, CardHeader, Choice, EmptyState, Field, Input, KeyValue, Loading, Screen, T } from "@/components/ui";
@@ -12,7 +12,46 @@ import { useAuth } from "@/lib/auth";
 import { openPdf } from "@/lib/documents";
 import { ageFrom, dateTime, statusLabel, statusTone, dayMonthYear } from "@/lib/format";
 import { colors } from "@/lib/theme";
-import type { Member, PatDetail } from "@/lib/types";
+import type { Member, PatDetail, ReviewInsights } from "@/lib/types";
+
+const HISTORY_SHOWN = 8;
+
+/** Las mismas observaciones frecuentes de la web. */
+const QUICK_OBSERVATIONS = [
+  "El título debe ser una oración enunciativa, clara y sin abreviaturas.",
+  "La propuesta no alcanza las 800 palabras sugeridas: amplía el problema, los objetivos y la justificación.",
+  "Revisa la ortografía y la redacción de la propuesta.",
+  "La modalidad elegida no corresponde con la propuesta: revísala.",
+  "Sugiere un tutor/a del catálogo de docentes de tu carrera.",
+  "Completa tus datos informativos antes de volver a enviar.",
+];
+
+const checkStyle = {
+  ok: { icon: CircleCheck, color: colors.success },
+  warning: { icon: CircleAlert, color: colors.ochre700 },
+  error: { icon: CircleX, color: colors.danger },
+} as const;
+
+function Checklist({ items }: { items: ReviewInsights["checklist"] }) {
+  return (
+    <View style={{ gap: 8, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.canvas }}>
+      {items.map((item) => {
+        const { icon: Icon, color } = checkStyle[item.state];
+        return (
+          <View key={item.key} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+            <Icon color={color} size={18} style={{ marginTop: 1 }} />
+            <View style={{ flex: 1 }}>
+              <T variant="label" color={colors.ink}>
+                {item.label}
+              </T>
+              {item.detail ? <T variant="small">{item.detail}</T> : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 function MemberData({ member, signedByScan }: { member: Member; signedByScan: boolean }) {
   const [open, setOpen] = useState(false);
@@ -77,6 +116,10 @@ export default function Review() {
   const [fieldError, setFieldError] = useState<string>();
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string }>();
   const [busy, setBusy] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState<string>();
+  const [reverting, setReverting] = useState(false);
+  const [allHistory, setAllHistory] = useState(false);
 
   if (error && !data) return <EmptyState icon={Eye} title="No se pudo abrir el registro">{error.message}</EmptyState>;
   if (!data) return <Loading />;
@@ -84,18 +127,50 @@ export default function Review() {
   const scans = data.scans ?? [];
   const scanOf = (studentId: number) => scans.find((item) => item.student_id === studentId);
   const accepted = members.filter((m) => m.status === "ACCEPTED");
+  const insights = data.insights;
 
-  async function decide() {
+  function addObservation(value: string) {
+    if (observations.includes(value)) return;
+    setObservations(observations.trimEnd() ? `${observations.trimEnd()}\n${value}` : value);
+  }
+
+  async function revert() {
+    setBusy("revert");
+    setReasonError(undefined);
+    setMessage(undefined);
+    try {
+      await api.post(`/api/v1/registrations/${r.id}/revert`, { reason });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setMessage({ tone: "success", text: "Aprobación revertida: vuelve a revisión y se avisó a los estudiantes." });
+      setReason("");
+      setReverting(false);
+      await Promise.all([reload(), refreshMe()]);
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        setReasonError(caught.fields.reason?.[0]);
+        if (!caught.fields.reason) setMessage({ tone: "danger", text: caught.message });
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function decide(thenNext = false) {
     if (!decision) {
       setFieldError("Elige aprobar o devolver.");
       return;
     }
-    setBusy("decide");
+    setBusy(thenNext ? "next" : "decide");
     setFieldError(undefined);
     setMessage(undefined);
     try {
       await api.post(`/api/v1/registrations/${r.id}/review`, { decision, observations });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (thenNext && insights?.nextPendingId) {
+        void refreshMe();
+        router.replace(`/staff/revision/${insights.nextPendingId}`);
+        return;
+      }
       setMessage({ tone: "success", text: decision === "APPROVED" ? "Tema aprobado. Ya puedes asignar el tribunal." : "Registro devuelto. Los estudiantes verán tus observaciones." });
       setDecision("");
       setObservations("");
@@ -138,22 +213,98 @@ export default function Review() {
 
       {message ? <Banner tone={message.tone}>{message.text}</Banner> : null}
 
+      {insights?.resubmission ? (
+        <Card style={{ gap: 8, borderLeftWidth: 4, borderLeftColor: colors.uleam }}>
+          <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+            <History color={colors.uleam} size={20} />
+            <T variant="heading" style={{ flex: 1, fontSize: 15 }}>
+              Reenviado después de una devolución
+            </T>
+          </View>
+          <T variant="small">Lo devolviste el {dateTime(insights.resubmission.returnedAt)} con estas observaciones:</T>
+          {insights.resubmission.observations ? (
+            <View style={{ backgroundColor: colors.danger50, borderRadius: 8, padding: 10 }}>
+              <T variant="small" color={colors.ink}>
+                {insights.resubmission.observations}
+              </T>
+            </View>
+          ) : null}
+          <T variant="small" color={colors.ink2}>
+            <T variant="label" color={colors.ink}>
+              Qué cambió:{" "}
+            </T>
+            {insights.resubmission.changes.length ? insights.resubmission.changes.join("; ") : "no hicieron cambios, solo lo volvieron a enviar."}
+          </T>
+        </Card>
+      ) : null}
+
       {r.status === "PENDING" ? (
         <Card style={{ gap: 12 }}>
           <T variant="heading">Tu decisión</T>
-          <Choice type="radio" tone="success" selected={decision === "APPROVED"} onPress={() => setDecision("APPROVED")} title="Aprobar tema" subtitle="Se crea el proyecto de titulación y pasa a tribunales." />
+          {insights ? <Checklist items={insights.checklist} /> : null}
+          {insights?.similar.length ? (
+            <View style={{ gap: 6, padding: 12, borderRadius: 10, backgroundColor: colors.ochre50 }}>
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                <Copy color={colors.ochre700} size={16} />
+                <T variant="label" color={colors.ink}>
+                  {insights.similar.length === 1 ? "Hay un tema parecido" : `Hay ${insights.similar.length} temas parecidos`}
+                </T>
+              </View>
+              {insights.similar.map((item) => (
+                <Pressable key={item.id} onPress={() => router.push(`/staff/revision/${item.id}`)} accessibilityRole="link">
+                  <T variant="small" color={colors.uleam} style={{ textDecorationLine: "underline" }}>
+                    {item.title}
+                  </T>
+                  <T variant="small">
+                    {item.members ? `${item.members}. ` : ""}
+                    {item.statusLabel}
+                  </T>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <Choice type="radio" tone="success" selected={decision === "APPROVED"} onPress={() => setDecision("APPROVED")} title="Aprobar tema" subtitle="Se crea el proyecto de titulación y queda en «Por asignar» de Tribunales." />
           <Choice type="radio" tone="danger" selected={decision === "RETURNED"} onPress={() => setDecision("RETURNED")} title="Devolver para corrección" subtitle="Los estudiantes podrán editar y reenviar." />
           <Field label="Observaciones" required={decision === "RETURNED"} hint={decision === "RETURNED" ? "Indica qué deben corregir." : "Opcional al aprobar."} error={fieldError}>
             <Input value={observations} onChangeText={setObservations} multiline maxLength={2000} style={{ minHeight: 110 }} />
           </Field>
+          {decision === "RETURNED" ? (
+            <View style={{ gap: 6 }}>
+              <T variant="small">Toca para agregar una observación frecuente:</T>
+              {QUICK_OBSERVATIONS.map((value) => (
+                <Pressable
+                  key={value}
+                  onPress={() => addObservation(value)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({
+                    flexDirection: "row",
+                    gap: 8,
+                    padding: 10,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: pressed ? colors.uleam : colors.line,
+                    backgroundColor: observations.includes(value) ? colors.uleam50 : colors.surface,
+                  })}
+                >
+                  <Plus color={colors.uleam} size={16} style={{ marginTop: 2 }} />
+                  <T variant="small" color={colors.ink2} style={{ flex: 1 }}>
+                    {value}
+                  </T>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           <Button
             title={decision === "RETURNED" ? "Devolver registro" : decision === "APPROVED" ? "Aprobar tema" : "Guardar decisión"}
             icon={decision === "RETURNED" ? Undo2 : CircleCheck}
             variant={decision === "RETURNED" ? "danger" : decision === "APPROVED" ? "success" : "primary"}
             size="lg"
             loading={busy === "decide"}
-            onPress={decide}
+            onPress={() => decide()}
           />
+          {decision && insights?.nextPendingId ? (
+            <Button title="Guardar y revisar el siguiente" icon={ArrowRight} variant="ghost" loading={busy === "next"} onPress={() => decide(true)} />
+          ) : null}
         </Card>
       ) : (
         <Card style={{ gap: 8 }}>
@@ -169,7 +320,19 @@ export default function Review() {
             </View>
           ) : null}
           {r.status === "APPROVED" && !r.has_tribunal ? (
-            <Button title="Asignar tribunal" icon={Gavel} onPress={() => router.push({ pathname: "/staff/tribunal-nuevo", params: { registro: String(r.id) } })} />
+            <>
+              <Button title="Asignar tribunal" icon={Gavel} onPress={() => router.push({ pathname: "/staff/tribunal-nuevo", params: { registro: String(r.id) } })} />
+              {reverting ? (
+                <View style={{ gap: 10, marginTop: 6 }}>
+                  <Field label="Motivo para revertir" required hint="Vuelve a revisión y se avisa a los estudiantes." error={reasonError}>
+                    <Input value={reason} onChangeText={setReason} multiline maxLength={1000} style={{ minHeight: 80 }} />
+                  </Field>
+                  <Button title="Revertir aprobación" icon={Undo2} variant="danger" loading={busy === "revert"} onPress={revert} />
+                </View>
+              ) : (
+                <Button title="¿Lo aprobaste por error?" variant="ghost" size="sm" onPress={() => setReverting(true)} />
+              )}
+            </>
           ) : null}
         </Card>
       )}
@@ -213,7 +376,10 @@ export default function Review() {
       <Card padded={false}>
         <CardHeader title="Historial" />
         <View style={{ padding: 16 }}>
-          <Timeline events={data.events} />
+          <Timeline events={data.events} limit={allHistory ? undefined : HISTORY_SHOWN} />
+          {!allHistory && data.events.length > HISTORY_SHOWN ? (
+            <Button title={`Ver todo (${data.events.length} movimientos)`} variant="ghost" size="sm" onPress={() => setAllHistory(true)} />
+          ) : null}
         </View>
       </Card>
     </Screen>

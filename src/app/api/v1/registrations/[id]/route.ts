@@ -1,6 +1,7 @@
 import { staffRoles } from "@/lib/auth-roles";
 import { fail, handler, ok, requireApiUser } from "@/lib/api/http";
 import { getPatDetail } from "@/lib/data/pat";
+import { getReviewInsights } from "@/lib/services/review";
 import { removeRegistration } from "@/lib/services/staff";
 
 /** Detalle de un registro para revisión (los borradores son privados de los estudiantes). */
@@ -13,7 +14,7 @@ export const GET = handler(async (request: Request, ctx: RouteContext<"/api/v1/r
     return fail({ status: 404, code: "not_found", message: "Registro no encontrado." });
   }
   // `scan` (el primero) lo leen versiones anteriores de la app; `scans` trae uno por integrante.
-  return ok({ ...detail, scan: detail.scans[0] ?? null });
+  return ok({ ...detail, scan: detail.scans[0] ?? null, insights: await getReviewInsights(detail) });
 });
 
 /** Administración elimina un registro en cualquier estado. */

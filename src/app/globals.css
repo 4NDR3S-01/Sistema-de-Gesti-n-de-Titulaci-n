@@ -2193,6 +2193,12 @@ details.disclosure > .disclosure-body {
   align-items: start;
 }
 
+/* Las columnas no se estiran con el contenido más ancho (por ejemplo, en el celular). */
+.review-layout > .stack {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
 .review-aside {
   position: sticky;
   top: calc(var(--header-h) + 24px);
@@ -2225,6 +2231,7 @@ details.disclosure > .disclosure-body {
   max-width: 72ch;
   color: var(--ink-2);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .review-form {
@@ -2251,7 +2258,7 @@ details.disclosure > .disclosure-body {
 
 @media (max-width: 1080px) {
   .review-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .review-aside {
@@ -5744,4 +5751,230 @@ select {
 .panel-card-head.is-stacked p {
   margin: 0;
   font-size: 13px;
+}
+
+/* ==========================================================
+   Revisión de un registro: verificación, reenvío, temas parecidos
+   ========================================================== */
+
+.decision-checks {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 0;
+}
+
+.review-checklist {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--canvas);
+  list-style: none;
+}
+
+.review-checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.review-checklist svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.review-checklist li.is-ok svg {
+  color: var(--success);
+}
+
+.review-checklist li.is-warning svg {
+  color: var(--warning);
+}
+
+.review-checklist li.is-error svg {
+  color: var(--danger);
+}
+
+.review-checklist strong {
+  display: block;
+  font-weight: 600;
+}
+
+.review-checklist small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.similar-topics {
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--warning-50);
+  font-size: 14px;
+}
+
+.similar-topics p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.similar-topics svg {
+  width: 16px;
+  height: 16px;
+}
+
+.similar-topics ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.similar-topics a {
+  color: var(--uleam);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.similar-topics small {
+  display: block;
+  color: var(--muted);
+}
+
+.resubmission {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--uleam);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.resubmission > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--uleam);
+}
+
+.resubmission h2 {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.resubmission .observations {
+  margin-top: 8px;
+}
+
+.resubmission-changes {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.quick-observations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quick-observations small {
+  width: 100%;
+}
+
+.quick-observations .chip {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quick-observations .chip:hover {
+  border-color: var(--uleam);
+  color: var(--uleam);
+}
+
+.quick-observations .chip svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+
+.revert-approval summary,
+.history-more summary {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.revert-approval[open] summary {
+  margin-bottom: 10px;
+}
+
+.history-more {
+  margin-top: 4px;
+  padding-left: 0;
+}
+
+.history-more[open] summary {
+  margin-bottom: 12px;
+}
+
+.waiting {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.waiting.is-late {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* En pantallas angostas la decisión va primero, antes de la propuesta y los datos. */
+@media (max-width: 1080px) {
+  .review-aside {
+    display: contents;
+  }
+
+  .review-aside > * {
+    order: 1;
+  }
+
+  .review-aside > .is-decision {
+    order: -1;
+  }
+}
+
+/* La firma junto al nombre se achica en pantallas angostas en vez de salirse. */
+.panel-card-head > .member-signature {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 40%;
+}
+
+.panel-card-head > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

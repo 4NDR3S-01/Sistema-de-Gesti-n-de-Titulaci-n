@@ -206,9 +206,25 @@ for (const token of [juan, ana]) await call(token, "PUT", "/api/v1/pat/signature
 r = await call(juan, "POST", "/api/v1/pat/submit");
 check("reenviar tras corregir", r.status === 200, JSON.stringify(r.data));
 
-// ---------------------------------------------------------------- Aprobar y tribunal
+// ---------------------------------------------------------------- Ayudas de la revisión
+r = await call(sec, "GET", `/api/v1/registrations/${id}`);
+check(
+  "la revisión trae la verificación y el aviso de reenvío",
+  r.data.insights?.checklist?.every((item) => item.state === "ok") && r.data.insights?.resubmission?.changes?.length > 0,
+  JSON.stringify(r.data.insights).slice(0, 300),
+);
+
+// ---------------------------------------------------------------- Aprobar, revertir y tribunal
 r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "APPROVED" });
 check("aprobar el tema", r.status === 200, JSON.stringify(r.data));
+r = await call(sec, "POST", `/api/v1/registrations/${id}/revert`, { reason: "corto" });
+check("revertir pide un motivo", r.status === 422 || r.status === 400, `${r.status}`);
+r = await call(sec, "POST", `/api/v1/registrations/${id}/revert`, { reason: "Se aprobó por error antes de revisar la modalidad." });
+check("revertir una aprobación hecha por error", r.status === 200, JSON.stringify(r.data));
+juanPat = await call(juan, "GET", "/api/v1/pat");
+check("vuelve a revisión", juanPat.data.registration?.status === "PENDING", juanPat.data.registration?.status);
+r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "APPROVED" });
+check("aprobar de nuevo", r.status === 200, JSON.stringify(r.data));
 r = await call(sec, "POST", `/api/v1/registrations/${id}/review`, { decision: "APPROVED" });
 check("no se revisa dos veces", r.status >= 400, `${r.status}`);
 r = await call(juan, "DELETE", "/api/v1/pat");

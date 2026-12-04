@@ -10,7 +10,9 @@ import {
   pageParam,
   searchParam,
 } from "@/components/ui";
+import { listCareers } from "@/lib/data/catalogs";
 import { countRegistrationsByStatus, listRegistrations } from "@/lib/data/pat";
+import { LONG_WAIT_DAYS, waitingDays } from "@/lib/review-rules";
 import { PAGE_SIZE } from "@/lib/data/users";
 import { patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
 import { requireUser } from "@/lib/current-user";
@@ -19,7 +21,7 @@ import { staffRoles } from "@/lib/auth-roles";
 export const metadata: Metadata = { title: "Aprobación de PAT 2" };
 
 const flashMessages: Record<string, string> = {
-  aprobado: "Tema aprobado. El estudiante ya puede ver su aprobación y el registro pasa a tribunales.",
+  aprobado: "Tema aprobado. Ya está en «Por asignar» de Tribunales.",
   devuelto: "Registro devuelto. El estudiante verá tus observaciones en su panel.",
   eliminado: "Registro eliminado. Los estudiantes ya pueden registrar un tema nuevo.",
 };
@@ -42,14 +44,19 @@ export default async function PatApprovalPage(props: PageProps<"/aprobacion-pat-
   const rawStatus = searchParam(params.estado);
   const status = rawStatus === "todos" ? "" : (rawStatus ?? "PENDING");
   const search = searchParam(params.q);
+  const careerId = Number(searchParam(params.carrera)) || undefined;
   const page = pageParam(params.pagina);
   const ok = searchParam(params.ok);
   const error = searchParam(params.error);
 
-  const [{ rows, total }, counts] = await Promise.all([
-    listRegistrations({ status: status || undefined, search, page }),
+  const [{ rows, total }, counts, careers] = await Promise.all([
+    listRegistrations({ status: status || undefined, search, careerId, page }),
     countRegistrationsByStatus(),
+    listCareers({ onlyActive: true }),
   ]);
+  // eslint-disable-next-line react-hooks/purity -- componente de servidor: se calcula en cada petición
+  const now = Date.now();
+  const filters = `${search ? `&q=${encodeURIComponent(search)}` : ""}${careerId ? `&carrera=${careerId}` : ""}`;
   const allCount = counts.PENDING + counts.RETURNED + counts.APPROVED;
 
   return (
@@ -67,7 +74,7 @@ export default async function PatApprovalPage(props: PageProps<"/aprobacion-pat-
         <nav className="tabs" aria-label="Estado del registro">
           {tabs.map((tab) => {
             const count = tab.value ? counts[tab.value] : allCount;
-            const href = `/aprobacion-pat-2?estado=${tab.value || "todos"}${search ? `&q=${encodeURIComponent(search)}` : ""}`;
+            const href = `/aprobacion-pat-2?estado=${tab.value || "todos"}${filters}`;
             return (
               <Link href={href} key={tab.label} aria-current={status === tab.value ? "page" : undefined}>
                 {tab.label} <span className="tab-count tabular">{count}</span>
@@ -82,6 +89,17 @@ export default async function PatApprovalPage(props: PageProps<"/aprobacion-pat-
             <span className="sr-only">Buscar registro</span>
             <Search aria-hidden="true" />
             <input type="search" name="q" defaultValue={search} placeholder="Buscar por estudiante, cédula o título" />
+          </label>
+          <label>
+            <span className="sr-only">Carrera</span>
+            <select name="carrera" defaultValue={careerId ?? ""}>
+              <option value="">Todas las carreras</option>
+              {careers.map((career) => (
+                <option value={career.id} key={career.id}>
+                  {career.name}
+                </option>
+              ))}
+            </select>
           </label>
           <button className="btn btn-secondary" type="submit">
             Buscar
@@ -131,6 +149,7 @@ export default async function PatApprovalPage(props: PageProps<"/aprobacion-pat-
                       </td>
                       <td data-label="Enviado" className="tabular">
                         {row.submitted_at ? shortDateTime(row.submitted_at) : "—"}
+                        {row.status === "PENDING" && <WaitingTime days={waitingDays(row.submitted_at, now)} />}
                       </td>
                       <td data-label="Estado">
                         <Badge tone={patStatusTone(row.status)}>{patStatusLabel(row.status)}</Badge>
@@ -153,11 +172,18 @@ export default async function PatApprovalPage(props: PageProps<"/aprobacion-pat-
               total={total}
               pageSize={PAGE_SIZE}
               basePath="/aprobacion-pat-2"
-              params={{ estado: status || "todos", q: search }}
+              params={{ estado: status || "todos", q: search, carrera: careerId ? String(careerId) : undefined }}
             />
           </>
         )}
       </section>
     </>
   );
+}
+
+/** Cuánto lleva esperando: resaltado si pasa de unos días. */
+function WaitingTime({ days }: { days: number | null }) {
+  if (days === null) return null;
+  const text = days === 0 ? "Llegó hoy" : days === 1 ? "Espera 1 día" : `Espera ${days} días`;
+  return <small className={days >= LONG_WAIT_DAYS ? "waiting is-late" : "waiting"}>{text}</small>;
 }
