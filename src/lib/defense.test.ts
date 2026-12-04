@@ -69,4 +69,12 @@ describe("cambio de la defensa", () => {
       ]),
     ).toBeNull();
   });
+
+  it("detecta una reprogramación", () => {
+    const change = defenseChange([
+      { type: "TRIBUNAL_ASSIGNED", detail: "2026-12-15 09:00, Sala", created_at: at(1) },
+      { type: "TRIBUNAL_RESCHEDULED", detail: "2026-12-17 10:00, Auditorio", created_at: at(2) },
+    ]);
+    expect(change).toEqual({ before: { date: "2026-12-15", time: "09:00", place: "Sala" }, changedAt: at(2) });
+  });
 });
