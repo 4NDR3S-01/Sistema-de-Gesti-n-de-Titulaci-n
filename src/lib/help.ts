@@ -143,6 +143,22 @@ const secretary: HelpTopic[] = [
         a: "Porque algún docente tiene clase u otra defensa (también en borrador), o el lugar ya tiene otra defensa a esa hora. Toca la celda y el sistema te dice exactamente quién y por qué.",
       },
       {
+        q: "¿Qué pasa con los feriados y los permisos de los docentes?",
+        a: "Administración registra en «Docentes» los días sin actividad (ya están los feriados de Ecuador) y los permisos de cada docente (vacaciones, licencia, comisión). Esos días no se pueden agendar defensas ni asignar a ese docente; la semana los muestra ocupados y el sistema dice el motivo.",
+      },
+      {
+        q: "¿Qué es un «choque nuevo»?",
+        a: "Una defensa ya agendada que ahora choca: por ejemplo, cargaron una clase a esa hora, el docente pidió permiso o lo desactivaron. Aparece en rojo en el «Calendario» con el motivo; ábrela y reprográmala.",
+      },
+      {
+        q: "¿Por qué me pide confirmar cuando la defensa es pronto?",
+        a: "Si faltan menos de 48 horas, el correo puede no leerse a tiempo. Confirma que avisarás también por teléfono a los estudiantes y docentes.",
+      },
+      {
+        q: "¿Los docentes reciben la convocatoria?",
+        a: "Sí, si administración registró su correo en «Docentes»: les llega con su rol y el archivo de calendario, y también los cambios y las anulaciones. Al que reemplazas le llega que ya no integra el tribunal.",
+      },
+      {
         q: "¿Cómo veo cuándo está libre un docente?",
         a: "En «Disponibilidad docente» busca su nombre: ves su semana con clases, defensas, borradores y horas libres, y cuántos tribunales integra. Toca una hora libre para proponerlo en el tribunal de un tema.",
       },

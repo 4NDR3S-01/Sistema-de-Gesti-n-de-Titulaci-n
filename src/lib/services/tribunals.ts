@@ -1,10 +1,11 @@
 import "server-only";
 import { staffRoles } from "@/lib/auth-roles";
 import type { CurrentUser } from "@/lib/current-user";
-import { pgErrorCode } from "@/lib/db";
-import { listTeachers } from "@/lib/data/teachers";
+import { pgErrorCode, withTransaction } from "@/lib/db";
+import { listAbsences, listClosedDays, listTeachers } from "@/lib/data/teachers";
 import {
   deleteTribunal,
+  getTribunalByRegistration,
   listApprovedWithoutTribunal,
   registrationOfTribunal,
   getTribunalState,
@@ -16,7 +17,7 @@ import {
   type TribunalFields,
 } from "@/lib/data/tribunals";
 import { notify } from "@/lib/notify";
-import { ecuadorNow, firstFreeSlot, hourLabel, slotProblems, type Busy } from "@/lib/schedule-rules";
+import { ecuadorNow, firstFreeSlot, hourLabel, isShortNotice, SHORT_NOTICE_HOURS, slotProblems, type Busy } from "@/lib/schedule-rules";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
 import { findTeacher } from "@/lib/teacher-rules";
 import type { Board } from "@/lib/tribunal-board";
@@ -32,10 +33,36 @@ type Parsed = Partial<Record<(typeof PEOPLE)[number] | "defenseDate" | "defenseT
 const normalize = (input: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(input).map(([key, value]) => [key, value === true ? "on" : value === false ? undefined : value]));
 
-/** Clases y defensas (publicadas y borradores) para validar choques. */
+/** Clases, defensas (publicadas y borradores), permisos y días sin actividad para validar choques. */
 export async function busyNow(): Promise<Busy> {
-  const [classes, defenses] = await Promise.all([listClassBlocks(), listDefenseBlocks()]);
-  return { classes, defenses };
+  const [classes, defenses, absences, closed] = await Promise.all([
+    listClassBlocks(),
+    listDefenseBlocks(),
+    listAbsences(),
+    listClosedDays(),
+  ]);
+  return { classes, defenses, absences, closed };
+}
+
+/**
+ * Dos personas guardando a la vez la misma hora: se revisa y se guarda de a una. El candado vive
+ * en una transacción aparte y se suelta cuando lo guardado ya es visible para la siguiente.
+ */
+const withScheduleLock = <T>(work: () => Promise<T>): Promise<T> =>
+  withTransaction(async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(720101)");
+    return work();
+  });
+
+const confirmed = (value: unknown) => value === true || value === "on" || value === "1" || value === "true";
+
+/** Con menos de 48 horas de anticipación se pide confirmar que se avisará a todos. */
+function shortNoticeError(fields: TribunalFields, input: Record<string, unknown>): Record<string, string[]> | null {
+  if (!fields.defenseDate || !fields.defenseTime || confirmed(input.confirmShortNotice)) return null;
+  if (!isShortNotice(fields.defenseDate, Number(fields.defenseTime.slice(0, 2)), ecuadorNow())) return null;
+  return {
+    confirmShortNotice: [`Faltan menos de ${SHORT_NOTICE_HOURS} horas para la defensa: confirma que avisarás también por teléfono.`],
+  };
 }
 
 /**
@@ -43,7 +70,8 @@ export async function busyNow(): Promise<Busy> {
  * con clases, otras defensas ni el lugar. Devuelve los errores por campo, o los datos listos.
  */
 async function check(data: Parsed): Promise<{ fields: TribunalFields } | { errors: Record<string, string[]> }> {
-  const catalog = await listTeachers({ onlyActive: true });
+  const all = await listTeachers();
+  const catalog = all.filter((teacher) => teacher.is_active);
   const errors: Record<string, string[]> = {};
   const people: Record<string, string | null> = {};
   for (const field of PEOPLE) {
@@ -52,7 +80,9 @@ async function check(data: Parsed): Promise<{ fields: TribunalFields } | { error
       continue;
     }
     const teacher = findTeacher(catalog, data[field]);
-    if (!teacher) errors[field] = ["Elige un docente del catálogo."];
+    const inactive = !teacher && findTeacher(all, data[field]);
+    if (inactive) errors[field] = [`${inactive.name} está inactivo: elige a otro docente.`];
+    else if (!teacher) errors[field] = ["Elige un docente del catálogo."];
     people[field] = teacher?.name ?? null;
   }
   if (Object.keys(errors).length) return { errors };
@@ -90,12 +120,14 @@ export async function saveDraft(user: CurrentUser, input: Record<string, unknown
   if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
   const state = await getTribunalState(parsed.data.registrationId);
   if (state?.status === "PUBLISHED") return failure(409, "published", "Esta convocatoria ya está publicada: usa «Reprogramar».");
-  const result = await check(parsed.data);
-  if ("errors" in result) return invalid(result.errors);
-  if (!(await saveTribunalDraft(parsed.data.registrationId, result.fields, user.id))) {
-    return invalid({ registrationId: ["El tema de este estudiante no está aprobado."] });
-  }
-  return success();
+  return withScheduleLock(async () => {
+    const result = await check(parsed.data);
+    if ("errors" in result) return invalid(result.errors);
+    if (!(await saveTribunalDraft(parsed.data.registrationId, result.fields, user.id))) {
+      return invalid({ registrationId: ["El tema de este estudiante no está aprobado."] });
+    }
+    return success();
+  });
 }
 
 /** Publica la convocatoria: exige todo completo y avisa al estudiante (correo con .ics y notificación). */
@@ -105,16 +137,22 @@ export async function publish(user: CurrentUser, input: Record<string, unknown>)
   if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
   const state = await getTribunalState(parsed.data.registrationId);
   if (state?.status === "PUBLISHED") return invalid({ registrationId: ["Este estudiante ya tiene una convocatoria publicada."] });
-  const result = await check(parsed.data);
-  if ("errors" in result) return invalid(result.errors);
-  try {
-    if (!(await publishTribunal(parsed.data.registrationId, result.fields, user.id))) {
-      return invalid({ registrationId: ["El tema de este estudiante no está aprobado."] });
+  const outcome = await withScheduleLock(async (): Promise<ServiceResult | null> => {
+    const result = await check(parsed.data);
+    if ("errors" in result) return invalid(result.errors);
+    const notice = shortNoticeError(result.fields, input);
+    if (notice) return invalid(notice);
+    try {
+      if (!(await publishTribunal(parsed.data.registrationId, result.fields, user.id))) {
+        return invalid({ registrationId: ["El tema de este estudiante no está aprobado."] });
+      }
+    } catch (error) {
+      if (pgErrorCode(error) === "23505") return invalid({ registrationId: ["Este estudiante ya tiene un tribunal asignado."] });
+      throw error;
     }
-  } catch (error) {
-    if (pgErrorCode(error) === "23505") return invalid({ registrationId: ["Este estudiante ya tiene un tribunal asignado."] });
-    throw error;
-  }
+    return null;
+  });
+  if (outcome) return outcome;
   await notify.tribunalAssigned(parsed.data.registrationId);
   return success();
 }
@@ -124,20 +162,29 @@ export async function reschedule(user: CurrentUser, registrationId: number, inpu
   if (!isStaff(user)) return FORBIDDEN;
   const parsed = tribunalRescheduleSchema.safeParse({ ...normalize(input), registrationId });
   if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
-  const result = await check(parsed.data);
-  if ("errors" in result) return invalid(result.errors);
-  if (!(await rescheduleTribunal(registrationId, result.fields, user.id))) {
-    return failure(404, "not_found", "No hay una convocatoria publicada para reprogramar.");
-  }
-  await notify.tribunalRescheduled(registrationId);
+  const before = await getTribunalByRegistration(registrationId);
+  const outcome = await withScheduleLock(async (): Promise<ServiceResult | null> => {
+    const result = await check(parsed.data);
+    if ("errors" in result) return invalid(result.errors);
+    const notice = shortNoticeError(result.fields, input);
+    if (notice) return invalid(notice);
+    if (!(await rescheduleTribunal(registrationId, result.fields, user.id))) {
+      return failure(404, "not_found", "No hay una convocatoria publicada para reprogramar.");
+    }
+    return null;
+  });
+  if (outcome) return outcome;
+  await notify.tribunalRescheduled(registrationId, before);
   return success();
 }
 
 /** Anula una convocatoria publicada (avisa al estudiante) o descarta un borrador (sin aviso). */
 export async function removeTribunal(user: CurrentUser, id: number): Promise<ServiceResult<{ wasPublished: boolean }>> {
   if (!isStaff(user)) return FORBIDDEN;
+  const registrationId = await registrationOfTribunal(id);
+  const before = registrationId ? await getTribunalByRegistration(registrationId) : null;
   const removed = await deleteTribunal(id, user.id);
-  if (removed?.wasPublished) await notify.tribunalRemoved(removed.registrationId);
+  if (removed?.wasPublished) await notify.tribunalRemoved(removed.registrationId, before);
   return success({ wasPublished: Boolean(removed?.wasPublished) });
 }
 
@@ -168,11 +215,13 @@ export async function firstFree(
 
 /** Todo lo que necesitan las pantallas de Tribunales de la web. */
 export async function getTribunalBoard(): Promise<Board> {
-  const [candidates, classes, defenses, teachers] = await Promise.all([
+  const [candidates, classes, defenses, teachers, closed, absences] = await Promise.all([
     listApprovedWithoutTribunal(),
     listClassBlocks(),
     listDefenseBlocks(),
     listTeachers({ onlyActive: true }),
+    listClosedDays(),
+    listAbsences(),
   ]);
   const places = [...new Set(defenses.map((defense) => defense.place).filter((place): place is string => Boolean(place)))].sort((a, b) =>
     a.localeCompare(b, "es"),
@@ -198,6 +247,8 @@ export async function getTribunalBoard(): Promise<Board> {
     })),
     defenses,
     classes,
+    closed,
+    absences: absences.map(({ teacher, from, to, reason }) => ({ teacher, from, to, reason })),
     teachers: teachers.map((teacher) => ({ name: teacher.name, title: teacher.title })),
     places,
     now: ecuadorNow(),

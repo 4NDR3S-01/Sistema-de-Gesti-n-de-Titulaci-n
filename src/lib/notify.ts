@@ -3,7 +3,7 @@ import { query } from "@/lib/db";
 import { appUrl, sendMail } from "@/lib/mail";
 import { mailTemplates, type Mail } from "@/lib/mail-templates";
 import { sendPush } from "@/lib/push";
-import { calendarTokenForUser, getTribunalByRegistration } from "@/lib/data/tribunals";
+import { calendarTokenForUser, getTribunalByRegistration, type TribunalRow } from "@/lib/data/tribunals";
 import { buildCalendar, defenseEvent, fromTribunalRow } from "@/lib/ics";
 
 /**
@@ -124,14 +124,18 @@ export const notify = {
 
   tribunalAssigned: (registrationId: number) => sendSummons(registrationId, "assigned"),
 
-  tribunalRescheduled: (registrationId: number) => sendSummons(registrationId, "rescheduled"),
+  /** `before`: la convocatoria antes del cambio, para avisar a quien salió del tribunal. */
+  tribunalRescheduled: (registrationId: number, before?: TribunalRow | null) => sendSummons(registrationId, "rescheduled", before),
 
-  tribunalRemoved: (registrationId: number) =>
+  tribunalRemoved: (registrationId: number, before?: TribunalRow | null) =>
     safely(async () => {
       const r = await registration(registrationId);
       if (!r) return;
       const accepted = r.people.filter((person) => person.status === "ACCEPTED");
-      await deliver(accepted, mailTemplates.tribunalRemoved({ base: appUrl(), title: r.title }));
+      await Promise.all([
+        deliver(accepted, mailTemplates.tribunalRemoved({ base: appUrl(), title: r.title })),
+        before ? releaseTeachers(before, roleNames(before).map(([name]) => name), true) : null,
+      ]);
     }),
 
   registrationDeleted: (title: string, members: Recipient[]) =>
@@ -139,7 +143,46 @@ export const notify = {
 };
 
 /** Convocatoria nueva o reprogramada: correo con el .ics y el enlace personal de suscripción. */
-function sendSummons(registrationId: number, kind: "assigned" | "rescheduled") {
+const ROLE_LABELS = { president: "Presidente/a", member_one: "Evaluador/a 1", member_two: "Evaluador/a 2", tutor: "Tutor/a (observador/a)" } as const;
+
+/** [nombre, rol] de los cuatro integrantes. */
+const roleNames = (row: TribunalRow) =>
+  (Object.keys(ROLE_LABELS) as (keyof typeof ROLE_LABELS)[]).map((key) => [row[key], ROLE_LABELS[key]] as const).filter(([name]) => Boolean(name));
+
+/** Correo y enlace de calendario de los docentes con esos nombres (solo los que tienen correo). */
+async function teacherContacts(names: string[]) {
+  if (!names.length) return new Map<string, { email: string; token: string }>();
+  const rows = await query<{ name: string; email: string; token: string }>(
+    `SELECT name, email, calendar_token::text AS token FROM teachers
+     WHERE email IS NOT NULL AND LOWER(name) = ANY($1::text[])`,
+    [names.map((name) => name.toLowerCase())],
+  );
+  return new Map(rows.map((row) => [row.name.toLowerCase(), row]));
+}
+
+/** Avisa a los docentes que salen del tribunal (reemplazados o por anulación). */
+async function releaseTeachers(before: TribunalRow, names: string[], cancelled: boolean) {
+  const contacts = await teacherContacts(names);
+  await Promise.all(
+    names.map((name) => {
+      const contact = contacts.get(name.toLowerCase());
+      if (!contact) return null;
+      return sendMail(
+        [contact.email],
+        mailTemplates.teacherReleased({
+          base: appUrl(),
+          student: before.student_name,
+          title: before.title,
+          date: before.defense_date,
+          time: before.defense_time,
+          cancelled,
+        }),
+      );
+    }),
+  );
+}
+
+function sendSummons(registrationId: number, kind: "assigned" | "rescheduled", before?: TribunalRow | null) {
   return safely(async () => {
     const r = await registration(registrationId);
     const row = await getTribunalByRegistration(registrationId);
@@ -161,5 +204,39 @@ function sendSummons(registrationId: number, kind: "assigned" | "rescheduled") {
         await deliver([person], { ...mail, attachments: [{ filename: "defensa.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] });
       }),
     );
+
+    // Los docentes del tribunal (los que tienen correo) reciben su convocatoria con su rol.
+    const current = roleNames(row);
+    const contacts = await teacherContacts(current.map(([name]) => name));
+    await Promise.all(
+      current.map(([name, role]) => {
+        const contact = contacts.get(name.toLowerCase());
+        if (!contact) return null;
+        return sendMail([contact.email], {
+          ...mailTemplates.teacherSummons({
+            base: appUrl(),
+            kind,
+            role,
+            student: row.student_name,
+            title: row.title,
+            date: row.defense_date,
+            time: row.defense_time,
+            place: row.place,
+            subscribeUrl: `${appUrl()}/api/calendario/${contact.token}.ics`,
+          }),
+          attachments: [{ filename: "defensa.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }],
+        });
+      }),
+    );
+    if (before) {
+      const stay = new Set(current.map(([name]) => name.toLowerCase()));
+      await releaseTeachers(
+        before,
+        roleNames(before)
+          .map(([name]) => name)
+          .filter((name) => !stay.has(name.toLowerCase())),
+        false,
+      );
+    }
   });
 }

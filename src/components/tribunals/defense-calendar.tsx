@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { CalendarClock, ChevronLeft, ChevronRight, MapPin, PencilLine, Search, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarClock, ChevronLeft, ChevronRight, MapPin, PencilLine, Search, Trash2, TriangleAlert, X } from "lucide-react";
 import { deleteTribunalAction } from "@/app/(app)/tribunales/actions";
 import { ConfirmButton } from "@/components/form-controls";
 import { AssignDialog, type AssignTarget } from "@/components/tribunals/assign-dialog";
 import { dayLabel, longDay } from "@/components/tribunals/dates";
-import { addDays, DEFENSE_HOURS, FIRST_HOUR, hourLabel, mondayOf, weekDates } from "@/lib/schedule-rules";
-import { fieldsOf, type Board, type BoardDefense } from "@/lib/tribunal-board";
+import { addDays, defenseConflicts, DEFENSE_HOURS, FIRST_HOUR, hourLabel, mondayOf, weekDates } from "@/lib/schedule-rules";
+import { activeOf, busyOf, fieldsOf, type Board, type BoardDefense } from "@/lib/tribunal-board";
 
 const ROW = 52;
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -37,7 +37,14 @@ export function DefenseCalendar({ board }: { board: Board }) {
   const [open, setOpen] = useState<BoardDefense | null>(null);
   const [target, setTarget] = useState<AssignTarget | null>(null);
   const detail = useRef<HTMLDialogElement>(null);
-  const busy = { classes: board.classes, defenses: board.defenses };
+  const busy = useMemo(() => busyOf(board), [board]);
+  // Defensas próximas que ahora chocan (cambió un horario, un permiso, un feriado o un docente se desactivó).
+  const conflicts = useMemo(
+    () => new Map(board.defenses.map((item) => [item.id, defenseConflicts(item, busy, board.now, activeOf(board))])),
+    [board, busy],
+  );
+  const conflictCount = [...conflicts.values()].filter((list) => list.length).length;
+  const closedOn = (date: string) => board.closed.find((day) => day.date === date);
 
   const scheduled = useMemo(
     () =>
@@ -67,6 +74,11 @@ export function DefenseCalendar({ board }: { board: Board }) {
       setAnchor(next.toISOString().slice(0, 10));
     }
   };
+  // Al anular o descartar, la defensa desaparece del tablero: se cierra su ventana.
+  useEffect(() => {
+    if (open && !board.defenses.some((item) => item.id === open.id)) detail.current?.close();
+  }, [board.defenses, open]);
+
   const show = (item: BoardDefense) => {
     setOpen(item);
     detail.current?.showModal();
@@ -139,6 +151,14 @@ export function DefenseCalendar({ board }: { board: Board }) {
         </div>
       </div>
 
+      {conflictCount ? (
+        <div className="alert alert-warning calendar-conflicts" role="status">
+          <TriangleAlert aria-hidden="true" />
+          <strong>{conflictCount === 1 ? "1 defensa tiene un choque nuevo" : `${conflictCount} defensas tienen un choque nuevo`}</strong>
+          <span>Están marcadas en rojo. Ábrelas para ver el motivo y reprogramarlas.</span>
+        </div>
+      ) : null}
+
       {view === "week" ? (
         <>
           <div className="calendar-days-mobile" role="tablist" aria-label="Día">
@@ -173,17 +193,21 @@ export function DefenseCalendar({ board }: { board: Board }) {
                   <small>{dayLabel(date, { weekday: "short" })}</small> <b>{dayLabel(date, { day: "numeric" })}</b>
                 </h3>
                 <div className="week-day-body">
+                  {closedOn(date) ? <p className="week-closed">Sin actividad: {closedOn(date)!.label}</p> : null}
                   {onDate(date).map((item) => {
                     const top = ((minutes(item.time!) - FIRST_HOUR * 60) / 60) * ROW;
                     return (
                       <button
                         key={item.id}
                         type="button"
-                        className={`defense-block${item.status === "DRAFT" ? " is-draft" : ""}`}
+                        className={`defense-block${item.status === "DRAFT" ? " is-draft" : ""}${conflicts.get(item.id)?.length ? " is-conflict" : ""}`}
                         style={{ top, height: ROW - 4 }}
                         onClick={() => show(item)}
                       >
-                        <strong>{item.student}</strong>
+                        <strong>
+                          {conflicts.get(item.id)?.length ? <TriangleAlert aria-label="Choque nuevo" /> : null}
+                          <span>{item.student}</span>
+                        </strong>
                         <small>
                           {item.time} · {item.place ?? "Sin lugar"}
                         </small>
@@ -211,7 +235,11 @@ export function DefenseCalendar({ board }: { board: Board }) {
               const items = onDate(date);
               const outside = date.slice(0, 7) !== anchor.slice(0, 7);
               return (
-                <div key={date} className={`month-day${outside ? " is-outside" : ""}${date === board.now.date ? " is-today" : ""}`}>
+                <div
+                  key={date}
+                  className={`month-day${outside ? " is-outside" : ""}${date === board.now.date ? " is-today" : ""}${closedOn(date) ? " is-closed" : ""}`}
+                  title={closedOn(date)?.label}
+                >
                   <button
                     type="button"
                     className="month-day-number"
@@ -228,7 +256,7 @@ export function DefenseCalendar({ board }: { board: Board }) {
                     <button
                       key={item.id}
                       type="button"
-                      className={`month-chip${item.status === "DRAFT" ? " is-draft" : ""}`}
+                      className={`month-chip${item.status === "DRAFT" ? " is-draft" : ""}${conflicts.get(item.id)?.length ? " is-conflict" : ""}`}
                       onClick={() => show(item)}
                     >
                       <b>{item.time}</b> {item.student}
@@ -242,7 +270,14 @@ export function DefenseCalendar({ board }: { board: Board }) {
         </div>
       )}
 
-      <dialog ref={detail} className="confirm-dialog defense-detail" aria-labelledby="defense-detail-title" onClose={() => setOpen(null)}>
+      <dialog
+        ref={detail}
+        className="confirm-dialog defense-detail"
+        aria-labelledby="defense-detail-title"
+        onClose={(event) => {
+          if (event.target === event.currentTarget) setOpen(null);
+        }}
+      >
         {open ? (
           <div className="defense-detail-body">
             <div className="subscribe-head">
@@ -254,6 +289,17 @@ export function DefenseCalendar({ board }: { board: Board }) {
               </button>
             </div>
             <h2 id="defense-detail-title">{open.student}</h2>
+            {conflicts.get(open.id)?.length ? (
+              <div className="alert alert-error" role="status">
+                <TriangleAlert aria-hidden="true" />
+                <strong>Choque nuevo: reprográmala</strong>
+                <ul>
+                  {conflicts.get(open.id)!.map((problem) => (
+                    <li key={problem}>{problem}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <p className="text-muted">{open.title}</p>
             <p className="defense-detail-when">
               <CalendarClock aria-hidden="true" /> {longDay(open.date!)}, de {open.time} a {endOf(open.time!)}

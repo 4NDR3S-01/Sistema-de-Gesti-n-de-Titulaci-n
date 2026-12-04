@@ -31,6 +31,9 @@ check(
   "el correo de tribunal trae el .ics y el enlace de suscripción",
   mails.some((m) => m.subject.includes("tribunal de defensa fue asignado") && m.attachments?.includes("defensa.ics") && m.text.includes("/api/calendario/")),
 );
+check("el docente con correo recibe su convocatoria con su rol y el .ics", mails.some((m) => m.subject.includes("Convocatoria a tribunal") && m.to.includes("valter.mero@uleam.edu.ec") && m.text.includes("Rol: Presidente/a") && m.attachments?.includes("defensa.ics")));
+check("el docente recibe el cambio de la defensa", sent("Cambió una defensa de su tribunal", "valter.mero@uleam.edu.ec"));
+check("el docente recibe la anulación", sent("Se anuló una defensa de su tribunal", "valter.mero@uleam.edu.ec"));
 check("correo de registro eliminado por administración", sent("fue eliminado", juan));
 check("el correo personal también recibe el aviso", mails.some((m) => m.to.includes("juan.perez@example.com")));
 check("ningún correo va a destinatarios vacíos", mails.every((m) => m.to.length > 0 && m.to.every((a) => a.includes("@"))));

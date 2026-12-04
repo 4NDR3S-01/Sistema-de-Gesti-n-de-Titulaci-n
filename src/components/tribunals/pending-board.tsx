@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, Gavel, PencilLine, Search, Trash2, UserRound } from "lucide-react";
+import { CalendarClock, Gavel, PencilLine, Search, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import { deleteTribunalAction } from "@/app/(app)/tribunales/actions";
 import { ConfirmButton } from "@/components/form-controls";
 import { EmptyState } from "@/components/ui";
 import { AssignDialog, type AssignTarget } from "@/components/tribunals/assign-dialog";
 import { longDay } from "@/components/tribunals/dates";
-import { missingForPublish, type Board, type BoardCandidate } from "@/lib/tribunal-board";
+import { defenseConflicts } from "@/lib/schedule-rules";
+import { activeOf, busyOf, missingForPublish, type Board, type BoardCandidate } from "@/lib/tribunal-board";
 
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -15,7 +16,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, ""
 export function PendingBoard({ board, open }: { board: Board; open?: number }) {
   const [target, setTarget] = useState<AssignTarget | null>(null);
   const [search, setSearch] = useState("");
-  const busy = { classes: board.classes, defenses: board.defenses };
+  const busy = busyOf(board);
 
   const start = (candidate: BoardCandidate) =>
     setTarget({
@@ -69,6 +70,12 @@ export function PendingBoard({ board, open }: { board: Board; open?: number }) {
           {shown.map((candidate) => {
             const missing = missingForPublish(candidate.draft);
             const done = 6 - missing.length;
+            const block = candidate.draftId ? board.defenses.find((item) => item.id === candidate.draftId) : undefined;
+            const { defenseDate: date, defenseTime: time } = candidate.draft;
+            const expired = Boolean(
+              date && time && (date < board.now.date || (date === board.now.date && Number(time.slice(0, 2)) <= board.now.hour)),
+            );
+            const conflicts = block ? defenseConflicts(block, busy, board.now, activeOf(board)) : [];
             const waiting = candidate.approvedAt
               ? Math.max(0, Math.floor((Date.parse(`${board.now.date}T12:00:00Z`) - Date.parse(candidate.approvedAt)) / 86_400_000))
               : null;
@@ -103,8 +110,13 @@ export function PendingBoard({ board, open }: { board: Board; open?: number }) {
                     {candidate.draft.defenseDate ? (
                       <small className="pending-slot">
                         <CalendarClock aria-hidden="true" /> {longDay(candidate.draft.defenseDate)}, {candidate.draft.defenseTime}
-                        {candidate.draft.defenseDate < board.now.date ? " (ya pasó: elige otra)" : ""}
                       </small>
+                    ) : null}
+                    {expired || conflicts.length ? (
+                      <div className="pending-alert" role="status">
+                        <TriangleAlert aria-hidden="true" />
+                        <span>{expired ? "La hora apartada ya pasó: elige otra." : `Choque nuevo: ${conflicts.join(" ")}`}</span>
+                      </div>
                     ) : null}
                   </div>
                 ) : candidate.requestedTutor ? (

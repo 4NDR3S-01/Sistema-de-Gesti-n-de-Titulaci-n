@@ -134,7 +134,14 @@ export function ConfirmButton({
         {pending ? <LoaderCircle className="spin" aria-hidden="true" /> : null}
         {children}
       </button>
-      <dialog ref={dialog} className={`confirm-dialog${danger ? " is-danger" : ""}`} aria-labelledby={`${inputId}-title`}>
+      {/* Puede abrirse dentro de otra ventana: su cierre no debe cerrar (ni vaciar) la de afuera. */}
+      <dialog
+        ref={dialog}
+        className={`confirm-dialog${danger ? " is-danger" : ""}`}
+        aria-labelledby={`${inputId}-title`}
+        onClose={(event) => event.stopPropagation()}
+        onCancel={(event) => event.stopPropagation()}
+      >
         <div className="confirm-dialog-body">
           <span className="confirm-dialog-icon" aria-hidden="true">
             {danger ? <TriangleAlert /> : <CircleAlert />}
