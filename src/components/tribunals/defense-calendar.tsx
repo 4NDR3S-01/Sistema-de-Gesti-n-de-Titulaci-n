@@ -5,6 +5,7 @@ import { CalendarClock, ChevronLeft, ChevronRight, MapPin, PencilLine, Search, T
 import { deleteTribunalAction } from "@/app/(app)/tribunales/actions";
 import { ConfirmButton } from "@/components/form-controls";
 import { AssignDialog, type AssignTarget } from "@/components/tribunals/assign-dialog";
+import { MemoDownload } from "@/components/tribunals/memo-download";
 import { dayLabel, longDay } from "@/components/tribunals/dates";
 import { addDays, defenseConflicts, DEFENSE_HOURS, FIRST_HOUR, hourLabel, mondayOf, weekDates } from "@/lib/schedule-rules";
 import { activeOf, busyOf, fieldsOf, type Board, type BoardDefense } from "@/lib/tribunal-board";
@@ -345,6 +346,17 @@ export function DefenseCalendar({ board }: { board: Board }) {
                 </form>
               )}
             </div>
+            <MemoDownload
+              key={open.id}
+              tribunalId={open.id}
+              career={open.career}
+              today={board.now.date}
+              missing={[
+                ...(open.date && open.time ? [] : ["fecha y hora"]),
+                ...(open.place ? [] : ["lugar"]),
+                ...[1, 2, 3, 0].filter((index) => !open.people[index]).map((index) => ROLE_LABELS[index]),
+              ]}
+            />
           </div>
         ) : null}
       </dialog>

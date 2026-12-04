@@ -29,6 +29,10 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: process.env.DEV_ALLOWED_ORIGINS?.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
+  // La plantilla Word de la convocatoria se lee del disco: que viaje con la ruta al publicar.
+  outputFileTracingIncludes: {
+    "/api/v1/tribunals/*/convocatoria": ["./src/lib/templates/convocatoria-defensa.docx"],
+  },
   poweredByHeader: false,
   async headers() {
     return [

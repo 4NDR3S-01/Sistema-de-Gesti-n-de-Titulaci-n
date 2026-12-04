@@ -6823,6 +6823,29 @@ select {
   margin-top: 6px;
 }
 
+/* Convocatoria en Word: el formulario se despliega bajo el botón. */
+.memo-download {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.memo-download > summary {
+  list-style: none;
+  width: fit-content;
+  cursor: pointer;
+}
+.memo-download > summary::-webkit-details-marker {
+  display: none;
+}
+.memo-download form {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.memo-download form > button {
+  justify-self: start;
+}
+
 @media (max-width: 760px) {
   .calendar-nav h2 {
     min-width: 0;
