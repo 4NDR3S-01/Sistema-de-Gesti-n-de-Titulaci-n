@@ -5,6 +5,7 @@ import { CalendarClock, ChevronLeft, ChevronRight, MapPin, PencilLine, Search, T
 import { deleteTribunalAction } from "@/app/(app)/tribunales/actions";
 import { ConfirmButton } from "@/components/form-controls";
 import { AssignDialog, type AssignTarget } from "@/components/tribunals/assign-dialog";
+import { MemoDownload } from "@/components/tribunals/memo-download";
 import { dayLabel, longDay } from "@/components/tribunals/dates";
 import { addDays, defenseConflicts, DEFENSE_HOURS, FIRST_HOUR, hourLabel, mondayOf, weekDates } from "@/lib/schedule-rules";
 import { activeOf, busyOf, fieldsOf, type Board, type BoardDefense } from "@/lib/tribunal-board";
@@ -28,7 +29,7 @@ function monthWeeks(date: string): string[] {
 }
 
 /** Calendario de defensas: semana (o un día en el celular) y mes. Tocar una defensa abre su detalle. */
-export function DefenseCalendar({ board }: { board: Board }) {
+export function DefenseCalendar({ board, careers }: { board: Board; careers: string[] }) {
   const [view, setView] = useState<"week" | "month">("week");
   const [anchor, setAnchor] = useState(board.now.date);
   const [day, setDay] = useState(() => Math.min(4, Math.max(0, new Date(`${board.now.date}T12:00:00Z`).getUTCDay() - 1)));
@@ -345,6 +346,19 @@ export function DefenseCalendar({ board }: { board: Board }) {
                 </form>
               )}
             </div>
+            <MemoDownload
+              key={open.id}
+              tribunalId={open.id}
+              defenseDate={open.date}
+              today={board.now.date}
+              teachers={board.teachers}
+              careers={careers}
+              missing={[
+                ...(open.date && open.time ? [] : ["fecha y hora"]),
+                ...(open.place ? [] : ["lugar"]),
+                ...[1, 2, 3, 0].filter((index) => !open.people[index]).map((index) => ROLE_LABELS[index]),
+              ]}
+            />
           </div>
         ) : null}
       </dialog>
