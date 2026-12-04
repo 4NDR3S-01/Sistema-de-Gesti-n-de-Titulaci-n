@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronsUpDown, Search, X } from "lucide-react";
 
 export type SearchOption = {
@@ -45,6 +45,40 @@ export function SearchSelect({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // La lista flota sobre la página o la ventana (no queda cortada por su desplazamiento) y se
+  // ajusta al espacio libre: hacia abajo si cabe, si no hacia arriba.
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const box = input.current?.closest(".search-select-control")?.getBoundingClientRect();
+      if (!box) return;
+      const margin = 12;
+      const below = window.innerHeight - box.bottom - margin;
+      const above = box.top - margin;
+      const up = below < 220 && above > below;
+      const maxHeight = Math.max(140, Math.min(320, up ? above : below));
+      setPlace(
+        up
+          ? { bottom: window.innerHeight - box.top + 4, left: box.left, width: box.width, maxHeight }
+          : { top: box.bottom + 4, left: box.left, width: box.width, maxHeight },
+      );
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open]);
+
+  // Con el teclado, la opción marcada siempre queda a la vista.
+  useEffect(() => {
+    if (open) list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active, open]);
 
   const filtered = useMemo(() => {
     const text = normalize((query ?? "").trim());
@@ -78,10 +112,12 @@ export function SearchSelect({
           placeholder={placeholder}
           value={query ?? selected?.label ?? ""}
           onFocus={() => setOpen(true)}
-          onBlur={() => window.setTimeout(() => {
-            setOpen(false);
-            setQuery(null);
-          }, 120)}
+          onBlur={() =>
+            window.setTimeout(() => {
+              setOpen(false);
+              setQuery(null);
+            }, 120)
+          }
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(0);
@@ -107,7 +143,15 @@ export function SearchSelect({
           }}
         />
         {selected ? (
-          <button type="button" className="search-select-clear" onClick={() => { choose(null); input.current?.focus(); }} aria-label="Quitar selección">
+          <button
+            type="button"
+            className="search-select-clear"
+            onClick={() => {
+              choose(null);
+              input.current?.focus();
+            }}
+            aria-label="Quitar selección"
+          >
             <X aria-hidden="true" />
           </button>
         ) : (
@@ -115,7 +159,13 @@ export function SearchSelect({
         )}
       </div>
       {open && (
-        <ul id={listId} role="listbox" className="search-select-list">
+        <ul
+          id={listId}
+          ref={list}
+          role="listbox"
+          className="search-select-list is-floating"
+          style={place ? { position: "fixed", ...place, right: "auto" } : { visibility: "hidden" }}
+        >
           {filtered.length === 0 ? (
             <li className="search-select-empty">{emptyText}</li>
           ) : (
@@ -123,6 +173,7 @@ export function SearchSelect({
               <li
                 key={option.value}
                 id={`${listId}-${index}`}
+                data-index={index}
                 role="option"
                 aria-selected={option.value === value}
                 className={`search-select-option${index === active ? " is-active" : ""}`}

@@ -1,21 +1,7 @@
 import { useRef, useState } from "react";
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type TextInputInstance,
-} from "react-native";
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  useAnimatedStyle,
-} from "react-native-reanimated";
-import {
-  useKeyboardState,
-  useReanimatedKeyboardAnimation,
-} from "react-native-keyboard-controller";
+import { Image, Pressable, StyleSheet, useWindowDimensions, View, type TextInputInstance } from "react-native";
+import Animated, { FadeIn, FadeInDown, useAnimatedStyle } from "react-native-reanimated";
+import { useKeyboardState, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { LinearGradient } from "expo-linear-gradient";
@@ -33,7 +19,7 @@ import {
   Mail,
 } from "lucide-react-native";
 import { Button, Input, Segmented, T } from "@/components/ui";
-import { ApiError, API_URL } from "@/lib/api";
+import { api, ApiError, API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { colors, radius } from "@/lib/theme";
 
@@ -45,16 +31,12 @@ const copy = {
     placeholder: "usuario@live.uleam.edu.ec",
     hint: "Correo completo @live.uleam.edu.ec o cédula de 10 dígitos.",
     keyboard: "email-address" as const,
-    forgot:
-      "Pide a la secretaría académica de tu facultad que restablezca tu contraseña. Lleva tu cédula.",
   },
   staff: {
     label: "Correo institucional",
     placeholder: "nombre.apellido@uleam.edu.ec",
     hint: "Usa tu cuenta del personal @uleam.edu.ec.",
     keyboard: "email-address" as const,
-    forgot:
-      "Solicita el restablecimiento al administrador del sistema de titulación.",
   },
 };
 
@@ -86,6 +68,29 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
+  const [forgot, setForgot] = useState<{ sending: boolean; message: string; error: boolean }>({
+    sending: false,
+    message: "",
+    error: false,
+  });
+
+  // Envía el enlace al correo institucional; la contraseña nueva se elige en la web.
+  async function sendReset() {
+    const value = identifier.trim();
+    if (!value) {
+      setForgot({ sending: false, message: "Escribe arriba tu correo institucional o tu cédula.", error: true });
+      return;
+    }
+    setForgot({ sending: true, message: "", error: false });
+    try {
+      const result = await api.post<{ message: string }>("/api/v1/auth/recuperar", { identifier: value });
+      setForgot({ sending: false, message: result.message, error: false });
+    } catch (err) {
+      const text =
+        err instanceof ApiError ? (Object.values(err.fields ?? {})[0]?.[0] ?? err.message) : "No se pudo enviar. Revisa tu conexión.";
+      setForgot({ sending: false, message: text, error: true });
+    }
+  }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<FieldError>(null);
   // La foto conserva el alto de la zona superior con el teclado cerrado.
@@ -95,14 +100,7 @@ export default function Login() {
   const text = copy[audience];
   // Espacio libre bajo el logo: el titular y la frase siempre se muestran, con un tamaño que quepa.
   const free = brandSpace - insets.top - BRAND_CHROME;
-  const type =
-    free >= 190
-      ? "large"
-      : free >= 140
-        ? "compact"
-        : free >= 80
-          ? "headline"
-          : "none";
+  const type = free >= 190 ? "large" : free >= 140 ? "compact" : free >= 80 ? "headline" : "none";
 
   async function submit() {
     // Mismas reglas que el inicio de sesión web: correo institucional completo o cédula.
@@ -136,10 +134,7 @@ export default function Login() {
     } catch (caught) {
       setError({
         field: "form",
-        text:
-          caught instanceof ApiError
-            ? caught.message
-            : "No se pudo iniciar sesión. Inténtalo de nuevo.",
+        text: caught instanceof ApiError ? caught.message : "No se pudo iniciar sesión. Inténtalo de nuevo.",
       });
     } finally {
       setLoading(false);
@@ -147,8 +142,7 @@ export default function Login() {
   }
 
   // El error del servidor se muestra bajo la contraseña, en una línea, para no empujar la pantalla.
-  const passwordMessage =
-    error?.field === "password" || error?.field === "form" ? error.text : null;
+  const passwordMessage = error?.field === "password" || error?.field === "form" ? error.text : null;
 
   return (
     <View style={s.root}>
@@ -160,31 +154,19 @@ export default function Login() {
         resizeMode="cover"
       />
       <LinearGradient
-        colors={[
-          "rgba(4,31,51,0.7)",
-          "rgba(4,31,51,0.28)",
-          "rgba(4,31,51,0.78)",
-          colors.harbor,
-        ]}
+        colors={["rgba(4,31,51,0.7)", "rgba(4,31,51,0.28)", "rgba(4,31,51,0.78)", colors.harbor]}
         locations={[0, 0.22, 0.52, 0.86]}
         style={[s.photo, { width: win.width, height: photoHeight + 41 }]}
         pointerEvents="none"
       />
 
       {/* Sin desplazamiento: la hoja queda fija abajo y la foto ocupa el resto; con el teclado, la hoja sube compacta. */}
-      <Animated.View
-        style={[s.keyboardFill, keyboardFill]}
-        pointerEvents="none"
-      />
+      <Animated.View style={[s.keyboardFill, keyboardFill]} pointerEvents="none" />
       <Animated.View style={[{ flex: 1 }, keyboardSpace]}>
         <Animated.View
           entering={FadeIn.duration(500)}
 
-          style={[
-            s.brand,
-            keyboardOpen ? s.brandCompact : null,
-            { paddingTop: insets.top + 18 },
-          ]}
+          style={[s.brand, keyboardOpen ? s.brandCompact : null, { paddingTop: insets.top + 18 }]}
           onLayout={(event) => {
             const height = event.nativeEvent.layout.height;
             if (keyboardOpen) return;
@@ -199,25 +181,13 @@ export default function Login() {
             accessibilityLabel="Uleam, Universidad Laica Eloy Alfaro de Manabí"
           />
           {!keyboardOpen && type !== "none" ? (
-            <Animated.View
-              entering={FadeIn.duration(200)}
-              style={s.headlineBox}
-            >
-              <T
-                variant="display"
-                color="#fff"
-                style={[s.headline, type !== "large" && s.headlineCompact]}
-              >
+            <Animated.View entering={FadeIn.duration(200)} style={s.headlineBox}>
+              <T variant="display" color="#fff" style={[s.headline, type !== "large" && s.headlineCompact]}>
                 Tu titulación,{"\n"}paso a paso.
               </T>
               {type !== "headline" ? (
-                <T
-                  variant="body"
-                  color="rgba(255,255,255,0.92)"
-                  style={[s.tagline, type !== "large" && s.taglineCompact]}
-                >
-                  Registra tu tema, firma desde tu celular y sigue cada etapa
-                  hasta tu defensa.
+                <T variant="body" color="rgba(255,255,255,0.92)" style={[s.tagline, type !== "large" && s.taglineCompact]}>
+                  Registra tu tema, firma desde tu celular y sigue cada etapa hasta tu defensa.
                 </T>
               ) : null}
             </Animated.View>
@@ -227,11 +197,7 @@ export default function Login() {
         <Animated.View
           entering={FadeInDown.duration(550).delay(120)}
 
-          style={[
-            s.sheet,
-            keyboardOpen && s.sheetExpanded,
-            { paddingBottom: keyboardOpen ? 16 : insets.bottom + 8 },
-          ]}
+          style={[s.sheet, keyboardOpen && s.sheetExpanded, { paddingBottom: keyboardOpen ? 16 : insets.bottom + 8 }]}
         >
           <Animated.View>
             <T variant="title">Inicia sesión</T>
@@ -270,18 +236,13 @@ export default function Login() {
             <T variant="label">{text.label}</T>
             <View>
               <View style={s.inputIcon} pointerEvents="none">
-                {audience === "student" ? (
-                  <IdCard color={colors.uleam} size={19} />
-                ) : (
-                  <Mail color={colors.uleam} size={19} />
-                )}
+                {audience === "student" ? <IdCard color={colors.uleam} size={19} /> : <Mail color={colors.uleam} size={19} />}
               </View>
               <Input
                 value={identifier}
                 onChangeText={(value) => {
                   setIdentifier(value);
-                  if (error?.field === "identifier" || error?.field === "form")
-                    setError(null);
+                  if (error?.field === "identifier" || error?.field === "form") setError(null);
                 }}
                 placeholder={text.placeholder}
                 autoCapitalize="none"
@@ -297,11 +258,7 @@ export default function Login() {
                 accessibilityLabel={text.label}
               />
             </View>
-            {error?.field === "identifier" ? (
-              <FieldMessage text={error.text} />
-            ) : keyboardOpen ? null : (
-              <T variant="small">{text.hint}</T>
-            )}
+            {error?.field === "identifier" ? <FieldMessage text={error.text} /> : keyboardOpen ? null : <T variant="small">{text.hint}</T>}
           </Animated.View>
 
           <Animated.View style={{ marginTop: 14, gap: 6 }}>
@@ -315,8 +272,7 @@ export default function Login() {
                 value={password}
                 onChangeText={(value) => {
                   setPassword(value);
-                  if (error?.field === "password" || error?.field === "form")
-                    setError(null);
+                  if (error?.field === "password" || error?.field === "form") setError(null);
                 }}
                 placeholder="Tu contraseña"
                 secureTextEntry={!showPassword}
@@ -332,45 +288,24 @@ export default function Login() {
                 style={s.eye}
                 onPress={() => setShowPassword((v) => !v)}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
-                }
+                accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                 hitSlop={8}
               >
-                {showPassword ? (
-                  <EyeOff color={colors.muted} size={20} />
-                ) : (
-                  <Eye color={colors.muted} size={20} />
-                )}
+                {showPassword ? <EyeOff color={colors.muted} size={20} /> : <Eye color={colors.muted} size={20} />}
               </Pressable>
             </View>
-            {passwordMessage ? (
-              <FieldMessage
-                text={passwordMessage}
-                alert={error?.field === "form"}
-              />
-            ) : null}
+            {passwordMessage ? <FieldMessage text={passwordMessage} alert={error?.field === "form"} /> : null}
           </Animated.View>
 
           <Animated.View>
-            <Button
-              title="Ingresar"
-              icon={ArrowRight}
-              size="lg"
-              onPress={submit}
-              loading={loading}
-              style={{ marginTop: 18 }}
-            />
+            <Button title="Ingresar" icon={ArrowRight} size="lg" onPress={submit} loading={loading} style={{ marginTop: 18 }} />
           </Animated.View>
 
           {keyboardOpen ? null : (
             <Animated.View entering={FadeIn.duration(180)}>
               <Pressable
                 onPress={() => setShowForgot((v) => !v)}
-                style={({ pressed }) => [
-                  s.forgotLink,
-                  pressed && { opacity: 0.6 },
-                ]}
+                style={({ pressed }) => [s.forgotLink, pressed && { opacity: 0.6 }]}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: showForgot }}
               >
@@ -380,10 +315,23 @@ export default function Login() {
               </Pressable>
               {showForgot ? (
                 <View style={s.forgot}>
-                  <Info color={colors.uleam} size={18} />
-                  <T variant="small" color={colors.ink2} style={{ flex: 1 }}>
-                    {text.forgot}
-                  </T>
+                  <View style={{ flexDirection: "row", gap: 10 }}>
+                    <Info color={forgot.error ? colors.danger : colors.uleam} size={18} />
+                    <T variant="small" color={forgot.error ? colors.danger : colors.ink2} style={{ flex: 1 }}>
+                      {forgot.message ||
+                        "Te enviaremos un enlace a tu correo institucional para elegir una contraseña nueva. Usa el correo o la cédula que escribiste arriba."}
+                    </T>
+                  </View>
+                  {forgot.message && !forgot.error ? null : (
+                    <Button
+                      title="Enviarme el enlace"
+                      icon={Mail}
+                      variant="secondary"
+                      size="sm"
+                      loading={forgot.sending}
+                      onPress={sendReset}
+                    />
+                  )}
                 </View>
               ) : null}
               {__DEV__ ? (
@@ -401,17 +349,9 @@ export default function Login() {
 
 function FieldMessage({ text, alert }: { text: string; alert?: boolean }) {
   return (
-    <View
-      style={s.fieldMessage}
-      accessibilityRole={alert ? "alert" : undefined}
-    >
+    <View style={s.fieldMessage} accessibilityRole={alert ? "alert" : undefined}>
       <CircleAlert color={colors.danger} size={15} style={{ marginTop: 2 }} />
-      <T
-        variant="small"
-        color={colors.danger}
-        weight="medium"
-        style={{ flex: 1 }}
-      >
+      <T variant="small" color={colors.danger} weight="medium" style={{ flex: 1 }}>
         {text}
       </T>
     </View>
@@ -493,9 +433,7 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   forgot: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
+    gap: 12,
     backgroundColor: colors.uleam50,
     borderRadius: radius.md,
     padding: 14,

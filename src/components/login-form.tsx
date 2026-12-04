@@ -2,11 +2,11 @@
 
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { signIn } from "next-auth/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   BriefcaseBusiness,
-  ChevronDown,
   Eye,
   EyeOff,
   GraduationCap,
@@ -28,14 +28,12 @@ const copy = {
     placeholder: `usuario@${STUDENT_EMAIL_DOMAIN}`,
     hint: `Ingresa tu correo institucional completo (@${STUDENT_EMAIL_DOMAIN}) o tu cédula de 10 dígitos.`,
     icon: IdCard,
-    forgot: "Pide a la secretaría académica de tu facultad que restablezca tu contraseña. Lleva tu cédula.",
   },
   staff: {
     label: "Correo institucional",
     placeholder: "nombre.apellido@uleam.edu.ec",
     hint: "Usa tu cuenta del personal @uleam.edu.ec.",
     icon: Mail,
-    forgot: "Solicita el restablecimiento al administrador del sistema de titulación.",
   },
 } as const;
 
@@ -52,7 +50,6 @@ export function LoginForm({
   const [audience, setAudience] = useState<Audience>("student");
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
-  const [showForgot, setShowForgot] = useState(false);
   const [loading, setLoading] = useState<"password" | "microsoft" | null>(null);
   const [error, setError] = useState(initialError);
   const [fieldErrors, setFieldErrors] = useState<{ identifier?: string; password?: string }>({});
@@ -73,7 +70,6 @@ export function LoginForm({
     setAudience(next);
     setError("");
     setFieldErrors({});
-    setShowForgot(false);
     try {
       localStorage.setItem(AUDIENCE_KEY, next);
     } catch {
@@ -242,22 +238,10 @@ export function LoginForm({
           <div className={`field${fieldErrors.password ? " has-error" : ""}`}>
             <div className="field-label-row">
               <label htmlFor="password">Contraseña</label>
-              <button
-                type="button"
-                className="link-button"
-                aria-expanded={showForgot}
-                aria-controls="forgot-help"
-                onClick={() => setShowForgot((value) => !value)}
-              >
+              <Link className="link-button" href="/recuperar">
                 ¿Olvidaste tu contraseña?
-                <ChevronDown aria-hidden="true" className={showForgot ? "is-open" : undefined} />
-              </button>
+              </Link>
             </div>
-            {showForgot && (
-              <p className="forgot-help" id="forgot-help">
-                {text.forgot}
-              </p>
-            )}
             <div className="input-icon input-affix">
               <LockKeyhole aria-hidden="true" />
               <input
