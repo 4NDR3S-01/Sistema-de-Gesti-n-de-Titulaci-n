@@ -54,34 +54,22 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
     return sections;
   }
 
-  sections.push(
-    {
-      title: "Estudiantes",
-      links: [
-        { href: "/estudiantes", label: "Listado de estudiantes", icon: UsersRound },
-        { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus },
-      ],
-    },
-    {
-      title: "Secretaría",
-      links: [
-        {
-          href: "/aprobacion-pat-2",
-          label: "Aprobación de PAT 2",
-          icon: ClipboardCheck,
-          count: pendingReviews,
-        },
-        { href: "/tribunales", label: "Tribunales de defensa", icon: Gavel },
-        { href: "/docentes", label: "Docentes", icon: UserRound },
-        { href: "/opciones-titulacion", label: "Opciones de titulación", icon: GraduationCap },
-      ],
-    },
-  );
+  sections.push({
+    title: "Secretaría",
+    links: [
+      { href: "/aprobacion-pat-2", label: "Aprobación de PAT 2", icon: ClipboardCheck, count: pendingReviews },
+      { href: "/tribunales", label: "Tribunales de defensa", icon: Gavel },
+      { href: "/estudiantes", label: "Estudiantes", icon: UsersRound },
+      { href: "/docentes", label: "Docentes", icon: UserRound },
+    ],
+  });
 
   if (role === "ADMIN") {
     sections.push({
       title: "Administración",
       links: [
+        { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus },
+        { href: "/opciones-titulacion", label: "Opciones de titulación", icon: GraduationCap },
         { href: "/admin/usuarios", label: "Usuarios", icon: Users },
         { href: "/admin/carreras", label: "Carreras y facultades", icon: Building2 },
         { href: "/admin/correo", label: "Correo y notificaciones", icon: Mail },

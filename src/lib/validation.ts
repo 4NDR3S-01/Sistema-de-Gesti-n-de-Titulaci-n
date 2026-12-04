@@ -606,3 +606,6 @@ export const teacherSchema = z.object({
       .max(200, "El título no puede superar 200 caracteres."),
   ),
 });
+
+/** Contraseña temporal que secretaría o administración da a un estudiante. */
+export const passwordResetSchema = z.object({ password: passwordField });

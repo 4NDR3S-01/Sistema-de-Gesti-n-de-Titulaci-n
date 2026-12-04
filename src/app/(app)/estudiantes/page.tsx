@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: "Estudiantes" };
 
 export default async function StudentsPage(props: PageProps<"/estudiantes">) {
   // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
-  await requireUser(staffRoles);
+  const user = await requireUser(staffRoles);
   const params = await props.searchParams;
   const search = searchParam(params.q);
   const facultyId = Number(searchParam(params.facultad)) || undefined;
@@ -51,11 +51,17 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
       <PageHeader
         eyebrow="Gestión académica"
         title="Estudiantes"
-        description="Consulta, busca y actualiza la información de los estudiantes registrados."
+        description={
+          user.role === "ADMIN"
+            ? "Consulta, busca y actualiza la información de los estudiantes registrados."
+            : "Busca a un estudiante para corregir sus datos o restablecer su contraseña."
+        }
         actions={
-          <Link className="btn btn-primary" href="/estudiantes/nuevo">
-            <UserPlus aria-hidden="true" /> Nuevo estudiante
-          </Link>
+          user.role === "ADMIN" ? (
+            <Link className="btn btn-primary" href="/estudiantes/nuevo">
+              <UserPlus aria-hidden="true" /> Nuevo estudiante
+            </Link>
+          ) : undefined
         }
       />
 

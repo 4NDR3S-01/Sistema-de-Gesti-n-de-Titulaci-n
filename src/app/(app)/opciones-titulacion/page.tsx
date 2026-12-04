@@ -4,7 +4,6 @@ import { updateCareerApprovalAction } from "@/app/(app)/opciones-titulacion/acti
 import { SubmitButton } from "@/components/form-controls";
 import { FlashToast } from "@/components/toast";
 import { Badge, EmptyState, PageHeader, searchParam } from "@/components/ui";
-import { staffRoles } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
 import { listCareers } from "@/lib/data/catalogs";
 import { careerApprovalChoices, COMPLEXIVO_OPTION } from "@/lib/pat-options";
@@ -13,7 +12,7 @@ export const metadata: Metadata = { title: "Opciones de titulación" };
 
 export default async function TitlingOptionsPage(props: PageProps<"/opciones-titulacion">) {
   // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
-  await requireUser(staffRoles);
+  await requireUser(["ADMIN"]);
   const params = await props.searchParams;
   const ok = searchParam(params.ok);
   const error = searchParam(params.error);

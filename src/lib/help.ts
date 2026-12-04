@@ -135,19 +135,19 @@ const secretary: HelpTopic[] = [
 ];
 
 const people: HelpTopic = {
-  title: "Estudiantes, docentes y opciones",
+  title: "Estudiantes y docentes",
   items: [
     {
-      q: "¿Cómo registro a un estudiante?",
-      a: "En «Nuevo estudiante» completa sus datos y una contraseña inicial. El estudiante entra con su correo institucional o su cédula y completa el resto en «Mis datos».",
+      q: "Un estudiante olvidó su contraseña",
+      a: "En «Estudiantes» búscalo por su cédula, ábrelo y usa «Restablecer contraseña» con una contraseña temporal. Verifica su cédula antes. Se cierran sus sesiones abiertas; pídele que la cambie en «Mi cuenta».",
+    },
+    {
+      q: "¿Puedo corregir los datos de un estudiante?",
+      a: "Sí. En «Estudiantes» ábrelo y corrige sus datos personales o académicos, por ejemplo la cédula o la carrera. Registrar estudiantes nuevos lo hace administración.",
     },
     {
       q: "¿Para qué sirven los docentes?",
-      a: "Los docentes no inician sesión: se eligen como tutores y como integrantes de los tribunales. Mantén su nombre y título al día en «Docentes».",
-    },
-    {
-      q: "Un estudiante olvidó su contraseña",
-      a: "Pide al administrador del sistema que la restablezca desde «Usuarios». Luego el estudiante puede cambiarla en «Mi cuenta».",
+      a: "Los docentes no inician sesión: se eligen como tutores y como integrantes de los tribunales.",
     },
   ],
 };
@@ -157,12 +157,16 @@ const admin: HelpTopic[] = [
     title: "Administración",
     items: [
       {
+        q: "¿Cómo registro a un estudiante?",
+        a: "En «Nuevo estudiante» completa sus datos y una contraseña inicial. El estudiante entra con su correo institucional o su cédula y completa el resto en «Mis datos».",
+      },
+      {
         q: "¿Cómo restablezco una contraseña?",
         a: "En «Usuarios» edita a la persona y escribe una nueva contraseña. Pídele que la cambie en «Mi cuenta» al entrar.",
       },
       {
-        q: "¿Dónde cambio carreras y facultades?",
-        a: "En «Carreras y facultades». Los cambios se reflejan en los formularios de los estudiantes.",
+        q: "¿Dónde cambio carreras, facultades y opciones de titulación?",
+        a: "En «Carreras y facultades» y en «Opciones de titulación». Los cambios se reflejan en los formularios de los estudiantes.",
       },
       {
         q: "¿Cómo pruebo que los correos salen?",

@@ -4,13 +4,12 @@ import { StudentForm } from "@/components/student-form";
 import { Alert, BackLink, PageHeader } from "@/components/ui";
 import { listCareers } from "@/lib/data/catalogs";
 import { requireUser } from "@/lib/current-user";
-import { staffRoles } from "@/lib/auth-roles";
 
 export const metadata: Metadata = { title: "Nuevo estudiante" };
 
 export default async function NewStudentPage() {
   // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
-  await requireUser(staffRoles);
+  await requireUser(["ADMIN"]);
   const careers = await listCareers({ onlyActive: true });
 
   return (
