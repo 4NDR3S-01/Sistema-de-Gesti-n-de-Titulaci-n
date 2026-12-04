@@ -29,7 +29,7 @@ function monthWeeks(date: string): string[] {
 }
 
 /** Calendario de defensas: semana (o un día en el celular) y mes. Tocar una defensa abre su detalle. */
-export function DefenseCalendar({ board }: { board: Board }) {
+export function DefenseCalendar({ board, careers }: { board: Board; careers: string[] }) {
   const [view, setView] = useState<"week" | "month">("week");
   const [anchor, setAnchor] = useState(board.now.date);
   const [day, setDay] = useState(() => Math.min(4, Math.max(0, new Date(`${board.now.date}T12:00:00Z`).getUTCDay() - 1)));
@@ -349,8 +349,10 @@ export function DefenseCalendar({ board }: { board: Board }) {
             <MemoDownload
               key={open.id}
               tribunalId={open.id}
-              career={open.career}
+              defenseDate={open.date}
               today={board.now.date}
+              teachers={board.teachers}
+              careers={careers}
               missing={[
                 ...(open.date && open.time ? [] : ["fecha y hora"]),
                 ...(open.place ? [] : ["lugar"]),

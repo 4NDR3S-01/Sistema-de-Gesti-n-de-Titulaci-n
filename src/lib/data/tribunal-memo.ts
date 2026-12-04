@@ -1,6 +1,8 @@
 import "server-only";
 import { query } from "@/lib/db";
+import { listTeachers } from "@/lib/data/teachers";
 import type { MemoStudent } from "@/lib/tribunal-memo";
+import { teacherLine, type MemoCatalogs } from "@/lib/tribunal-memo-rules";
 
 /** Lo que el memorándum de convocatoria necesita de un tribunal (publicado o borrador). */
 export type TribunalMemoSource = {
@@ -43,4 +45,18 @@ export async function getTribunalMemoSource(id: number): Promise<TribunalMemoSou
       )
     : [];
   return { ...row, titles: Object.fromEntries(teachers.map((teacher) => [teacher.name, teacher.title])) };
+}
+
+/** Docentes activos (como van sobre la firma) y carreras activas, para revisar lo elegido. */
+export async function getMemoCatalogs(): Promise<MemoCatalogs> {
+  const [teachers, careers] = await Promise.all([
+    listTeachers({ onlyActive: true }),
+    query<{ name: string }>(
+      "SELECT c.name FROM careers c JOIN faculties f ON f.id = c.faculty_id WHERE c.is_active AND f.is_active ORDER BY c.name",
+    ),
+  ]);
+  return {
+    signers: teachers.map((teacher) => teacherLine(teacher.name, teacher.title)),
+    careers: careers.map((career) => career.name),
+  };
 }

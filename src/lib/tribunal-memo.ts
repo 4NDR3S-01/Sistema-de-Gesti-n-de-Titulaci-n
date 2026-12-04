@@ -1,5 +1,7 @@
 import AdmZip from "adm-zip";
 
+export { degreeSuffix, teacherLine } from "@/lib/tribunal-memo-rules";
+
 /**
  * Memorándum de convocatoria a la defensa (plantilla Word de la comisión académica).
  * La plantilla es el .docx original con marcadores {{clave}} en lugar de los datos;
@@ -55,23 +57,6 @@ export function memoDate(iso: string): string {
 /** "11:00" → "11H00". */
 export function memoTime(time: string): string {
   return time.slice(0, 5).replace(":", "H");
-}
-
-/** Abreviatura del grado de cuarto nivel a partir del título del catálogo de docentes. */
-export function degreeSuffix(title: string | null | undefined): string {
-  const value = title?.trim() ?? "";
-  if (!value) return "";
-  if (/^(ph\.?\s?d|doctor|doctora|dr\.?|dra\.?)\b/i.test(value)) return "Ph.D.";
-  if (/^(mag[ií]ster|m[aá]ster|magister|msc|m\.sc|mg)\b/i.test(value)) return "Mg.";
-  // Ya viene abreviado (Mg., PhD., MSc.).
-  return value.length <= 10 ? value : "";
-}
-
-/** "Ing. Aldo Mendoza González" + "Magíster en …" → "Ing. Aldo Mendoza González, Mg.". */
-export function teacherLine(name: string, title: string | null | undefined): string {
-  const suffix = degreeSuffix(title);
-  const clean = name.trim().replace(/\s+/g, " ");
-  return suffix && !clean.toLowerCase().endsWith(suffix.toLowerCase()) ? `${clean}, ${suffix}` : clean;
 }
 
 const courtesy = (sex: string | null) => (sex === "FEMENINO" ? "Srta. " : sex === "MASCULINO" ? "Sr. " : "");
