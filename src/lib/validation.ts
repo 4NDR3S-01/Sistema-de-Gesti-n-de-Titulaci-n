@@ -624,6 +624,34 @@ export const teacherSchema = z.object({
   ),
 });
 
+/** Correo opcional del docente: recibe sus convocatorias. */
+export const teacherEmailSchema = z.preprocess(
+  emptyToUndefined,
+  z.string().trim().toLowerCase().email("Escribe un correo válido (o déjalo vacío).").max(150).optional(),
+);
+
+const isoDate = (label: string) =>
+  z
+    .string({ required_error: `Elige ${label}.` })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, `Elige ${label}.`)
+    .refine((value) => !Number.isNaN(Date.parse(`${value}T12:00:00Z`)), "Esa fecha no existe.");
+
+/** Permiso de un docente (vacaciones, licencia, comisión). */
+export const absenceSchema = z
+  .object({
+    teacherId: z.coerce.number({ invalid_type_error: "Elige el docente." }).int().positive("Elige el docente."),
+    from: isoDate("la fecha de inicio"),
+    to: isoDate("la fecha de fin"),
+    reason: z.string({ required_error: "Escribe el motivo." }).trim().min(3, "Escribe el motivo (p. ej. Vacaciones).").max(120),
+  })
+  .refine((value) => value.to >= value.from, { path: ["to"], message: "La fecha de fin no puede ser antes del inicio." });
+
+/** Día sin actividad (feriado, evento institucional). */
+export const closedDaySchema = z.object({
+  date: isoDate("el día"),
+  label: z.string({ required_error: "Escribe el motivo." }).trim().min(3, "Escribe el motivo (p. ej. Feriado).").max(120),
+});
+
 /** Motivo para deshacer una aprobación hecha por error. */
 export const revertApprovalSchema = z.object({
   reason: z

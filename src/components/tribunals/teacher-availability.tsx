@@ -2,12 +2,23 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Search, UserPlus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, TriangleAlert, UserPlus, X } from "lucide-react";
 import { saveDraftAction } from "@/app/(app)/tribunales/actions";
 import { toast } from "@/components/toast";
 import { dayLabel, longDay } from "@/components/tribunals/dates";
-import { addDays, hourLabel, mondayOf, slotProblems, teacherWeek, weekDates, workload, type TeacherCell } from "@/lib/schedule-rules";
-import type { Board, DraftFields } from "@/lib/tribunal-board";
+import {
+  addDays,
+  hourLabel,
+  mondayOf,
+  shortDate,
+  slotProblems,
+  slotWarnings,
+  teacherWeek,
+  weekDates,
+  workload,
+  type TeacherCell,
+} from "@/lib/schedule-rules";
+import { activeOf, busyOf, type Board, type DraftFields } from "@/lib/tribunal-board";
 
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -25,7 +36,7 @@ const ROLES: { key: keyof DraftFields; label: string }[] = [
 export function TeacherAvailability({ board, initial }: { board: Board; initial?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const busy = useMemo(() => ({ classes: board.classes, defenses: board.defenses }), [board]);
+  const busy = useMemo(() => busyOf(board), [board]);
   const [search, setSearch] = useState("");
   const [teacher, setTeacher] = useState(
     initial && board.teachers.some((item) => item.name === initial) ? initial : (board.teachers[0]?.name ?? ""),
@@ -46,6 +57,8 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
   const load = loads.get(teacher) ?? { published: 0, drafts: 0 };
   const free = week.flat().filter((cell) => cell.kind === "free").length;
   const candidate = board.candidates.find((item) => item.registrationId === topic);
+  const noClasses = Boolean(current) && !board.classes.some((block) => block.teacher === teacher);
+  const leaves = board.absences.filter((item) => item.teacher === teacher);
 
   const openPropose = (cell: TeacherCell) => {
     setSlot(cell);
@@ -76,6 +89,21 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
           },
           busy,
           board.now,
+        )
+      : [];
+  const warnings =
+    merged && merged.defenseDate && merged.defenseTime && !problems.length
+      ? slotWarnings(
+          merged.defenseDate,
+          Number(merged.defenseTime.slice(0, 2)),
+          {
+            people: [merged.tutor, merged.president, merged.memberOne, merged.memberTwo],
+            place: merged.place,
+            excludeRegistrationId: candidate?.registrationId,
+          },
+          busy,
+          board.now,
+          activeOf(board),
         )
       : [];
   const replaced = candidate && candidate.draft[role] && candidate.draft[role] !== teacher ? candidate.draft[role] : null;
@@ -153,6 +181,28 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
                 </div>
               </dl>
             </header>
+            {noClasses ? (
+              <p className="alert alert-info availability-note">
+                <span>
+                  Este docente no tiene horario de clases cargado: las horas libres podrían no ser reales. Administración lo carga en
+                  «Docentes».
+                </span>
+              </p>
+            ) : null}
+            {leaves.length ? (
+              <p className="alert alert-warning availability-note">
+                <span>
+                  Permisos:{" "}
+                  {leaves
+                    .map(
+                      (item) =>
+                        `${item.reason} (${item.from === item.to ? shortDate(item.from) : `${shortDate(item.from)} – ${shortDate(item.to)}`})`,
+                    )
+                    .join(", ")}
+                  .
+                </span>
+              </p>
+            ) : null}
             <div className="slot-matrix-nav">
               <button
                 type="button"
@@ -202,7 +252,7 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
                       </button>
                     ) : (
                       <span key={cell.date} role="gridcell" className={`teacher-cell is-${cell.kind}`} title={cell.label}>
-                        {cell.kind === "class" ? cell.label : cell.kind === "defense" || cell.kind === "draft" ? cell.label : null}
+                        {cell.kind === "past" ? null : cell.kind === "absent" ? `Permiso: ${cell.label}` : cell.label}
                       </span>
                     ),
                   )}
@@ -221,6 +271,9 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
               </li>
               <li>
                 <span className="teacher-cell is-draft" aria-hidden="true" /> Borrador
+              </li>
+              <li>
+                <span className="teacher-cell is-absent" aria-hidden="true" /> Permiso o feriado
               </li>
             </ul>
           </>
@@ -276,8 +329,16 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
                       </option>
                     ))}
                   </select>
-                  {replaced ? <small className="field-hint">Reemplaza a {replaced}.</small> : null}
                 </div>
+                {replaced ? (
+                  <div className="alert alert-warning" role="status">
+                    <TriangleAlert aria-hidden="true" />
+                    <strong>
+                      Reemplaza a {replaced} como {ROLES.find((item) => item.key === role)?.label.toLowerCase()}.
+                    </strong>
+                    <span>{replaced} sale del borrador de este tema. Si no quieres eso, elige otro rol.</span>
+                  </div>
+                ) : null}
                 <label className="choice">
                   <input type="checkbox" checked={useSlot} onChange={(event) => setUseSlot(event.target.checked)} />
                   <span>
@@ -298,6 +359,13 @@ export function TeacherAvailability({ board, initial }: { board: Board; initial?
                       ))}
                     </ul>
                   </div>
+                ) : null}
+                {warnings.length ? (
+                  <ul className="alert alert-info propose-warnings">
+                    {warnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
                 ) : null}
                 {error ? (
                   <p className="field-error" role="alert">

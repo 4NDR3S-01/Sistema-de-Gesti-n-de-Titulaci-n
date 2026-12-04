@@ -23,7 +23,13 @@ export type DefenseBlock = {
   student: string;
 };
 
-export type Busy = { classes: ClassBlock[]; defenses: DefenseBlock[] };
+/** Día sin actividad (feriado o lo que registre administración). */
+export type ClosedDay = { date: string; label: string };
+
+/** Permiso del docente (vacaciones, licencia, comisión): esos días cuenta como ocupado. */
+export type Absence = { teacher: string; from: string; to: string; reason: string };
+
+export type Busy = { classes: ClassBlock[]; defenses: DefenseBlock[]; closed?: ClosedDay[]; absences?: Absence[] };
 
 /** Para quién se busca el horario. */
 export type Wanted = { people: (string | null | undefined)[]; place?: string | null; excludeRegistrationId?: number };
@@ -70,6 +76,10 @@ const minutes = (time: string) => {
   return h * 60 + (m || 0);
 };
 
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+/** 2026-12-04 → «4 dic». */
+export const shortDate = (date: string) => `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
+
 const placeKey = (place: string) => place.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 const named = (people: Wanted["people"]) => [...new Set(people.filter((name): name is string => Boolean(name?.trim())))];
@@ -82,6 +92,8 @@ export function slotProblems(date: string, hour: number, wanted: Wanted, busy: B
     problems.push(`La defensa empieza en punto, entre las ${hourLabel(FIRST_HOUR)} y las ${hourLabel(LAST_HOUR)}.`);
   }
   if (date < now.date || (date === now.date && hour <= now.hour)) problems.push("Esa hora ya pasó.");
+  const closed = busy.closed?.find((day) => day.date === date);
+  if (closed) problems.push(`Ese día no hay actividad: ${closed.label}.`);
   if (problems.length) return problems;
 
   const start = hour * 60;
@@ -90,6 +102,14 @@ export function slotProblems(date: string, hour: number, wanted: Wanted, busy: B
   const people = named(wanted.people);
   const keys = new Map(people.map((name) => [teacherKey(name), name]));
 
+  for (const absence of busy.absences ?? []) {
+    const who = keys.get(teacherKey(absence.teacher));
+    if (who && absence.from <= date && absence.to >= date) {
+      problems.push(
+        `${who} tiene permiso (${absence.reason}) ${absence.from === absence.to ? `ese día` : `del ${shortDate(absence.from)} al ${shortDate(absence.to)}`}.`,
+      );
+    }
+  }
   for (const block of busy.classes) {
     const who = keys.get(teacherKey(block.teacher));
     if (who && block.weekday === day && minutes(block.start) < end && minutes(block.end) > start) {
@@ -134,7 +154,12 @@ export function firstFreeSlot(from: string, wanted: Wanted, busy: Busy, now: Now
   return null;
 }
 
-export type TeacherCell = { date: string; hour: number; kind: "class" | "defense" | "draft" | "free" | "past"; label?: string };
+export type TeacherCell = {
+  date: string;
+  hour: number;
+  kind: "class" | "defense" | "draft" | "free" | "past" | "closed" | "absent";
+  label?: string;
+};
 
 /** Semana de un docente: clases, defensas, borradores y horas libres. */
 export function teacherWeek(monday: string, teacher: string, busy: Busy, now: Now): TeacherCell[][] {
@@ -142,6 +167,10 @@ export function teacherWeek(monday: string, teacher: string, busy: Busy, now: No
   return DEFENSE_HOURS.map((hour) =>
     weekDates(monday).map((date): TeacherCell => {
       const start = hour * 60;
+      const closed = busy.closed?.find((day) => day.date === date);
+      if (closed) return { date, hour, kind: "closed", label: closed.label };
+      const absence = busy.absences?.find((item) => teacherKey(item.teacher) === key && item.from <= date && item.to >= date);
+      if (absence) return { date, hour, kind: "absent", label: absence.reason };
       const lesson = busy.classes.find(
         (block) =>
           teacherKey(block.teacher) === key &&
@@ -172,4 +201,80 @@ export function workload(teacher: string, defenses: DefenseBlock[]): { published
     published: mine.filter((item) => item.status === "PUBLISHED").length,
     drafts: mine.filter((item) => item.status === "DRAFT").length,
   };
+}
+
+/** Horas que faltan para la defensa (aprox., por horas en punto). */
+export function hoursUntil(date: string, hour: number, now: Now): number {
+  const days = Math.round((utc(date).getTime() - utc(now.date).getTime()) / 86_400_000);
+  return days * 24 + hour - now.hour;
+}
+
+/** Menos de esto entre el aviso y la defensa pide una confirmación extra. */
+export const SHORT_NOTICE_HOURS = 48;
+/** Con esta defensa, el docente llegaría a tantas el mismo día: se avisa (no se bloquea). */
+export const HEAVY_DAY = 3;
+
+export const isShortNotice = (date: string, hour: number, now: Now) => hoursUntil(date, hour, now) < SHORT_NOTICE_HOURS;
+
+/**
+ * Avisos que no bloquean: poca anticipación, docentes con muchas defensas ese día, docentes sin
+ * horario de clases cargado (podrían tener clase) y docentes inactivos.
+ */
+export function slotWarnings(date: string, hour: number, wanted: Wanted, busy: Busy, now: Now, catalog: { active: string[] }): string[] {
+  const warnings: string[] = [];
+  const hours = hoursUntil(date, hour, now);
+  if (hours > 0 && hours < SHORT_NOTICE_HOURS) {
+    warnings.push(`Faltan menos de ${SHORT_NOTICE_HOURS} horas: avisa también por teléfono a los estudiantes y docentes.`);
+  }
+  const active = new Set(catalog.active.map(teacherKey));
+  const withClasses = new Set(busy.classes.map((block) => teacherKey(block.teacher)));
+  for (const person of named(wanted.people)) {
+    const key = teacherKey(person);
+    if (!active.has(key)) {
+      warnings.push(`${person} está inactivo: elige a otro docente.`);
+      continue;
+    }
+    if (!withClasses.has(key)) warnings.push(`${person} no tiene horario de clases cargado: confirma que esté libre.`);
+    const sameDay = busy.defenses.filter(
+      (item) =>
+        item.date === date &&
+        item.registrationId !== wanted.excludeRegistrationId &&
+        item.people.some((other) => other && teacherKey(other) === key),
+    ).length;
+    if (sameDay + 1 >= HEAVY_DAY) warnings.push(`${person} tendría ${sameDay + 1} defensas ese día.`);
+  }
+  return warnings;
+}
+
+/**
+ * Choques que aparecieron después de agendar (cambió un horario de clases, un permiso o un feriado,
+ * o se desactivó a un docente). Vacío si la defensa ya pasó o no tiene fecha.
+ */
+export function defenseConflicts(defense: DefenseBlock, busy: Busy, now: Now, catalog: { active: string[] }): string[] {
+  if (!defense.date || !defense.time) return [];
+  const hour = Number(defense.time.slice(0, 2));
+  if (defense.date < now.date || (defense.date === now.date && hour <= now.hour)) return [];
+  const problems = slotProblems(
+    defense.date,
+    hour,
+    { people: defense.people, place: defense.place, excludeRegistrationId: defense.registrationId },
+    busy,
+    now,
+  );
+  const active = new Set(catalog.active.map(teacherKey));
+  for (const person of named(defense.people)) {
+    if (!active.has(teacherKey(person))) problems.push(`${person} está inactivo: reemplázalo.`);
+  }
+  return problems;
+}
+
+/** Qué cambia al reprogramar (para mostrarlo antes de guardar y avisar). */
+export function describeChanges(
+  before: Record<string, string | null | undefined>,
+  after: Record<string, string | null | undefined>,
+  labels: Record<string, string>,
+): { label: string; from: string; to: string }[] {
+  return Object.entries(labels)
+    .filter(([key]) => (before[key] ?? "").trim() !== (after[key] ?? "").trim())
+    .map(([key, label]) => ({ label, from: before[key]?.trim() || "—", to: after[key]?.trim() || "—" }));
 }

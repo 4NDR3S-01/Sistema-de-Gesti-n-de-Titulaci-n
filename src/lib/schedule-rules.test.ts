@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  defenseConflicts,
+  describeChanges,
+  hoursUntil,
+  slotWarnings,
   ecuadorNow,
   firstFreeSlot,
   mondayOf,
@@ -92,4 +96,70 @@ it("semana del docente y su carga", () => {
   expect(week[0][0].kind).toBe("past");
   expect(week[0][1].kind).toBe("free");
   expect(workload("Ing. Luis Mera", busy.defenses)).toEqual({ published: 0, drafts: 1 });
+});
+
+describe("casos reales", () => {
+  const extra: Busy = {
+    ...busy,
+    closed: [{ date: "2026-12-25", label: "Navidad" }],
+    absences: [{ teacher: "Ing. Ana Loor", from: "2026-12-14", to: "2026-12-18", reason: "Vacaciones" }],
+  };
+  const catalog = { active: ["Ing. Ana Loor", "Ing. Luis Mera"] };
+
+  it("un feriado bloquea el día y el primer horario libre lo salta", () => {
+    expect(slotProblems("2026-12-25", 9, { people: [] }, extra, now)).toEqual(["Ese día no hay actividad: Navidad."]);
+    expect(firstFreeSlot("2026-12-25", { people: [] }, extra, now)).toEqual({ date: "2026-12-28", hour: 7 });
+  });
+
+  it("un permiso cuenta como ocupado y se ve en su semana", () => {
+    expect(slotProblems("2026-12-15", 9, { people: ["Ing. Ana Loor"] }, extra, now)).toEqual([
+      "Ing. Ana Loor tiene permiso (Vacaciones) del 14 dic al 18 dic.",
+    ]);
+    expect(teacherWeek("2026-12-14", "Ing. Ana Loor", extra, now)[0][0]).toMatchObject({ kind: "absent", label: "Vacaciones" });
+  });
+
+  it("avisa poca anticipación, docente inactivo, sin horario y día cargado", () => {
+    expect(hoursUntil("2026-12-08", 9, now)).toBe(23);
+    const loaded: Busy = {
+      ...extra,
+      defenses: [8, 9].map((h, i) => ({
+        id: 20 + i,
+        registrationId: 20 + i,
+        date: "2026-12-08",
+        time: `0${h}:00`,
+        place: null,
+        people: ["Ing. Ana Loor"],
+        status: "PUBLISHED" as const,
+        student: "X",
+      })),
+    };
+    expect(
+      slotWarnings("2026-12-08", 15, { people: ["Ing. Ana Loor", "Ing. Luis Mera", "Ing. Ex Docente"] }, loaded, now, catalog),
+    ).toEqual([
+      "Faltan menos de 48 horas: avisa también por teléfono a los estudiantes y docentes.",
+      "Ing. Ana Loor tendría 3 defensas ese día.",
+      "Ing. Luis Mera no tiene horario de clases cargado: confirma que esté libre.",
+      "Ing. Ex Docente está inactivo: elige a otro docente.",
+    ]);
+    expect(slotWarnings("2026-12-21", 15, { people: ["Ing. Ana Loor"] }, loaded, now, catalog)).toEqual([]);
+  });
+
+  it("detecta choques nuevos en una defensa ya agendada", () => {
+    const defense = { ...busy.defenses[0], date: "2026-12-15", time: "09:00", people: ["Ing. Ana Loor", "Ing. Baja"] };
+    expect(defenseConflicts(defense, extra, now, catalog)).toEqual([
+      "Ing. Ana Loor tiene permiso (Vacaciones) del 14 dic al 18 dic.",
+      "Ing. Baja está inactivo: reemplázalo.",
+    ]);
+    expect(defenseConflicts({ ...defense, date: "2026-12-01" }, extra, now, catalog)).toEqual([]);
+  });
+
+  it("describe lo que cambia al reprogramar", () => {
+    expect(
+      describeChanges(
+        { place: "Aula 1", president: "A" },
+        { place: "Aula 2", president: "A" },
+        { place: "Lugar", president: "Presidente/a" },
+      ),
+    ).toEqual([{ label: "Lugar", from: "Aula 1", to: "Aula 2" }]);
+  });
 });

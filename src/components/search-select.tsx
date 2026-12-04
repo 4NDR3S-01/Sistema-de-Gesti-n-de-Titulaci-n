@@ -3,7 +3,13 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronsUpDown, Search, X } from "lucide-react";
 
-export type SearchOption = { value: string; label: string; detail?: string | null };
+export type SearchOption = {
+  value: string;
+  label: string;
+  detail?: string | null;
+  /** Resalta el detalle como aviso (p. ej. «ocupado a esa hora»). */
+  tone?: "warning";
+};
 
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -128,7 +134,7 @@ export function SearchSelect({
               >
                 <span>
                   <strong>{option.label}</strong>
-                  {option.detail ? <small>{option.detail}</small> : null}
+                  {option.detail ? <small className={option.tone === "warning" ? "is-warning" : undefined}>{option.detail}</small> : null}
                 </span>
                 {option.value === value ? <Check aria-hidden="true" /> : null}
               </li>

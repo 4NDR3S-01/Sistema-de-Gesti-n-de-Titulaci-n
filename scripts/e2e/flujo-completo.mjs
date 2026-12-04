@@ -234,10 +234,11 @@ check("«Mi defensa»: con el tema aprobado espera el tribunal", defense.data.st
 check("el personal no consulta «Mi defensa»", (await call(sec, "GET", "/api/v1/defense")).status === 403);
 const tribunal = {
   registrationId: id,
-  // Siempre en el futuro y de lunes a viernes: la fecha de la defensa no puede ser pasada.
+  // Siempre en el futuro, de lunes a viernes y fuera de feriados: la fecha no puede ser pasada.
   defenseDate: (() => {
+    const closed = execSync(`psql "${DB}" -tAc "SELECT day FROM closed_days"`).toString().split("\n");
     const day = new Date(Date.now() + 14 * 86400000);
-    while ([0, 6].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate() + 1);
+    while ([0, 6].includes(day.getUTCDay()) || closed.includes(day.toISOString().slice(0, 10))) day.setUTCDate(day.getUTCDate() + 1);
     return day.toISOString().slice(0, 10);
   })(),
   defenseTime: "11:00",
@@ -265,6 +266,30 @@ check("no se asigna si un docente tiene clase", r.status === 422 && JSON.stringi
 r = await call(sec, "GET", `/api/v1/tribunals/primer-horario?registro=${id}&docente=${encodeURIComponent(tribunal.president)}&desde=${tribunal.defenseDate}`);
 check("«primer horario libre» salta la clase", r.status === 200 && r.data.slot?.date === tribunal.defenseDate && r.data.slot?.time === "07:00", JSON.stringify(r.data));
 execSync(`psql "${DB}" -qc "DELETE FROM teacher_classes WHERE subject = 'Redes'"`);
+// Casos reales: feriado, permiso del docente, docente inactivo y poca anticipación.
+execSync(`psql "${DB}" -qc "INSERT INTO closed_days (day, label) VALUES ('${tribunal.defenseDate}', 'Feriado de prueba')"`);
+r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
+check("no se asigna en un día sin actividad", r.status === 422 && JSON.stringify(r.data).includes("no hay actividad: Feriado de prueba"), JSON.stringify(r.data).slice(0, 200));
+execSync(`psql "${DB}" -qc "DELETE FROM closed_days WHERE label = 'Feriado de prueba'"`);
+execSync(`psql "${DB}" -qc "INSERT INTO teacher_absences (teacher_id, start_date, end_date, reason) SELECT id, DATE '${tribunal.defenseDate}', DATE '${tribunal.defenseDate}', 'Licencia' FROM teachers WHERE name = '${tribunal.memberOne}'"`);
+r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
+check("no se asigna a un docente con permiso", r.status === 422 && JSON.stringify(r.data).includes("tiene permiso (Licencia)"), JSON.stringify(r.data).slice(0, 200));
+execSync(`psql "${DB}" -qc "DELETE FROM teacher_absences"`);
+execSync(`psql "${DB}" -qc "UPDATE teachers SET is_active = FALSE WHERE name = '${tribunal.memberTwo}'"`);
+r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
+check("un docente inactivo se rechaza con su nombre", r.status === 422 && JSON.stringify(r.data).includes("está inactivo"), JSON.stringify(r.data).slice(0, 200));
+execSync(`psql "${DB}" -qc "UPDATE teachers SET is_active = TRUE"`);
+{
+  // Mañana (si es hábil): menos de 48 horas pide confirmar que se avisará por teléfono.
+  const closed = execSync(`psql "${DB}" -tAc "SELECT day FROM closed_days"`).toString().split("\n");
+  const tomorrow = new Date(Date.now() - 5 * 3600000 + 86400000).toISOString().slice(0, 10);
+  if (![0, 6].includes(new Date(`${tomorrow}T12:00:00Z`).getUTCDay()) && !closed.includes(tomorrow)) {
+    r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, defenseDate: tomorrow, defenseTime: "19:00" });
+    check("con menos de 48 horas pide confirmar el aviso", r.status === 422 && JSON.stringify(r.data).includes("confirmShortNotice"), JSON.stringify(r.data).slice(0, 200));
+  }
+}
+// El presidente tiene correo: recibe su convocatoria (y el aviso si lo reemplazan).
+execSync(`psql "${DB}" -qc "UPDATE teachers SET email = 'valter.mero@uleam.edu.ec' WHERE name = '${tribunal.president}'"`);
 // Borrador: aparta el horario, pero el estudiante no lo ve hasta publicarlo.
 r = await call(sec, "POST", "/api/v1/tribunals/borrador", { registrationId: id, tutor: tribunal.tutor, president: tribunal.president, defenseDate: tribunal.defenseDate, defenseTime: "11:00" });
 check("guardar un borrador incompleto", r.status === 200, JSON.stringify(r.data).slice(0, 200));

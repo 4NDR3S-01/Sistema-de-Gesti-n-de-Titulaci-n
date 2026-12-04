@@ -41,6 +41,8 @@ export default function NewTribunal() {
   const form = useForm({ registrationId: registro ?? "" });
   const [finding, setFinding] = useState(false);
   const [hint, setHint] = useState<string>();
+  // Hora al abrir la pantalla: para saber si la defensa es en menos de 48 horas.
+  const [openedAt] = useState(() => Date.now());
   const candidate = data?.candidates.find((c) => String(c.registration_id) === form.values.registrationId);
   const { set } = form;
 
@@ -66,6 +68,26 @@ export default function NewTribunal() {
   const e = (name: string) => form.errors[name]?.[0];
   const teachers = (catalog.teachers ?? []).map((teacher) => ({ value: teacher.name, label: teacher.name, detail: teacher.title }));
   const people = ROLES.map(([key]) => form.values[key]).filter(Boolean);
+  // Menos de 48 horas: se pide confirmar que se avisará también por teléfono (el servidor lo exige).
+  const { defenseDate, defenseTime } = form.values;
+  const soon =
+    Boolean(defenseDate && defenseTime) &&
+    new Date(`${defenseDate}T${defenseTime}:00-05:00`).getTime() - openedAt < 48 * 3_600_000 &&
+    new Date(`${defenseDate}T${defenseTime}:00-05:00`).getTime() > openedAt;
+  // Al reprogramar: qué cambia respecto de la convocatoria publicada.
+  const changes = editing
+    ? (
+        [
+          ["Fecha", editing.defense_date, defenseDate],
+          ["Hora", editing.defense_time.slice(0, 5), defenseTime],
+          ["Lugar", editing.place, form.values.place],
+          ["Presidencia", editing.president, form.values.president],
+          ["Evaluador 1", editing.member_one, form.values.memberOne],
+          ["Evaluador 2", editing.member_two, form.values.memberTwo],
+          ["Tutor/a", editing.tutor, form.values.tutor],
+        ] as const
+      ).filter(([, before, after]) => (before ?? "").trim() !== (after ?? "").trim())
+    : [];
 
   async function findFirst() {
     setFinding(true);
@@ -97,12 +119,13 @@ export default function NewTribunal() {
       kind === "draft"
         ? api.post("/api/v1/tribunals/borrador", values)
         : kind === "reschedule"
-          ? api.patch(`/api/v1/tribunals/${editing!.id}`, values)
+          ? api.patch(`/api/v1/tribunals/${editing!.id}`, { ...values, confirmShortNotice: values.confirmShortNotice === "1" })
           : api.post("/api/v1/tribunals", {
               ...values,
               confirmPresident: values.confirmPresident === "1",
               confirmMembers: values.confirmMembers === "1",
               confirmTutor: values.confirmTutor === "1",
+              confirmShortNotice: values.confirmShortNotice === "1",
             }),
     );
     if (ok) {
@@ -121,7 +144,14 @@ export default function NewTribunal() {
     <FormScreen
       footer={
         editing ? (
-          <Button title="Guardar cambios" icon={CalendarCheck} size="lg" loading={form.submitting} onPress={() => save("reschedule")} />
+          <Button
+            title={changes.length ? "Guardar cambios" : "Aún no cambiaste nada"}
+            icon={CalendarCheck}
+            size="lg"
+            disabled={!changes.length}
+            loading={form.submitting}
+            onPress={() => save("reschedule")}
+          />
         ) : (
           <View style={{ gap: 8 }}>
             <Button title="Publicar convocatoria" icon={Gavel} size="lg" loading={form.submitting} onPress={() => save("publish")} />
@@ -133,8 +163,10 @@ export default function NewTribunal() {
       <Stack.Screen options={{ title: convocatoria ? "Reprogramar defensa" : "Asignar tribunal" }} />
       <FormError message={form.message} />
       {editing ? (
-        <Banner tone="info" title={`Reprogramar la defensa de ${editing.student_name}`}>
-          Los estudiantes reciben los datos nuevos por correo y su calendario se actualiza.
+        <Banner tone={changes.length ? "warning" : "info"} title={`Reprogramar la defensa de ${editing.student_name}`}>
+          {changes.length
+            ? `Vas a cambiar: ${changes.map(([label, before, after]) => `${label}: ${before || "—"} → ${after || "—"}`).join("; ")}. Se avisa a los estudiantes y a los docentes con correo.`
+            : "Cambia lo que necesites. Los estudiantes y los docentes con correo reciben el aviso y su calendario se actualiza."}
         </Banner>
       ) : null}
       <Card style={{ gap: 16 }}>
@@ -190,6 +222,14 @@ export default function NewTribunal() {
         <Field label="Hora" required error={e("defenseTime")}>
           <Select title="Hora de inicio" value={form.values.defenseTime ?? ""} options={HOURS} onChange={(v) => form.set("defenseTime", v)} placeholder="Elige la hora" invalid={Boolean(e("defenseTime"))} />
         </Field>
+        {soon || e("confirmShortNotice") ? (
+          <Choice
+            selected={form.values.confirmShortNotice === "1"}
+            onPress={() => form.set("confirmShortNotice", form.values.confirmShortNotice === "1" ? "" : "1")}
+            title="Faltan menos de 48 horas: confirmo que avisaré también por teléfono a los estudiantes y docentes."
+            subtitle={e("confirmShortNotice")}
+          />
+        ) : null}
       </Card>
       {!editing ? (
         <Card style={{ gap: 12 }}>

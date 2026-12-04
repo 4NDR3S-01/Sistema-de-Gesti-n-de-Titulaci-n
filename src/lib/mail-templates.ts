@@ -205,6 +205,46 @@ export const mailTemplates = {
       action: { label: "Ver mi defensa", href: `${base}/mi-defensa` },
     }),
 
+  /** Al docente (no inicia sesión): convocatoria nueva o con cambios, con su rol y el .ics. */
+  teacherSummons: ({
+    base,
+    kind,
+    role,
+    student,
+    title,
+    date,
+    time,
+    place,
+    subscribeUrl,
+  }: Base & { kind: "assigned" | "rescheduled"; role: string; student: string; title: string; date: string; time: string; place: string; subscribeUrl?: string }) =>
+    compose(kind === "assigned" ? "Convocatoria a tribunal de defensa" : "Cambió una defensa de su tribunal", {
+      tag: kind === "assigned" ? { label: "Tribunal de defensa", tone: "success" } : { label: "Defensa reprogramada", tone: "warning" },
+      heading: kind === "assigned" ? "Usted integra un tribunal de defensa" : "Cambiaron los datos de una defensa",
+      lines: [
+        `Rol: ${role}.`,
+        `Estudiante(s): ${student}.`,
+        `Tema: «${title}».`,
+        `Fecha: ${longDate(date)}`,
+        `Hora: ${time.slice(0, 5)} (1 hora)`,
+        `Lugar: ${place}`,
+        "Abra el archivo adjunto «defensa.ics» para agregarla a su calendario.",
+        ...(subscribeUrl ? [`Para ver todas sus defensas y que se actualicen solas, suscríbase con su enlace personal: ${subscribeUrl}`] : []),
+      ],
+      action: { label: "Abrir el sistema", href: base },
+    }),
+
+  /** Al docente que sale de un tribunal (lo reemplazaron o se anuló la convocatoria). */
+  teacherReleased: ({ base, student, title, date, time, cancelled }: Base & { student: string; title: string; date: string; time: string; cancelled: boolean }) =>
+    compose(cancelled ? "Se anuló una defensa de su tribunal" : "Ya no integra un tribunal de defensa", {
+      tag: { label: cancelled ? "Defensa anulada" : "Tribunal actualizado", tone: "danger" },
+      heading: cancelled ? "Defensa anulada" : "Ya no integra este tribunal",
+      lines: [
+        `${cancelled ? "Se anuló" : "Secretaría cambió el tribunal de"} la defensa de ${student}, «${title}», del ${longDate(date)} a las ${time.slice(0, 5)}.`,
+        "Puede liberar ese horario en su calendario.",
+      ],
+      action: { label: "Abrir el sistema", href: base },
+    }),
+
   registrationDeleted: ({ base, title }: Base & { title: string }) =>
     compose("Tu registro PAT fue eliminado", {
       tag: { label: "Registro eliminado", tone: "danger" },

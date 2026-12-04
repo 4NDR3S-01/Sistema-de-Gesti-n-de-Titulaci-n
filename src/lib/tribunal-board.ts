@@ -1,5 +1,5 @@
 /** Datos que el servidor entrega a las pantallas de Tribunales (los usan componentes de cliente). */
-import type { ClassBlock, DefenseBlock, Now } from "@/lib/schedule-rules";
+import type { Absence, Busy, ClassBlock, ClosedDay, DefenseBlock, Now } from "@/lib/schedule-rules";
 
 export type BoardTeacher = { name: string; title: string | null };
 
@@ -31,6 +31,8 @@ export type Board = {
   candidates: BoardCandidate[];
   defenses: BoardDefense[];
   classes: ClassBlock[];
+  closed: ClosedDay[];
+  absences: Absence[];
   teachers: BoardTeacher[];
   places: string[];
   now: Now;
@@ -72,3 +74,14 @@ export function fieldsOf(defense: BoardDefense): DraftFields {
     memberTwo: memberTwo ?? "",
   };
 }
+
+/** Todo lo que ocupa horario, para las reglas de choques. */
+export const busyOf = (board: Board): Busy => ({
+  classes: board.classes,
+  defenses: board.defenses,
+  closed: board.closed,
+  absences: board.absences,
+});
+
+/** Nombres de los docentes activos (los que se pueden elegir). */
+export const activeOf = (board: Board) => ({ active: board.teachers.map((teacher) => teacher.name) });

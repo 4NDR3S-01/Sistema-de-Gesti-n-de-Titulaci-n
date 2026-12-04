@@ -2,13 +2,25 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarCheck, Save, Sparkles, X } from "lucide-react";
+import { ArrowRight, CalendarCheck, Info, Save, Sparkles, TriangleAlert, X } from "lucide-react";
 import { publishAction, rescheduleAction, saveDraftAction, type TribunalActionResult } from "@/app/(app)/tribunales/actions";
 import { SearchSelect, type SearchOption } from "@/components/search-select";
 import { toast } from "@/components/toast";
 import { SlotMatrix } from "@/components/tribunals/slot-matrix";
 import { longDay } from "@/components/tribunals/dates";
-import { firstFreeSlot, hourLabel, mondayOf, slotProblems, weekMatrix, type Busy, type MatrixCell, type Now } from "@/lib/schedule-rules";
+import {
+  describeChanges,
+  firstFreeSlot,
+  hourLabel,
+  isShortNotice,
+  mondayOf,
+  slotProblems,
+  slotWarnings,
+  weekMatrix,
+  type Busy,
+  type MatrixCell,
+  type Now,
+} from "@/lib/schedule-rules";
 import { missingForPublish, type BoardTeacher, type DraftFields } from "@/lib/tribunal-board";
 
 export type AssignTarget = {
@@ -23,6 +35,16 @@ export type AssignTarget = {
 };
 
 type Errors = Record<string, string[] | undefined>;
+
+const CHANGE_LABELS = {
+  defenseDate: "Fecha",
+  defenseTime: "Hora",
+  place: "Lugar",
+  president: "Presidente/a",
+  memberOne: "Evaluador/a 1",
+  memberTwo: "Evaluador/a 2",
+  tutor: "Tutor/a",
+};
 
 const ROLES = [
   { key: "president", label: "Presidente/a", hint: "Decano/a o su delegado/a." },
@@ -57,6 +79,7 @@ export function AssignDialog({
   const [monday, setMonday] = useState(mondayOf(now.date));
   const [inspect, setInspect] = useState<MatrixCell | null>(null);
   const [confirms, setConfirms] = useState({ confirmPresident: false, confirmMembers: false, confirmTutor: false });
+  const [shortNotice, setShortNotice] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<string | null>(null);
 
@@ -77,6 +100,7 @@ export function AssignDialog({
     setErrors({});
     setMessage(null);
     setConfirms({ confirmPresident: false, confirmMembers: false, confirmTutor: false });
+    setShortNotice(false);
     /* eslint-enable react-hooks/set-state-in-effect */
     if (!dialog.current?.open) dialog.current?.showModal();
   }, [target, teachers, now.date]);
@@ -97,17 +121,47 @@ export function AssignDialog({
     setFields({ ...fields, [key]: value });
     setErrors({ ...errors, [key]: undefined });
   };
-  const options = (role: string): SearchOption[] => {
-    const others = ROLES.filter((item) => item.key !== role).map((item) => fields[item.key]);
-    return teachers
-      .filter((teacher) => !others.includes(teacher.name))
-      .map((teacher) => ({ value: teacher.name, label: teacher.name, detail: teacher.title }));
-  };
   const selected =
     fields.defenseDate && fields.defenseTime ? { date: fields.defenseDate, hour: Number(fields.defenseTime.slice(0, 2)) } : null;
+  // Con una hora elegida, la lista dice quién está ocupado a esa hora y por qué (los libres primero).
+  const options = (role: string): SearchOption[] => {
+    const others = ROLES.filter((item) => item.key !== role).map((item) => fields[item.key]);
+    const list = teachers
+      .filter((teacher) => !others.includes(teacher.name))
+      .map((teacher): SearchOption => {
+        const problem = selected
+          ? slotProblems(
+              selected.date,
+              selected.hour,
+              { people: [teacher.name], excludeRegistrationId: target.registrationId },
+              busy,
+              now,
+            )[0]
+          : undefined;
+        return problem
+          ? {
+              value: teacher.name,
+              label: teacher.name,
+              detail: `Ocupado a esa hora: ${problem.replace(`${teacher.name} `, "")}`,
+              tone: "warning",
+            }
+          : {
+              value: teacher.name,
+              label: teacher.name,
+              detail: selected ? `Libre a esa hora · ${teacher.title ?? "sin título"}` : teacher.title,
+            };
+      });
+    return selected ? [...list.filter((item) => !item.tone), ...list.filter((item) => item.tone)] : list;
+  };
   const selectedProblems = selected ? slotProblems(selected.date, selected.hour, wanted, busy, now) : [];
   const chosenPeople = wanted.people.filter(Boolean).length;
   const missing = missingForPublish(fields);
+  const active = { active: teachers.map((teacher) => teacher.name) };
+  const warnings = selected
+    ? slotWarnings(selected.date, selected.hour, wanted, busy, now, active).filter((warning) => !warning.startsWith("Faltan menos"))
+    : [];
+  const soon = Boolean(selected && isShortNotice(selected.date, selected.hour, now));
+  const changes = target.mode === "reschedule" ? describeChanges(target.fields, fields, CHANGE_LABELS) : [];
   const timeErrors = errors.defenseTime ?? errors.defenseDate;
 
   const pick = (cell: MatrixCell) => {
@@ -131,6 +185,7 @@ export function AssignDialog({
     setMessage(null);
     const input: Record<string, string> = { registrationId: String(target.registrationId), ...fields };
     if (kind === "publish") for (const [key, value] of Object.entries(confirms)) if (value) input[key] = "on";
+    if (kind !== "draft" && shortNotice) input.confirmShortNotice = "on";
     startTransition(async () => {
       let result: TribunalActionResult;
       if (kind === "draft") result = await saveDraftAction(input);
@@ -266,6 +321,27 @@ export function AssignDialog({
               <p className="text-muted">Toca una hora verde para elegirla.</p>
             )}
             {timeErrors?.length ? <span className="field-error">{timeErrors.join(" ")}</span> : null}
+            {warnings.length ? (
+              <div className="alert alert-info assign-warnings">
+                <Info aria-hidden="true" />
+                <strong>Revisa antes de seguir</strong>
+                <ul>
+                  {warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {soon && !selectedProblems.length ? (
+              <label className={`alert alert-warning assign-soon${errors.confirmShortNotice?.length ? " is-invalid" : ""}`}>
+                <TriangleAlert aria-hidden="true" />
+                <strong>Faltan menos de 48 horas para esta defensa</strong>
+                <span>
+                  <input type="checkbox" checked={shortNotice} onChange={(event) => setShortNotice(event.target.checked)} /> Confirmo que
+                  avisaré también por teléfono a los estudiantes y docentes.
+                </span>
+              </label>
+            ) : null}
           </div>
         </section>
       </div>
@@ -302,7 +378,7 @@ export function AssignDialog({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={pending || missing.length > 0 || !Object.values(confirms).every(Boolean)}
+                disabled={pending || missing.length > 0 || !Object.values(confirms).every(Boolean) || (soon && !shortNotice)}
                 onClick={() => submit("publish")}
                 title={missing.length ? `Falta: ${missing.join(", ")}.` : undefined}
               >
@@ -317,10 +393,29 @@ export function AssignDialog({
           </>
         ) : (
           <div className="assign-actions">
-            <small className="text-muted assign-note">
-              Los estudiantes reciben los datos nuevos por correo y su calendario se actualiza.
-            </small>
-            <button type="button" className="btn btn-primary" disabled={pending || missing.length > 0} onClick={() => submit("reschedule")}>
+            {changes.length ? (
+              <div className="assign-changes" aria-live="polite">
+                <strong>Vas a cambiar:</strong>
+                <ul>
+                  {changes.map((change) => (
+                    <li key={change.label}>
+                      {change.label}: <s>{change.from}</s> <ArrowRight aria-hidden="true" /> <b>{change.to}</b>
+                    </li>
+                  ))}
+                </ul>
+                <small className="text-muted">
+                  Los estudiantes y los docentes con correo reciben el aviso; su calendario se actualiza.
+                </small>
+              </div>
+            ) : (
+              <small className="text-muted assign-note">Aún no cambiaste nada.</small>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={pending || missing.length > 0 || changes.length === 0 || (soon && !shortNotice)}
+              onClick={() => submit("reschedule")}
+            >
               <CalendarCheck aria-hidden="true" /> {pending ? "Guardando…" : "Guardar cambios"}
             </button>
           </div>
