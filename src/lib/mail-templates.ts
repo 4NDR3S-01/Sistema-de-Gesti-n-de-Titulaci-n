@@ -149,6 +149,15 @@ export const mailTemplates = {
       action: registro(base),
     }),
 
+  approvalReverted: ({ base, title, reason }: Base & { title: string; reason: string }) =>
+    compose("Tu tema vuelve a revisión", {
+      tag: { label: "En revisión", tone: "warning" },
+      heading: "Secretaría revirtió la aprobación",
+      lines: [`La aprobación de «${title}» se deshizo y tu registro vuelve a revisión. No tienes que hacer nada por ahora: te avisaremos con la nueva decisión.`],
+      quote: reason,
+      action: registro(base),
+    }),
+
   approved: ({ base, title, observations }: Base & { title: string; observations: string | null }) =>
     compose("¡Tu tema fue aprobado!", {
       tag: { label: "Tema aprobado", tone: "success" },

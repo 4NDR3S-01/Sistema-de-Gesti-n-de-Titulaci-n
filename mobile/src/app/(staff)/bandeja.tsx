@@ -9,6 +9,13 @@ import { dateTime, statusLabel, statusTone } from "@/lib/format";
 import { colors, fonts, radius } from "@/lib/theme";
 import type { PatStatus, Registration } from "@/lib/types";
 
+/** Cuánto lleva esperando revisión. */
+function waiting(submittedAt: string | null): string {
+  if (!submittedAt) return "";
+  const days = Math.max(0, Math.floor((Date.now() - new Date(submittedAt).getTime()) / 86_400_000));
+  return days === 0 ? "llegó hoy" : days === 1 ? "espera 1 día" : `espera ${days} días`;
+}
+
 type Inbox = { rows: Registration[]; total: number; counts: Record<PatStatus, number> };
 const tabs: { value: string; label: string }[] = [
   { value: "PENDING", label: "Por revisar" },
@@ -97,7 +104,7 @@ export default function Bandeja() {
               key={row.id}
               icon={row.member_count > 1 ? Users : FilePen}
               title={row.members_label}
-              subtitle={`${row.title}\n${row.career} · ${dateTime(row.submitted_at)}`}
+              subtitle={`${row.title}\n${row.career} · ${dateTime(row.submitted_at)}${row.status === "PENDING" ? ` · ${waiting(row.submitted_at)}` : ""}`}
               right={<Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>}
               onPress={() => router.push(`/staff/revision/${row.id}`)}
               last={index === data.rows.length - 1}

@@ -1,6 +1,7 @@
 import { ExpandableText } from "@/components/expandable-text";
 import {
   Check,
+  Undo2,
   CircleCheck,
   CircleDashed,
   Clock3,
@@ -217,9 +218,17 @@ export function MemberDataSummary({ member }: { member: PatMember }) {
       wide: true,
     },
   ];
+  // Un dato que quedaría solo en su fila la ocupa entera: sin celdas grises vacías.
+  let column = 0;
+  const laid = items.map((item, index) => {
+    const alone = !item.wide && column === 0 && (index === items.length - 1 || items[index + 1].wide);
+    const wide = item.wide || alone;
+    column = wide ? 0 : (column + 1) % 2;
+    return { ...item, wide };
+  });
   return (
     <dl className="readonly-grid">
-      {items.map((item) => (
+      {laid.map((item) => (
         <div key={item.label} className={item.wide ? "is-wide" : undefined}>
           <dt>{item.label}</dt>
           <dd>{item.value || <span className="text-muted">Sin registrar</span>}</dd>
@@ -251,6 +260,7 @@ const eventIcons: Record<string, LucideIcon> = {
   SIGNED: PenLine,
   SCAN_UPLOADED: FileCheck2,
   APPROVED: Check,
+  APPROVAL_REVERTED: Undo2,
 };
 
 export function Timeline({ events, limit }: { events: PatEvent[]; limit?: number }) {
@@ -275,7 +285,7 @@ export function Timeline({ events, limit }: { events: PatEvent[]; limit?: number
                   {event.detail && event.type === "INVITED" && <> a {event.detail}</>}
                 </p>
               )}
-              {event.detail && ["RETURNED", "APPROVED"].includes(event.type) && (
+              {event.detail && ["RETURNED", "APPROVED", "APPROVAL_REVERTED"].includes(event.type) && (
                 <p className="timeline-note">{event.detail}</p>
               )}
               <time dateTime={event.created_at.toISOString()}>{shortDateTime(event.created_at)}</time>

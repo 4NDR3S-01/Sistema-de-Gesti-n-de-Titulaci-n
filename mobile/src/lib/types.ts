@@ -181,6 +181,15 @@ export type PatDetail = {
   scans?: (ScanMeta & { student_id: number })[];
   events: PatEvent[];
   requirements: Requirement[];
+  /** Ayudas para revisar (solo secretaría; versiones anteriores del servidor no lo envían). */
+  insights?: ReviewInsights;
+};
+
+export type ReviewInsights = {
+  checklist: { key: string; label: string; state: "ok" | "warning" | "error"; detail?: string }[];
+  resubmission: { returnedAt: string; observations: string | null; changes: string[] } | null;
+  similar: { id: number; title: string; statusLabel: string; members: string }[];
+  nextPendingId: number | null;
 };
 
 export type Catalog = {

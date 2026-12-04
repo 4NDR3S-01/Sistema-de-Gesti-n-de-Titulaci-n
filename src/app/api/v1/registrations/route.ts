@@ -13,6 +13,7 @@ export const GET = handler(async (request: Request) => {
     listRegistrations({
       status: params.get("estado") ?? undefined,
       search: params.get("q")?.trim() || undefined,
+      careerId: Number(params.get("carrera")) || undefined,
       page,
     }),
     countRegistrationsByStatus(),

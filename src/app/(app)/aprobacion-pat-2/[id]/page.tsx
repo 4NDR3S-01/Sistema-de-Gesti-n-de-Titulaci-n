@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Gavel, Trash2 } from "lucide-react";
-import { deleteRegistrationAction, reviewPatAction } from "@/app/(app)/aprobacion-pat-2/actions";
+import { deleteRegistrationAction, revertApprovalAction, reviewPatAction } from "@/app/(app)/aprobacion-pat-2/actions";
 import { ConfirmButton } from "@/components/form-controls";
 import { PatPdfButton, PdfViewerButton } from "@/components/pat-document";
 import { MemberDataSummary, MembersList, ProposalSummary, Timeline } from "@/components/pat-parts";
 import { ReviewForm } from "@/components/review-form";
+import { ResubmissionNotice, ReviewChecklist, SimilarTopics } from "@/components/review-insights";
+import { RevertApprovalForm } from "@/components/revert-approval-form";
+import { FlashToast } from "@/components/toast";
+import { getReviewInsights } from "@/lib/services/review";
 import { Alert, BackLink, Badge, PageHeader } from "@/components/ui";
 import { getPatDetail } from "@/lib/data/pat";
 import { patStatusLabel, patStatusTone, shortDateTime } from "@/lib/labels";
@@ -14,6 +18,14 @@ import { requireUser } from "@/lib/current-user";
 import { staffRoles } from "@/lib/auth-roles";
 
 export const metadata: Metadata = { title: "Revisión de registro PAT 2" };
+
+const HISTORY_SHOWN = 8;
+
+const flashMessages: Record<string, string> = {
+  aprobado: "Tema aprobado. Sigue con este registro.",
+  devuelto: "Registro devuelto. Sigue con este registro.",
+  revertido: "Aprobación revertida: el registro vuelve a revisión y se avisó a los estudiantes.",
+};
 
 export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/[id]">) {
   // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
@@ -27,18 +39,26 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
   if (!detail || detail.registration.status === "DRAFT") notFound();
 
   const { registration: r, members, scans } = detail;
+  const insights = await getReviewInsights(detail);
+  const flash = await props.searchParams;
+  const ok = typeof flash.ok === "string" ? flash.ok : undefined;
+  const recent = detail.events.slice(0, HISTORY_SHOWN);
+  const older = detail.events.slice(HISTORY_SHOWN);
   const accepted = members.filter((member) => member.status === "ACCEPTED");
   const scanOf = (studentId: number) => scans.find((item) => item.student_id === studentId);
 
   return (
     <>
-      <BackLink href="/aprobacion-pat-2">Volver a la bandeja</BackLink>
+      <BackLink href="/aprobacion-pat-2">Volver a Aprobación</BackLink>
+      <FlashToast message={ok ? flashMessages[ok] : undefined} />
       <PageHeader
         eyebrow={`${r.career}, ${r.faculty}`}
         title={r.members_label}
         description={`${r.participation_type === "GRUPAL" ? "Trabajo grupal" : "Trabajo individual"}. Enviado el ${r.submitted_at ? shortDateTime(r.submitted_at) : "—"}`}
         actions={<Badge tone={patStatusTone(r.status)}>{patStatusLabel(r.status)}</Badge>}
       />
+
+      {insights.resubmission ? <ResubmissionNotice data={insights.resubmission} /> : null}
 
       <div className="review-layout">
         <div className="stack">
@@ -79,14 +99,18 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
 
         <aside className="review-aside">
           {r.status === "PENDING" ? (
-            <section className="panel-card" aria-labelledby="decision-title">
+            <section className="panel-card is-decision" aria-labelledby="decision-title">
               <header className="panel-card-head">
                 <h2 id="decision-title">Tu decisión</h2>
               </header>
-              <ReviewForm action={reviewPatAction.bind(null, r.id)} />
+              <div className="decision-checks">
+                <ReviewChecklist items={insights.checklist} />
+                <SimilarTopics items={insights.similar} />
+              </div>
+              <ReviewForm action={reviewPatAction.bind(null, r.id)} nextId={insights.nextPendingId} />
             </section>
           ) : (
-            <section className="panel-card" aria-labelledby="decision-title">
+            <section className="panel-card is-decision" aria-labelledby="decision-title">
               <header className="panel-card-head">
                 <h2 id="decision-title">Decisión registrada</h2>
               </header>
@@ -100,9 +124,17 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
                   <Alert tone="info">Volverá a la bandeja cuando los estudiantes lo reenvíen.</Alert>
                 )}
                 {r.status === "APPROVED" && !r.has_tribunal && (
-                  <Link className="btn btn-primary" href={`/tribunales?registro=${r.id}`}>
-                    <Gavel aria-hidden="true" /> Asignar tribunal
-                  </Link>
+                  <>
+                    <Link className="btn btn-primary" href={`/tribunales?registro=${r.id}`}>
+                      <Gavel aria-hidden="true" /> Asignar tribunal
+                    </Link>
+                    <RevertApprovalForm action={revertApprovalAction.bind(null, r.id)} />
+                  </>
+                )}
+                {r.status === "APPROVED" && r.has_tribunal && (
+                  <p className="text-muted" style={{ fontSize: 13 }}>
+                    Ya tiene tribunal. Para revertir la aprobación, primero anula su convocatoria en Tribunales.
+                  </p>
                 )}
               </div>
             </section>
@@ -185,7 +217,13 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
               <h2>Historial</h2>
             </header>
             <div className="panel-card-body">
-              <Timeline events={detail.events} />
+              <Timeline events={recent} />
+              {older.length ? (
+                <details className="history-more">
+                  <summary>Ver todo ({detail.events.length} movimientos)</summary>
+                  <Timeline events={older} />
+                </details>
+              ) : null}
             </div>
           </section>
         </aside>

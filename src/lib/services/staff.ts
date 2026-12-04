@@ -2,7 +2,7 @@ import "server-only";
 import { staffRoles } from "@/lib/auth-roles";
 import type { CurrentUser } from "@/lib/current-user";
 import { pgErrorCode } from "@/lib/db";
-import { deleteRegistration, reviewRegistration } from "@/lib/data/pat";
+import { deleteRegistration, revertApproval, reviewRegistration } from "@/lib/data/pat";
 import { getStudentByUserId, updateStudentSelf } from "@/lib/data/students";
 import { createTribunal, deleteTribunal } from "@/lib/data/tribunals";
 import { changeOwnPassword } from "@/lib/data/users";
@@ -10,7 +10,7 @@ import { notify } from "@/lib/notify";
 import { listTeachers } from "@/lib/data/teachers";
 import { findTeacher } from "@/lib/teacher-rules";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
-import { passwordChangeSchema, patReviewSchema, studentSelfSchema, tribunalSchema } from "@/lib/validation";
+import { passwordChangeSchema, patReviewSchema, revertApprovalSchema, studentSelfSchema, tribunalSchema } from "@/lib/validation";
 
 const isStaff = (user: CurrentUser) => (staffRoles as readonly string[]).includes(user.role);
 const FORBIDDEN = failure(403, "forbidden", "No tienes permiso para esta acción.");
@@ -23,6 +23,18 @@ export async function review(user: CurrentUser, registrationId: number, input: R
   if (!done) return failure(409, "already_reviewed", "Este registro ya fue revisado o no está pendiente.");
   await notify.reviewed(registrationId, parsed.data.decision, parsed.data.observations);
   return success({ decision: parsed.data.decision });
+}
+
+/** Deshace una aprobación hecha por error (sin tribunal) y avisa a los estudiantes. */
+export async function revertApprovalOf(user: CurrentUser, registrationId: number, input: Record<string, unknown>): Promise<ServiceResult> {
+  if (!isStaff(user)) return FORBIDDEN;
+  const parsed = revertApprovalSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
+  const result = await revertApproval(registrationId, user.id, parsed.data.reason);
+  if (result === "not_approved") return failure(409, "not_approved", "El registro ya no está aprobado.");
+  if (result === "has_tribunal") return failure(409, "has_tribunal", "Primero anula la convocatoria de su tribunal.");
+  await notify.approvalReverted(registrationId, parsed.data.reason);
+  return success();
 }
 
 /** Solo administración elimina un registro (por ejemplo, uno de prueba o uno duplicado). */
