@@ -518,7 +518,12 @@ function ProposalFields({
         )}
       </div>
 
-      <Field label="Tutor/a solicitado/a" name="requestedTutor" error={errors.requestedTutor} hint="Opcional. Escribe su nombre o título; el título se completa solo.">
+      <Field
+        label="Tutor/a solicitado/a"
+        name="requestedTutor"
+        error={errors.requestedTutor}
+        hint={tutorTitle ? `${tutorTitle}. Debe guardar relación con tu tema.` : "Opcional. Busca al docente por su nombre o título y elígelo de la lista."}
+      >
         <SearchSelect
           id="requestedTutor"
           name="requestedTutor"
@@ -530,11 +535,6 @@ function ProposalFields({
           invalid={Boolean(errors.requestedTutor?.length)}
         />
       </Field>
-      <div className="field">
-        <span className="field-label">Título del docente</span>
-        <p className={`readonly-value${tutorTitle ? "" : " is-empty"}`}>{tutorTitle || "Se completa al elegir el tutor/a"}</p>
-        <span className="field-hint">Debe guardar relación con tu tema.</span>
-      </div>
         </>
       )}
     </div>

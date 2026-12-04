@@ -1,7 +1,7 @@
 import "server-only";
 import { staffRoles } from "@/lib/auth-roles";
 import type { CurrentUser } from "@/lib/current-user";
-import { pgErrorCode } from "@/lib/db";
+import { pgErrorCode, query } from "@/lib/db";
 import { deleteRegistration, revertApproval, reviewRegistration } from "@/lib/data/pat";
 import { getStudentByUserId, updateStudentSelf } from "@/lib/data/students";
 import { changeOwnPassword } from "@/lib/data/users";
@@ -12,14 +12,33 @@ import { passwordChangeSchema, patReviewSchema, revertApprovalSchema, studentSel
 const isStaff = (user: CurrentUser) => (staffRoles as readonly string[]).includes(user.role);
 const FORBIDDEN = failure(403, "forbidden", "No tienes permiso para esta acción.");
 
-export async function review(user: CurrentUser, registrationId: number, input: Record<string, unknown>): Promise<ServiceResult<{ decision: "APPROVED" | "RETURNED" }>> {
+export async function review(
+  user: CurrentUser,
+  registrationId: number,
+  input: Record<string, unknown>,
+): Promise<ServiceResult<{ decision: "APPROVED" | "RETURNED" }>> {
   if (!isStaff(user)) return FORBIDDEN;
   const parsed = patReviewSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
   const done = await reviewRegistration(registrationId, user.id, parsed.data.decision, parsed.data.observations);
-  if (!done) return failure(409, "already_reviewed", "Este registro ya fue revisado o no está pendiente.");
+  if (!done) return failure(409, "already_reviewed", await whyNotPending(registrationId));
   await notify.reviewed(registrationId, parsed.data.decision, parsed.data.observations);
   return success({ decision: parsed.data.decision });
+}
+
+/** Por qué ya no se puede revisar: otra persona lo revisó, el estudiante lo retiró o ya no existe. */
+async function whyNotPending(registrationId: number): Promise<string> {
+  const [row] = await query<{ status: string; reviewer: string | null; reviewed_at: string | null }>(
+    `SELECT r.status, u.name || ' ' || u.lastname AS reviewer, to_char(r.reviewed_at AT TIME ZONE 'America/Guayaquil', 'DD/MM HH24:MI') AS reviewed_at
+     FROM pat_registrations r LEFT JOIN users u ON u.id = r.reviewed_by WHERE r.id = $1`,
+    [registrationId],
+  );
+  if (!row) return "Este registro ya no existe: administración lo eliminó.";
+  if (row.status === "DRAFT") return "El estudiante retiró el envío para corregirlo. Volverá a tu bandeja cuando lo envíe de nuevo.";
+  const decision = row.status === "APPROVED" ? "aprobó" : row.status === "RETURNED" ? "devolvió" : null;
+  if (decision)
+    return `${row.reviewer ?? "Otra persona"} ya lo ${decision}${row.reviewed_at ? ` (${row.reviewed_at})` : ""}. Recarga para ver cómo quedó.`;
+  return "Este registro ya no está pendiente de revisión.";
 }
 
 /** Deshace una aprobación hecha por error (sin tribunal) y avisa a los estudiantes. */

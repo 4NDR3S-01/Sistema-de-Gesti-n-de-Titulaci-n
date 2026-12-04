@@ -14,10 +14,17 @@ const flashMessages: Record<string, string> = {
   descartado: "Borrador descartado. El horario quedó libre.",
 };
 
+const errorMessages: Record<string, string> = {
+  "ya-paso": "Esa defensa ya pasó y queda en el historial. Si no se realizó, usa «Reprogramar».",
+  "ya-no-existe": "Esa convocatoria ya no existe: otra persona la anuló o la descartó.",
+};
+
 export default async function TribunalCalendarPage(props: PageProps<"/tribunales/calendario">) {
   // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
   await requireUser(staffRoles);
-  const ok = searchParam((await props.searchParams).ok);
+  const params = await props.searchParams;
+  const ok = searchParam(params.ok);
+  const error = searchParam(params.error);
   const board = await getTribunalBoard();
   return (
     <>
@@ -27,6 +34,7 @@ export default async function TribunalCalendarPage(props: PageProps<"/tribunales
         description="Las defensas programadas en la semana o el mes. Toca una para ver su tribunal, reprogramarla o anularla."
       />
       <FlashToast message={ok ? flashMessages[ok] : undefined} />
+      <FlashToast message={error ? errorMessages[error] : undefined} tone="error" />
       <TribunalTabs pending={board.candidates.length} />
       <DefenseCalendar board={board} />
     </>

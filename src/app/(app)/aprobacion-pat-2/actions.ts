@@ -20,7 +20,7 @@ export async function reviewPatAction(
     if (result.fields) return validationError(formData, result.fields);
     return formResult({
       status: "error",
-      message: result.code === "already_reviewed" ? "Este registro ya fue revisado por otra persona." : result.message,
+      message: result.message,
     });
   }
 

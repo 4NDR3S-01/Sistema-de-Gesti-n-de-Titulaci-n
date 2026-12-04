@@ -79,6 +79,13 @@ export function DefenseCalendar({ board }: { board: Board }) {
     if (open && !board.defenses.some((item) => item.id === open.id)) detail.current?.close();
   }, [board.defenses, open]);
 
+  const isPast = (item: BoardDefense) =>
+    Boolean(
+      item.date &&
+      item.time &&
+      (item.date < board.now.date || (item.date === board.now.date && Number(item.time.slice(0, 2)) <= board.now.hour)),
+    );
+
   const show = (item: BoardDefense) => {
     setOpen(item);
     detail.current?.showModal();
@@ -319,20 +326,24 @@ export function DefenseCalendar({ board }: { board: Board }) {
               <button type="button" className="btn btn-primary btn-sm" onClick={() => edit(open)}>
                 <PencilLine aria-hidden="true" /> {open.status === "DRAFT" ? "Continuar borrador" : "Reprogramar"}
               </button>
-              <form action={deleteTribunalAction.bind(null, open.id, "/tribunales/calendario")}>
-                <ConfirmButton
-                  className="btn btn-danger-ghost btn-sm"
-                  title={open.status === "DRAFT" ? "¿Descartar el borrador?" : "¿Anular la convocatoria?"}
-                  message={
-                    open.status === "DRAFT"
-                      ? "Se libera el horario apartado. El estudiante no recibe ningún aviso."
-                      : `Se avisará a ${open.student} y el tema vuelve a «Por asignar». Si solo cambia la fecha, usa «Reprogramar».`
-                  }
-                  confirmLabel={open.status === "DRAFT" ? "Descartar" : "Anular convocatoria"}
-                >
-                  <Trash2 aria-hidden="true" /> {open.status === "DRAFT" ? "Descartar" : "Anular"}
-                </ConfirmButton>
-              </form>
+              {open.status === "PUBLISHED" && isPast(open) ? (
+                <small className="text-muted">Ya pasó: queda en el historial. Si no se realizó, reprográmala.</small>
+              ) : (
+                <form action={deleteTribunalAction.bind(null, open.id, "/tribunales/calendario")}>
+                  <ConfirmButton
+                    className="btn btn-danger-ghost btn-sm"
+                    title={open.status === "DRAFT" ? "¿Descartar el borrador?" : "¿Anular la convocatoria?"}
+                    message={
+                      open.status === "DRAFT"
+                        ? "Se libera el horario apartado. El estudiante no recibe ningún aviso."
+                        : `Se avisará a ${open.student} y el tema vuelve a «Por asignar». Si solo cambia la fecha, usa «Reprogramar».`
+                    }
+                    confirmLabel={open.status === "DRAFT" ? "Descartar" : "Anular convocatoria"}
+                  >
+                    <Trash2 aria-hidden="true" /> {open.status === "DRAFT" ? "Descartar" : "Anular"}
+                  </ConfirmButton>
+                </form>
+              )}
             </div>
           </div>
         ) : null}

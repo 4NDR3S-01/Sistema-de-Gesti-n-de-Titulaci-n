@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { ArrowRight, CircleCheck, Plus, Undo2 } from "lucide-react";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState, type FormState } from "@/lib/form-state";
@@ -9,15 +9,35 @@ import { QUICK_OBSERVATIONS } from "@/lib/review-rules";
 export function ReviewForm({
   action,
   nextId,
+  registrationId,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   /** Siguiente registro pendiente: permite «Guardar y revisar el siguiente». */
   nextId: number | null;
+  /** Para guardar en el equipo lo que se va escribiendo (si la sesión vence, no se pierde). */
+  registrationId: number;
 }) {
   const [state, formAction] = useActionState(action, initialFormState);
   const [decision, setDecision] = useState(state.values?.decision ?? "");
   const text = useRef<HTMLTextAreaElement>(null);
   const errors = state.errors ?? {};
+  const storageKey = `revision-observaciones-${registrationId}`;
+  const [restored, setRestored] = useState(false);
+
+  // Si se cerró la página o venció la sesión a medio escribir, se recupera el texto.
+  useEffect(() => {
+    const area = text.current;
+    const saved = window.localStorage.getItem(storageKey);
+    if (area && saved && !area.value.trim()) {
+      area.value = saved;
+      setRestored(true);
+    }
+  }, [storageKey, state.submittedAt]);
+  const remember = () => {
+    const value = text.current?.value.trim() ?? "";
+    if (value) window.localStorage.setItem(storageKey, value);
+    else window.localStorage.removeItem(storageKey);
+  };
 
   // Agrega una observación frecuente al texto (en su propia línea) y deja seguir escribiendo.
   const addObservation = (value: string) => {
@@ -26,6 +46,7 @@ export function ReviewForm({
     const current = area.value.trimEnd();
     if (current.includes(value)) return;
     area.value = current ? `${current}\n${value}` : value;
+    remember();
     area.focus();
     area.setSelectionRange(area.value.length, area.value.length);
   };
@@ -44,7 +65,13 @@ export function ReviewForm({
     );
 
   return (
-    <form className="review-form" action={formAction} key={state.submittedAt} noValidate>
+    <form
+      className="review-form"
+      action={formAction}
+      key={state.submittedAt}
+      noValidate
+      onSubmit={() => window.localStorage.removeItem(storageKey)}
+    >
       <FormMessage state={state} />
       {nextId ? <input type="hidden" name="next" value={nextId} /> : null}
       <div className="field" role="radiogroup" aria-label="Decisión">
@@ -79,8 +106,11 @@ export function ReviewForm({
           rows={5}
           maxLength={2000}
           defaultValue={state.values?.observations ?? ""}
+          onChange={remember}
         />
       </Field>
+
+      {restored ? <small className="text-muted">Recuperamos lo que habías escrito en este equipo.</small> : null}
 
       {decision === "RETURNED" ? (
         <div className="quick-observations" aria-label="Observaciones frecuentes">
