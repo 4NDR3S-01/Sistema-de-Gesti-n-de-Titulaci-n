@@ -71,6 +71,7 @@ export const api = {
   post: <T = { ok: true }>(path: string, body?: unknown) =>
     request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) }),
   put: <T = { ok: true }>(path: string, body: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
+  patch: <T = { ok: true }>(path: string, body: unknown) => request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   del: <T = { ok: true }>(path: string) => request<T>(path, { method: "DELETE" }),
   /** Sube un archivo local como multipart/form-data. */
   upload: async <T = { ok: true }>(path: string, field: string, file: { uri: string; name: string; type: string }) => {

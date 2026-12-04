@@ -321,7 +321,7 @@ export default function Review() {
           ) : null}
           {r.status === "APPROVED" && !r.has_tribunal ? (
             <>
-              <Button title="Asignar tribunal" icon={Gavel} onPress={() => router.push({ pathname: "/staff/tribunal-nuevo", params: { registro: String(r.id) } })} />
+              <Button title={r.has_draft ? "Continuar el borrador del tribunal" : "Asignar tribunal"} icon={Gavel} onPress={() => router.push({ pathname: "/staff/tribunal-nuevo", params: { registro: String(r.id) } })} />
               {reverting ? (
                 <View style={{ gap: 10, marginTop: 6 }}>
                   <Field label="Motivo para revertir" required hint="Vuelve a revisión y se avisa a los estudiantes." error={reasonError}>

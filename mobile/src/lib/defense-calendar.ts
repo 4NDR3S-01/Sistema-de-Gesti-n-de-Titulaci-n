@@ -33,6 +33,8 @@ function details({ title, defense }: Scheduled): Omit<Partial<Calendar.Event>, "
     location: defense.place,
     notes: `Tribunal:\n${defense.people.map((person) => `${person.role}: ${person.name}`).join("\n")}\n\nSe actualiza desde la app Titulación ULEAM.`,
     timeZone: "America/Guayaquil",
+    // Se muestra como «Ocupado» en el calendario.
+    availability: Calendar.Availability.BUSY,
     alarms: [{ relativeOffset: -24 * 60 }, { relativeOffset: -60 }],
   };
 }
