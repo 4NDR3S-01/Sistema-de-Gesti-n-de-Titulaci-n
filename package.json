@@ -12,6 +12,7 @@
     "test": "vitest run",
     "db:setup": "node database/setup.mjs",
     "db:password": "node database/set-password.mjs",
+    "db:demo": "node database/datos-demo.mjs",
     "e2e": "sh scripts/e2e/run.sh"
   },
   "dependencies": {
