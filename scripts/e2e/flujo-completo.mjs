@@ -234,8 +234,12 @@ check("«Mi defensa»: con el tema aprobado espera el tribunal", defense.data.st
 check("el personal no consulta «Mi defensa»", (await call(sec, "GET", "/api/v1/defense")).status === 403);
 const tribunal = {
   registrationId: id,
-  // Siempre en el futuro: la fecha de la defensa no puede ser pasada.
-  defenseDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+  // Siempre en el futuro y de lunes a viernes: la fecha de la defensa no puede ser pasada.
+  defenseDate: (() => {
+    const day = new Date(Date.now() + 14 * 86400000);
+    while ([0, 6].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate() + 1);
+    return day.toISOString().slice(0, 10);
+  })(),
   defenseTime: "11:00",
   place: "Auditorio Agropecuaria",
   tutor: "Ing. Paola Alcívar Vaca",
@@ -252,8 +256,23 @@ r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, defenseDate: "20
 check("una defensa con fecha pasada se rechaza", r.status === 422 && JSON.stringify(r.data).includes("defenseDate"), JSON.stringify(r.data).slice(0, 150));
 r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, memberTwo: tribunal.president });
 check("tribunal con miembros repetidos se rechaza", r.status === 422, `${r.status}`);
+r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, defenseTime: "11:30" });
+check("la defensa empieza en punto", r.status === 422 && JSON.stringify(r.data).includes("en punto"), JSON.stringify(r.data).slice(0, 150));
+// Una clase del presidente a esa hora impide la defensa y el mensaje dice con qué choca.
+execSync(`psql "${DB}" -qc "INSERT INTO teacher_classes (teacher_id, weekday, start_time, end_time, subject) SELECT id, EXTRACT(ISODOW FROM DATE '${tribunal.defenseDate}'), '10:00', '12:00', 'Redes' FROM teachers WHERE name = '${tribunal.president}'"`);
 r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
-check("asignar tribunal", r.status === 201, JSON.stringify(r.data));
+check("no se asigna si un docente tiene clase", r.status === 422 && JSON.stringify(r.data).includes("tiene clase de Redes de 10:00 a 12:00"), JSON.stringify(r.data).slice(0, 200));
+r = await call(sec, "GET", `/api/v1/tribunals/primer-horario?registro=${id}&docente=${encodeURIComponent(tribunal.president)}&desde=${tribunal.defenseDate}`);
+check("«primer horario libre» salta la clase", r.status === 200 && r.data.slot?.date === tribunal.defenseDate && r.data.slot?.time === "07:00", JSON.stringify(r.data));
+execSync(`psql "${DB}" -qc "DELETE FROM teacher_classes WHERE subject = 'Redes'"`);
+// Borrador: aparta el horario, pero el estudiante no lo ve hasta publicarlo.
+r = await call(sec, "POST", "/api/v1/tribunals/borrador", { registrationId: id, tutor: tribunal.tutor, president: tribunal.president, defenseDate: tribunal.defenseDate, defenseTime: "11:00" });
+check("guardar un borrador incompleto", r.status === 200, JSON.stringify(r.data).slice(0, 200));
+check("el estudiante no ve el borrador", (await call(juan, "GET", "/api/v1/defense")).data.stage === "WAITING_TRIBUNAL");
+r = await call(sec, "GET", "/api/v1/tribunals");
+check("el borrador sigue en «Por asignar»", r.data.candidates?.some((c) => c.registration_id === id && c.draft_id && c.president === tribunal.president), JSON.stringify(r.data.candidates).slice(0, 200));
+r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
+check("asignar tribunal (publica el borrador)", r.status === 201, JSON.stringify(r.data));
 r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
 check("no se asignan dos tribunales al mismo tema", r.status >= 400, `${r.status}`);
 defense = await call(juan, "GET", "/api/v1/defense");
@@ -264,20 +283,19 @@ check("presidente/a primero y tutor/a como observador/a", people[0]?.name === tr
 check("enlaces a Google Calendar, Outlook y Google Maps", ["google", "outlook", "maps"].every((k) => defense.data.defense?.links?.[k]?.startsWith("https://")));
 check("la compañera también ve su defensa", (await call(ana, "GET", "/api/v1/defense")).data.stage === "SCHEDULED");
 check("sin cambios no se muestra aviso", defense.data.defense?.change === null);
-// Secretaría anula y reprograma: el estudiante ve cómo estaba antes.
+// Secretaría reprograma: el estudiante ve cómo estaba antes.
 const assigned = await call(sec, "GET", "/api/v1/tribunals");
 const tribunalId = (assigned.data.tribunals ?? assigned.data).find?.((t) => t.registration_id === id)?.id;
-r = await call(sec, "DELETE", `/api/v1/tribunals/${tribunalId}`);
-check("secretaría anula la convocatoria", r.status === 200, `${r.status} ${tribunalId}`);
-r = await call(sec, "POST", "/api/v1/tribunals", { ...tribunal, defenseTime: "15:00", place: "Sala de Docentes, bloque B" });
-check("secretaría la reprograma", r.status === 201, JSON.stringify(r.data).slice(0, 150));
+r = await call(sec, "PATCH", `/api/v1/tribunals/${tribunalId}`, { ...tribunal, defenseTime: "15:00", place: "Sala de Docentes, bloque B" });
+check("secretaría la reprograma", r.status === 200, JSON.stringify(r.data).slice(0, 150));
 defense = await call(juan, "GET", "/api/v1/defense");
 check(
   "«Tu defensa cambió»: muestra la hora y el lugar anteriores",
   defense.data.defense?.change?.before?.time === "11:00" && defense.data.defense?.change?.before?.place === "Auditorio Agropecuaria" && defense.data.defense?.place === "Sala de Docentes, bloque B",
   JSON.stringify(defense.data.defense?.change),
 );
-r = await call(sec, "DELETE", `/api/v1/tribunals/${(await call(sec, "GET", "/api/v1/tribunals")).data.tribunals?.find?.((t) => t.registration_id === id)?.id ?? 0}`);
+r = await call(sec, "DELETE", `/api/v1/tribunals/${tribunalId}`);
+check("secretaría anula la convocatoria", r.status === 200 && r.data.wasPublished === true, JSON.stringify(r.data));
 r = await call(sec, "POST", "/api/v1/tribunals", tribunal);
 check("se devuelve a la convocatoria original", r.status === 201, JSON.stringify(r.data).slice(0, 150));
 anaPat = await call(ana, "GET", "/api/v1/pat");

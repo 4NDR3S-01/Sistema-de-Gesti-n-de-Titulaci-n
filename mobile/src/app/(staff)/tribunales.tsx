@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Alert, View } from "react-native";
 import { router } from "expo-router";
-import { CalendarDays, Gavel, Trash2 } from "lucide-react-native";
-import { Banner, Button, Card, CardHeader, EmptyState, Loading, PageHeader, Screen, T } from "@/components/ui";
+import { CalendarClock, CalendarDays, Gavel, PencilLine, Trash2 } from "lucide-react-native";
+import { Badge, Banner, Button, Card, CardHeader, EmptyState, Loading, PageHeader, Screen, T } from "@/components/ui";
 import { useResource } from "@/hooks/use-resource";
 import { api, ApiError } from "@/lib/api";
 import { longDate, todayIso } from "@/lib/format";
@@ -15,22 +15,29 @@ export default function Tribunales() {
   if (!data) return <Loading />;
   const today = todayIso();
 
-  function remove(row: Tribunal) {
-    Alert.alert("Eliminar convocatoria", `¿Eliminar la convocatoria de ${row.student_name}? Podrás asignarla de nuevo.`, [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Eliminar",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await api.del(`/api/v1/tribunals/${row.id}`);
-            await reload();
-          } catch (caught) {
-            setError(caught instanceof ApiError ? caught.message : "No se pudo eliminar.");
-          }
+  /** Anula una convocatoria publicada (avisa al estudiante) o descarta un borrador (sin aviso). */
+  function remove(id: number, student: string, draft: boolean) {
+    Alert.alert(
+      draft ? "Descartar borrador" : "Anular convocatoria",
+      draft
+        ? `Se libera el horario apartado para ${student}. El estudiante no recibe ningún aviso.`
+        : `Se avisará a ${student} y el tema vuelve a «Esperan tribunal». Si solo cambia la fecha, usa «Reprogramar».`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: draft ? "Descartar" : "Anular",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await api.del(`/api/v1/tribunals/${id}`);
+              await reload();
+            } catch (caught) {
+              setError(caught instanceof ApiError ? caught.message : "No se pudo completar.");
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   }
 
   return (
@@ -39,7 +46,7 @@ export default function Tribunales() {
       {error ? <Banner tone="danger">{error}</Banner> : null}
 
       <Card padded={false}>
-        <CardHeader title="Esperan tribunal" subtitle="Temas aprobados sin convocatoria" />
+        <CardHeader title="Esperan tribunal" subtitle="Temas aprobados sin convocatoria publicada" />
         {data.candidates.length === 0 ? (
           <View style={{ padding: 16 }}>
             <T variant="small">No hay temas esperando tribunal.</T>
@@ -47,19 +54,32 @@ export default function Tribunales() {
         ) : (
           data.candidates.map((row, index) => (
             <View key={row.registration_id} style={{ padding: 16, gap: 8, borderTopWidth: index ? 1 : 0, borderTopColor: colors.line }}>
-              <T variant="label" color={colors.ink}>
-                {row.student_name}
-              </T>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <T variant="label" color={colors.ink} style={{ flex: 1 }}>
+                  {row.student_name}
+                </T>
+                {row.draft_id ? <Badge tone="info">Borrador</Badge> : null}
+              </View>
               <T variant="small" numberOfLines={2}>
                 {row.title}
               </T>
-              <Button
-                title="Asignar tribunal"
-                icon={Gavel}
-                size="sm"
-                style={{ alignSelf: "flex-start" }}
-                onPress={() => router.push({ pathname: "/staff/tribunal-nuevo", params: { registro: String(row.registration_id) } })}
-              />
+              {row.draft_id && row.defense_date ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <CalendarClock size={15} color={colors.uleam} />
+                  <T variant="small">
+                    Apartado: {longDate(row.defense_date)}, {row.defense_time?.slice(0, 5)}
+                  </T>
+                </View>
+              ) : null}
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Button
+                  title={row.draft_id ? "Continuar" : "Asignar tribunal"}
+                  icon={row.draft_id ? PencilLine : Gavel}
+                  size="sm"
+                  onPress={() => router.push({ pathname: "/staff/tribunal-nuevo", params: { registro: String(row.registration_id) } })}
+                />
+                {row.draft_id ? <Button title="Descartar" icon={Trash2} variant="ghost" size="sm" onPress={() => remove(row.draft_id!, row.student_name, true)} /> : null}
+              </View>
             </View>
           ))
         )}
@@ -84,11 +104,22 @@ export default function Tribunales() {
                   </T>
                   <T variant="small">{row.place}</T>
                 </View>
-                <Button title="" accessibilityLabel={`Eliminar convocatoria de ${row.student_name}`} icon={Trash2} variant="ghost" size="sm" onPress={() => remove(row)} />
               </View>
               <T variant="small">
                 Preside: {row.president}. Evaluadores: {row.member_one}; {row.member_two}. Observador/a: {row.tutor}.
               </T>
+              {row.defense_date >= today ? (
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
+                  <Button
+                    title="Reprogramar"
+                    icon={PencilLine}
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => router.push({ pathname: "/staff/tribunal-nuevo", params: { convocatoria: String(row.id) } })}
+                  />
+                  <Button title="Anular" icon={Trash2} variant="ghost" size="sm" onPress={() => remove(row.id, row.student_name, false)} />
+                </View>
+              ) : null}
             </View>
           ))
         )}

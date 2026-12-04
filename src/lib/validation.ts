@@ -504,69 +504,86 @@ const realDate = (value: string) => {
 /** Fecha de hoy en Ecuador (AAAA-MM-DD), para no aceptar defensas en el pasado. */
 const todayInEcuador = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date());
 
+const defenseDateField = z
+  .string({ required_error: "Elige la fecha de la defensa." })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Elige una fecha válida.")
+  .refine(realDate, "Esa fecha no existe.")
+  .refine((value) => value >= todayInEcuador(), "La fecha de la defensa no puede ser pasada.");
+
+const defenseTimeField = z
+  .string({ required_error: "Elige la hora de la defensa." })
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Elige una hora válida.")
+  .refine((value) => value.endsWith(":00"), "La defensa empieza en punto (por ejemplo, 09:00).");
+
+const placeField = z
+  .string({ required_error: "Ingresa el lugar." })
+  .trim()
+  .min(3, "Ingresa el lugar de la defensa.")
+  .max(200, "El lugar no puede superar 200 caracteres.");
+
+const tribunalFields = {
+  registrationId: idField("Selecciona el estudiante."),
+  defenseDate: z.preprocess(emptyToUndefined, defenseDateField),
+  defenseTime: z.preprocess(emptyToUndefined, defenseTimeField),
+  place: z.preprocess(emptyToUndefined, placeField),
+  tutor: memberName("Elige el tutor/a."),
+  president: memberName("Elige quién preside el tribunal."),
+  memberOne: memberName("Elige el primer docente evaluador."),
+  memberTwo: memberName("Elige el segundo docente evaluador."),
+};
+
+/** Tres personas distintas en el tribunal, y el tutor/a solo como observador/a. */
+function distinctMembers(
+  data: { tutor?: string; president?: string; memberOne?: string; memberTwo?: string },
+  ctx: z.RefinementCtx,
+) {
+  const key = (value: string) => value.toLocaleLowerCase("es").trim().replace(/\s+/g, " ");
+  const members = [
+    ["president", data.president],
+    ["memberOne", data.memberOne],
+    ["memberTwo", data.memberTwo],
+  ] as const;
+  const seen = new Set<string>();
+  for (const [field, name] of members) {
+    if (!name) continue;
+    if (seen.has(key(name))) {
+      ctx.addIssue({ code: "custom", path: [field], message: "Cada integrante debe ser una persona distinta." });
+    }
+    seen.add(key(name));
+    if (data.tutor && key(name) === key(data.tutor)) {
+      ctx.addIssue({ code: "custom", path: [field], message: "El tutor/a participa como observador/a y no puede integrar el tribunal." });
+    }
+  }
+}
+
+const confirmation = z.literal("on", { errorMap: () => ({ message: "Confirma este requisito." }) });
+
+/** Publicar la convocatoria: todo completo y los requisitos confirmados. */
 export const tribunalSchema = z
+  .object({ ...tribunalFields, confirmPresident: confirmation, confirmMembers: confirmation, confirmTutor: confirmation })
+  .superRefine(distinctMembers);
+
+/** Reprogramar una convocatoria publicada: todo completo (los requisitos ya se confirmaron). */
+export const tribunalRescheduleSchema = z.object(tribunalFields).superRefine(distinctMembers);
+
+const draftOptional = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(emptyToUndefined, schema.optional());
+
+/** Borrador: se guarda lo que haya, pero lo que se envía debe ser válido. */
+export const tribunalDraftSchema = z
   .object({
-    registrationId: idField("Selecciona el estudiante."),
-    defenseDate: z.preprocess(
-      emptyToUndefined,
-      z
-        .string({ required_error: "Ingresa la fecha de la defensa." })
-        .regex(/^\d{4}-\d{2}-\d{2}$/, "Ingresa una fecha válida.")
-        .refine(realDate, "Esa fecha no existe.")
-        .refine((value) => value >= todayInEcuador(), "La fecha de la defensa no puede ser pasada."),
-    ),
-    defenseTime: z.preprocess(
-      emptyToUndefined,
-      z
-        .string({ required_error: "Ingresa la hora de la defensa." })
-        .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Ingresa una hora válida."),
-    ),
-    place: z.preprocess(
-      emptyToUndefined,
-      z
-        .string({ required_error: "Ingresa el lugar." })
-        .trim()
-        .min(3, "Ingresa el lugar de la defensa.")
-        .max(200, "El lugar no puede superar 200 caracteres."),
-    ),
-    tutor: memberName("Ingresa el tutor/a."),
-    president: memberName("Ingresa quién preside el tribunal."),
-    memberOne: memberName("Ingresa el primer docente."),
-    memberTwo: memberName("Ingresa el segundo docente."),
-    confirmPresident: z.literal("on", {
-      errorMap: () => ({ message: "Confirma este requisito." }),
-    }),
-    confirmMembers: z.literal("on", {
-      errorMap: () => ({ message: "Confirma este requisito." }),
-    }),
-    confirmTutor: z.literal("on", {
-      errorMap: () => ({ message: "Confirma este requisito." }),
-    }),
+    registrationId: idField("Selecciona el tema."),
+    defenseDate: draftOptional(defenseDateField),
+    defenseTime: draftOptional(defenseTimeField),
+    place: draftOptional(placeField),
+    tutor: draftOptional(z.string().trim().min(5, "Elige un docente del catálogo.")),
+    president: draftOptional(z.string().trim().min(5, "Elige un docente del catálogo.")),
+    memberOne: draftOptional(z.string().trim().min(5, "Elige un docente del catálogo.")),
+    memberTwo: draftOptional(z.string().trim().min(5, "Elige un docente del catálogo.")),
   })
   .superRefine((data, ctx) => {
-    const key = (value: string) => value.toLocaleLowerCase("es").replace(/\s+/g, " ");
-    const members = [
-      ["president", data.president],
-      ["memberOne", data.memberOne],
-      ["memberTwo", data.memberTwo],
-    ] as const;
-    const seen = new Map<string, string>();
-    for (const [field, name] of members) {
-      if (seen.has(key(name))) {
-        ctx.addIssue({ code: "custom", path: [field], message: "Cada integrante debe ser una persona distinta." });
-      }
-      seen.set(key(name), field);
-      if (key(name) === key(data.tutor)) {
-        ctx.addIssue({
-          code: "custom",
-          path: [field],
-          message: "El tutor/a participa como observador/a y no puede integrar el tribunal.",
-        });
-      }
-    }
-    const today = new Date().toISOString().slice(0, 10);
-    if (data.defenseDate < today) {
-      ctx.addIssue({ code: "custom", path: ["defenseDate"], message: "La fecha no puede estar en el pasado." });
+    distinctMembers(data, ctx);
+    if (Boolean(data.defenseDate) !== Boolean(data.defenseTime)) {
+      ctx.addIssue({ code: "custom", path: ["defenseTime"], message: "Elige la fecha y la hora juntas (toca una celda de la matriz)." });
     }
   });
 

@@ -182,6 +182,21 @@ export const mailTemplates = {
       action: { label: "Ver mi defensa", href: `${base}/mi-defensa` },
     }),
 
+  tribunalRescheduled: ({ base, title, date, time, place, subscribeUrl }: Base & { title: string; date: string; time: string; place: string; subscribeUrl?: string }) =>
+    compose("Tu defensa fue reprogramada", {
+      tag: { label: "Defensa reprogramada", tone: "warning" },
+      heading: "Cambió tu convocatoria a la defensa",
+      lines: [
+        `Secretaría reprogramó la defensa de «${title}». Estos son los datos nuevos:`,
+        `Fecha: ${longDate(date)}`,
+        `Hora: ${time.slice(0, 5)} (1 hora)`,
+        `Lugar: ${place}`,
+        "Abre el archivo adjunto «defensa.ics» para actualizarla en tu calendario. Si te suscribiste con tu enlace personal o la agregaste desde la app, se actualiza sola.",
+        ...(subscribeUrl ? [`Tu enlace personal: ${subscribeUrl}`] : []),
+      ],
+      action: { label: "Ver mi defensa", href: `${base}/mi-defensa` },
+    }),
+
   tribunalRemoved: ({ base, title }: Base & { title: string }) =>
     compose("Tu convocatoria a la defensa fue anulada", {
       tag: { label: "Defensa anulada", tone: "danger" },

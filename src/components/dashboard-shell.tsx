@@ -9,6 +9,7 @@ import {
   Building2,
   ClipboardCheck,
   FilePen,
+  CalendarSearch,
   Gavel,
   GraduationCap,
   UserRound,
@@ -59,8 +60,8 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
     links: [
       { href: "/aprobacion-pat-2", label: "Aprobación de PAT 2", icon: ClipboardCheck, count: pendingReviews },
       { href: "/tribunales", label: "Tribunales de defensa", icon: Gavel },
+      { href: "/tribunales/disponibilidad", label: "Disponibilidad docente", icon: CalendarSearch },
       { href: "/estudiantes", label: "Estudiantes", icon: UsersRound },
-      { href: "/docentes", label: "Docentes", icon: UserRound },
     ],
   });
 
@@ -69,6 +70,7 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
       title: "Administración",
       links: [
         { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus },
+        { href: "/docentes", label: "Docentes", icon: UserRound },
         { href: "/opciones-titulacion", label: "Opciones de titulación", icon: GraduationCap },
         { href: "/admin/usuarios", label: "Usuarios", icon: Users },
         { href: "/admin/carreras", label: "Carreras y facultades", icon: Building2 },
@@ -81,6 +83,8 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
 }
 
 function isActive(pathname: string, href: string) {
+  // «Disponibilidad docente» tiene su propia entrada en el menú.
+  if (href === "/tribunales" && pathname.startsWith("/tribunales/disponibilidad")) return false;
   if (href === "/estudiantes") {
     return pathname === href || /^\/estudiantes\/\d+/.test(pathname);
   }

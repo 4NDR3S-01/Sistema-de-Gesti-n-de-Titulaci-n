@@ -43,7 +43,10 @@ export type PatRegistration = {
   faculty: string;
   members_label: string;
   member_count: number;
+  /** Tiene convocatoria publicada (la que ve el estudiante). */
   has_tribunal: boolean;
+  /** Secretaría está armando su tribunal (borrador). */
+  has_draft: boolean;
   has_scan: boolean;
 };
 
@@ -148,7 +151,8 @@ const registrationSelect = `
          c.name AS career, f.name AS faculty,
          ${activeMembers} AS members_label,
          (SELECT COUNT(*)::int FROM pat_members m WHERE m.registration_id = r.id AND m.status <> 'DECLINED') AS member_count,
-         EXISTS (SELECT 1 FROM tribunals t WHERE t.registration_id = r.id) AS has_tribunal,
+         EXISTS (SELECT 1 FROM tribunals t WHERE t.registration_id = r.id AND t.status = 'PUBLISHED') AS has_tribunal,
+         EXISTS (SELECT 1 FROM tribunals t WHERE t.registration_id = r.id AND t.status = 'DRAFT') AS has_draft,
          EXISTS (SELECT 1 FROM pat_scans sc WHERE sc.registration_id = r.id) AS has_scan
   FROM pat_registrations r
   JOIN students s ON s.id = r.student_id

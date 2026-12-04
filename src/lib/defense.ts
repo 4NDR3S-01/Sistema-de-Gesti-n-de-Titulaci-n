@@ -50,15 +50,17 @@ function parseAssigned(detail: string | null) {
   return match ? { date: match[1], time: match[2], place: match[3] } : null;
 }
 
+const SCHEDULED = new Set(["TRIBUNAL_ASSIGNED", "TRIBUNAL_RESCHEDULED"]);
+
 /**
- * Si la convocatoria vigente reemplaza a una anterior (secretaría la anuló y volvió a asignar),
+ * Si la convocatoria vigente cambió (secretaría la reprogramó, o la anuló y volvió a asignar),
  * devuelve cómo estaba antes y cuándo cambió.
  */
 export function defenseChange(events: EventLike[]): DefenseChange | null {
   const ordered = [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const assigned = ordered.filter((event) => event.type === "TRIBUNAL_ASSIGNED");
-  const last = ordered.filter((event) => event.type === "TRIBUNAL_ASSIGNED" || event.type === "TRIBUNAL_REMOVED").at(-1);
-  if (assigned.length < 2 || last?.type !== "TRIBUNAL_ASSIGNED") return null;
+  const assigned = ordered.filter((event) => SCHEDULED.has(event.type));
+  const last = ordered.filter((event) => SCHEDULED.has(event.type) || event.type === "TRIBUNAL_REMOVED").at(-1);
+  if (assigned.length < 2 || !last || last.type === "TRIBUNAL_REMOVED") return null;
   const before = parseAssigned(assigned.at(-2)!.detail);
   const now = parseAssigned(last.detail);
   if (!before || !now) return null;

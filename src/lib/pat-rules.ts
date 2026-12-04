@@ -137,5 +137,6 @@ export const eventLabels: Record<string, string> = {
   APPROVED: "Aprobó el tema",
   APPROVAL_REVERTED: "Revirtió la aprobación del tema",
   TRIBUNAL_ASSIGNED: "Asignó el tribunal de defensa",
-  TRIBUNAL_REMOVED: "Eliminó la convocatoria",
+  TRIBUNAL_RESCHEDULED: "Reprogramó la defensa",
+  TRIBUNAL_REMOVED: "Anuló la convocatoria",
 };

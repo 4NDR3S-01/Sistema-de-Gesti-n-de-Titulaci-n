@@ -122,29 +122,9 @@ export const notify = {
       await deliver(accepted, mail);
     }),
 
-  tribunalAssigned: (registrationId: number) =>
-    safely(async () => {
-      const r = await registration(registrationId);
-      const row = await getTribunalByRegistration(registrationId);
-      if (!r || !row) return;
-      const ics = buildCalendar("Defensa de titulación", [defenseEvent(fromTribunalRow(row), appUrl())]);
-      const accepted = r.people.filter((person) => person.status === "ACCEPTED");
-      // Cada estudiante recibe su propio enlace de suscripción (es personal).
-      await Promise.all(
-        accepted.map(async (person) => {
-          const token = await calendarTokenForUser(person.user_id);
-          const mail = mailTemplates.tribunalAssigned({
-            base: appUrl(),
-            title: r.title,
-            date: row.defense_date,
-            time: row.defense_time,
-            place: row.place,
-            subscribeUrl: token ? `${appUrl()}/api/calendario/${token}.ics` : undefined,
-          });
-          await deliver([person], { ...mail, attachments: [{ filename: "defensa.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] });
-        }),
-      );
-    }),
+  tribunalAssigned: (registrationId: number) => sendSummons(registrationId, "assigned"),
+
+  tribunalRescheduled: (registrationId: number) => sendSummons(registrationId, "rescheduled"),
 
   tribunalRemoved: (registrationId: number) =>
     safely(async () => {
@@ -157,3 +137,29 @@ export const notify = {
   registrationDeleted: (title: string, members: Recipient[]) =>
     safely(() => deliver(members, mailTemplates.registrationDeleted({ base: appUrl(), title }))),
 };
+
+/** Convocatoria nueva o reprogramada: correo con el .ics y el enlace personal de suscripción. */
+function sendSummons(registrationId: number, kind: "assigned" | "rescheduled") {
+  return safely(async () => {
+    const r = await registration(registrationId);
+    const row = await getTribunalByRegistration(registrationId);
+    if (!r || !row) return;
+    const ics = buildCalendar("Defensa de titulación", [defenseEvent(fromTribunalRow(row), appUrl())]);
+    const accepted = r.people.filter((person) => person.status === "ACCEPTED");
+    // Cada estudiante recibe su propio enlace de suscripción (es personal).
+    await Promise.all(
+      accepted.map(async (person) => {
+        const token = await calendarTokenForUser(person.user_id);
+        const mail = mailTemplates[kind === "assigned" ? "tribunalAssigned" : "tribunalRescheduled"]({
+          base: appUrl(),
+          title: r.title,
+          date: row.defense_date,
+          time: row.defense_time,
+          place: row.place,
+          subscribeUrl: token ? `${appUrl()}/api/calendario/${token}.ics` : undefined,
+        });
+        await deliver([person], { ...mail, attachments: [{ filename: "defensa.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] });
+      }),
+    );
+  });
+}

@@ -95,6 +95,8 @@ export type Registration = {
   members_label: string;
   member_count: number;
   has_tribunal: boolean;
+  /** Secretaría está armando su tribunal (borrador). */
+  has_draft?: boolean;
   has_scan: boolean;
 };
 
@@ -207,6 +209,7 @@ export type Catalog = {
   provinces: string[];
 };
 
+/** Tema aprobado sin convocatoria publicada (con su borrador, si secretaría ya empezó a armarlo). */
 export type Candidate = {
   registration_id: number;
   student_name: string;
@@ -214,6 +217,14 @@ export type Candidate = {
   career: string;
   title: string;
   requested_tutor: string | null;
+  draft_id?: number | null;
+  defense_date?: string | null;
+  defense_time?: string | null;
+  place?: string | null;
+  tutor?: string | null;
+  president?: string | null;
+  member_one?: string | null;
+  member_two?: string | null;
 };
 
 export type StaffSummary = {

@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { staffRoles } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
 import { createTeacher, setTeacherActive, updateTeacher } from "@/lib/data/teachers";
 import { pgErrorCode } from "@/lib/db";
@@ -12,7 +11,7 @@ const PATH = "/docentes";
 
 /** Guarda y vuelve a la página con el resultado; un nombre repetido se informa sin romper nada. */
 async function run(operation: () => Promise<void>, ok: string): Promise<never> {
-  await requireUser(staffRoles);
+  await requireUser(["ADMIN"]);
   let error: string | undefined;
   try {
     await operation();

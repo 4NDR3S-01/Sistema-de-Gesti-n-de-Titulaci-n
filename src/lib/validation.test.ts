@@ -306,7 +306,7 @@ describe("tribunalSchema: fecha y hora de la defensa", () => {
   const tribunal = (overrides: Record<string, unknown> = {}) => ({
     registrationId: 1,
     defenseDate: future,
-    defenseTime: "09:30",
+    defenseTime: "09:00",
     place: "Auditorio de la facultad",
     tutor: "Ing. Paola Vaca",
     president: "Dr. Luis Mero",
@@ -328,7 +328,8 @@ describe("tribunalSchema: fecha y hora de la defensa", () => {
     expect(errors({ defenseDate: "2027-02-31" })?.defenseDate).toBeDefined();
   });
 
-  it("rechaza horas imposibles", () => {
+  it("rechaza horas imposibles y las que no son en punto", () => {
     expect(errors({ defenseTime: "25:99" })?.defenseTime).toBeDefined();
+    expect(errors({ defenseTime: "09:30" })?.defenseTime?.[0]).toContain("en punto");
   });
 });
