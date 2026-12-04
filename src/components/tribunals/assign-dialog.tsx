@@ -21,7 +21,7 @@ import {
   type MatrixCell,
   type Now,
 } from "@/lib/schedule-rules";
-import { missingForPublish, type BoardTeacher, type DraftFields } from "@/lib/tribunal-board";
+import { missingForPublish, placeTeacher, ROLE_LABELS, type BoardTeacher, type DraftFields, type RoleKey } from "@/lib/tribunal-board";
 
 export type AssignTarget = {
   registrationId: number;
@@ -82,6 +82,8 @@ export function AssignDialog({
   const [shortNotice, setShortNotice] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<string | null>(null);
+  // Aviso cuando un docente cambia de rol dentro del mismo tribunal.
+  const [moved, setMoved] = useState<string | null>(null);
 
   // Al abrir: datos del borrador (o de la convocatoria) y el tutor que pidió el estudiante.
   useEffect(() => {
@@ -99,6 +101,7 @@ export function AssignDialog({
     setInspect(null);
     setErrors({});
     setMessage(null);
+    setMoved(null);
     setConfirms({ confirmPresident: false, confirmMembers: false, confirmTutor: false });
     setShortNotice(false);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -121,36 +124,52 @@ export function AssignDialog({
     setFields({ ...fields, [key]: value });
     setErrors({ ...errors, [key]: undefined });
   };
+  // Una persona no puede tener dos roles: si ya estaba en otro, se mueve y ese rol queda libre.
+  const choose = (role: RoleKey, name: string) => {
+    if (!name) {
+      set(role, "");
+      setMoved(null);
+      return;
+    }
+    const result = placeTeacher(fields, name, role);
+    setFields(result.fields);
+    setErrors({ ...errors, [role]: undefined, ...(result.movedFrom ? { [result.movedFrom]: undefined } : {}) });
+    setMoved(
+      result.movedFrom
+        ? `${name} pasó de ${ROLE_LABELS[result.movedFrom].toLowerCase()} a ${ROLE_LABELS[role].toLowerCase()}. Elige a quién va como ${ROLE_LABELS[result.movedFrom].toLowerCase()}.`
+        : null,
+    );
+  };
   const selected =
     fields.defenseDate && fields.defenseTime ? { date: fields.defenseDate, hour: Number(fields.defenseTime.slice(0, 2)) } : null;
   // Con una hora elegida, la lista dice quién está ocupado a esa hora y por qué (los libres primero).
   const options = (role: string): SearchOption[] => {
-    const others = ROLES.filter((item) => item.key !== role).map((item) => fields[item.key]);
-    const list = teachers
-      .filter((teacher) => !others.includes(teacher.name))
-      .map((teacher): SearchOption => {
-        const problem = selected
-          ? slotProblems(
-              selected.date,
-              selected.hour,
-              { people: [teacher.name], excludeRegistrationId: target.registrationId },
-              busy,
-              now,
-            )[0]
-          : undefined;
-        return problem
-          ? {
-              value: teacher.name,
-              label: teacher.name,
-              detail: `Ocupado a esa hora: ${problem.replace(`${teacher.name} `, "")}`,
-              tone: "warning",
-            }
-          : {
-              value: teacher.name,
-              label: teacher.name,
-              detail: selected ? `Libre a esa hora · ${teacher.title ?? "sin título"}` : teacher.title,
-            };
-      });
+    const elsewhere = (name: string) => ROLES.find((item) => item.key !== role && fields[item.key] === name);
+    const list = teachers.map((teacher): SearchOption => {
+      const other = elsewhere(teacher.name);
+      if (other)
+        return {
+          value: teacher.name,
+          label: teacher.name,
+          detail: `Ya es ${other.label.toLowerCase()} en este tribunal: se moverá aquí`,
+          tone: "warning",
+        };
+      const problem = selected
+        ? slotProblems(selected.date, selected.hour, { people: [teacher.name], excludeRegistrationId: target.registrationId }, busy, now)[0]
+        : undefined;
+      return problem
+        ? {
+            value: teacher.name,
+            label: teacher.name,
+            detail: `Ocupado a esa hora: ${problem.replace(`${teacher.name} `, "")}`,
+            tone: "warning",
+          }
+        : {
+            value: teacher.name,
+            label: teacher.name,
+            detail: selected ? `Libre a esa hora · ${teacher.title ?? "sin título"}` : teacher.title,
+          };
+    });
     return selected ? [...list.filter((item) => !item.tone), ...list.filter((item) => item.tone)] : list;
   };
   const selectedProblems = selected ? slotProblems(selected.date, selected.hour, wanted, busy, now) : [];
@@ -234,7 +253,7 @@ export function AssignDialog({
                 name={role.key}
                 options={options(role.key)}
                 value={fields[role.key]}
-                onChange={(option) => set(role.key, option?.value ?? "")}
+                onChange={(option) => choose(role.key, option?.value ?? "")}
                 placeholder="Busca por nombre o título"
                 emptyText="Ningún docente coincide."
                 invalid={Boolean(errors[role.key]?.length)}
@@ -248,6 +267,20 @@ export function AssignDialog({
               )}
             </div>
           ))}
+          {moved ? (
+            <div className="alert alert-warning" role="status">
+              <TriangleAlert aria-hidden="true" />
+              <strong>Cambio de rol</strong>
+              <span>{moved}</span>
+            </div>
+          ) : null}
+          {target.requestedTutor && ROLES.some((role) => role.key !== "tutor" && fields[role.key] === target.requestedTutor) ? (
+            <div className="alert alert-info" role="status">
+              <Info aria-hidden="true" />
+              <strong>Revisa el tutor/a</strong>
+              <span>{target.requestedTutor} es el tutor/a que sugirió el estudiante: normalmente asiste como observador/a, no evalúa.</span>
+            </div>
+          ) : null}
           <div className="field">
             <label className="field-label" htmlFor="assign-place">
               Lugar

@@ -7349,3 +7349,128 @@ select {
     padding-bottom: 0;
   }
 }
+
+/* Proponer a un docente (Disponibilidad docente). */
+.propose-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+.propose-body {
+  display: grid;
+  gap: 16px;
+  padding: 20px 22px;
+}
+
+.propose-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.propose-head h2 {
+  margin: 2px 0 4px;
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.propose-slot {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  color: var(--success);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.propose-slot svg {
+  width: 16px;
+  height: 16px;
+}
+
+.propose-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.propose-roles legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.propose-role {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.propose-role:hover {
+  border-color: var(--uleam-100);
+  background: var(--uleam-50);
+}
+
+.propose-role.is-selected {
+  border-color: var(--uleam);
+  background: var(--uleam-50);
+  box-shadow: inset 0 0 0 1px var(--uleam);
+}
+
+.propose-role:has(input:focus-visible) {
+  box-shadow: var(--ring);
+}
+
+.propose-role input {
+  margin-top: 3px;
+  accent-color: var(--uleam);
+}
+
+.propose-role span {
+  display: grid;
+  min-width: 0;
+}
+
+.propose-role strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.propose-role small {
+  overflow: hidden;
+  color: var(--success);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.propose-role small.is-taken {
+  color: var(--ink-2);
+}
+
+.propose-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 560px) {
+  .propose-roles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .propose-actions .btn {
+    flex: 1 1 100%;
+  }
+}

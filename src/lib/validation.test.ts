@@ -299,7 +299,7 @@ describe("studentPersonalSchema (Mis datos)", () => {
   });
 });
 
-import { tribunalSchema } from "@/lib/validation";
+import { tribunalDraftSchema, tribunalSchema } from "@/lib/validation";
 
 describe("tribunalSchema: fecha y hora de la defensa", () => {
   const future = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
@@ -331,5 +331,21 @@ describe("tribunalSchema: fecha y hora de la defensa", () => {
   it("rechaza horas imposibles y las que no son en punto", () => {
     expect(errors({ defenseTime: "25:99" })?.defenseTime).toBeDefined();
     expect(errors({ defenseTime: "09:30" })?.defenseTime?.[0]).toContain("en punto");
+  });
+
+  it("una persona, un solo rol: dice quién se repite y dónde ya está", () => {
+    expect(errors({ memberTwo: "Ing. Ana Loor" })?.memberTwo).toEqual(["Ing. Ana Loor ya está como evaluador/a 1: elige a otra persona."]);
+    expect(errors({ memberOne: " dr.  luis mero " })?.memberOne?.[0]).toContain("ya está como presidente/a");
+  });
+
+  it("el tutor/a no puede evaluar ni presidir", () => {
+    expect(errors({ president: "Ing. Paola Vaca" })?.president?.[0]).toBe(
+      "Ing. Paola Vaca es el tutor/a: asiste como observador/a y no puede integrar el tribunal.",
+    );
+  });
+
+  it("el borrador también valida los roles", () => {
+    const draft = tribunalDraftSchema.safeParse({ registrationId: 1, president: "Ing. Ana Loor", memberOne: "Ing. Ana Loor" });
+    expect(draft.error?.flatten().fieldErrors.memberOne?.[0]).toContain("ya está como presidente/a");
   });
 });

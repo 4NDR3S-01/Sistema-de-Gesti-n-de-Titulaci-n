@@ -85,3 +85,36 @@ export const busyOf = (board: Board): Busy => ({
 
 /** Nombres de los docentes activos (los que se pueden elegir). */
 export const activeOf = (board: Board) => ({ active: board.teachers.map((teacher) => teacher.name) });
+
+export type RoleKey = "president" | "memberOne" | "memberTwo" | "tutor";
+
+export const ROLE_LABELS: Record<RoleKey, string> = {
+  president: "Presidente/a",
+  memberOne: "Evaluador/a 1",
+  memberTwo: "Evaluador/a 2",
+  tutor: "Tutor/a (observador/a)",
+};
+
+export const ROLE_KEYS = Object.keys(ROLE_LABELS) as RoleKey[];
+
+/**
+ * Pone a un docente en un rol del tribunal. Una persona no puede tener dos roles: si ya estaba en
+ * otro, se mueve (ese rol queda libre). Dice a quién reemplaza y de dónde salió, para avisarlo.
+ */
+export function placeTeacher(
+  fields: DraftFields,
+  teacher: string,
+  role: RoleKey,
+): { fields: DraftFields; movedFrom: RoleKey | null; replaced: string | null } {
+  const movedFrom = ROLE_KEYS.find((key) => key !== role && fields[key] === teacher) ?? null;
+  const replaced = fields[role] && fields[role] !== teacher ? fields[role] : null;
+  return {
+    fields: { ...fields, ...(movedFrom ? { [movedFrom]: "" } : {}), [role]: teacher },
+    movedFrom,
+    replaced,
+  };
+}
+
+/** Primer rol libre del borrador (los evaluadores primero, que son los que más cuesta llenar). */
+export const firstEmptyRole = (fields: DraftFields): RoleKey =>
+  (["memberOne", "memberTwo", "president", "tutor"] as RoleKey[]).find((key) => !fields[key]) ?? "memberOne";

@@ -539,19 +539,25 @@ function distinctMembers(
 ) {
   const key = (value: string) => value.toLocaleLowerCase("es").trim().replace(/\s+/g, " ");
   const members = [
-    ["president", data.president],
-    ["memberOne", data.memberOne],
-    ["memberTwo", data.memberTwo],
+    ["president", data.president, "presidente/a"],
+    ["memberOne", data.memberOne, "evaluador/a 1"],
+    ["memberTwo", data.memberTwo, "evaluador/a 2"],
   ] as const;
-  const seen = new Set<string>();
-  for (const [field, name] of members) {
+  // Una persona, un solo rol: el mensaje dice quién se repite y dónde ya está.
+  const seen = new Map<string, string>();
+  for (const [field, name, label] of members) {
     if (!name) continue;
-    if (seen.has(key(name))) {
-      ctx.addIssue({ code: "custom", path: [field], message: "Cada integrante debe ser una persona distinta." });
+    const already = seen.get(key(name));
+    if (already) {
+      ctx.addIssue({ code: "custom", path: [field], message: `${name.trim()} ya está como ${already}: elige a otra persona.` });
     }
-    seen.add(key(name));
+    seen.set(key(name), label);
     if (data.tutor && key(name) === key(data.tutor)) {
-      ctx.addIssue({ code: "custom", path: [field], message: "El tutor/a participa como observador/a y no puede integrar el tribunal." });
+      ctx.addIssue({
+        code: "custom",
+        path: [field],
+        message: `${name.trim()} es el tutor/a: asiste como observador/a y no puede integrar el tribunal.`,
+      });
     }
   }
 }

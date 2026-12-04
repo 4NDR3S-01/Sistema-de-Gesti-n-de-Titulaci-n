@@ -41,6 +41,7 @@ export default function NewTribunal() {
   const form = useForm({ registrationId: registro ?? "" });
   const [finding, setFinding] = useState(false);
   const [hint, setHint] = useState<string>();
+  const [moved, setMoved] = useState<string>();
   // Hora al abrir la pantalla: para saber si la defensa es en menos de 48 horas.
   const [openedAt] = useState(() => Date.now());
   const candidate = data?.candidates.find((c) => String(c.registration_id) === form.values.registrationId);
@@ -200,13 +201,32 @@ export default function NewTribunal() {
               title={label}
               searchable
               value={form.values[key] ?? ""}
-              options={teachers.filter((teacher) => teacher.value === form.values[key] || !people.includes(teacher.value))}
-              onChange={(v) => form.set(key, v)}
+              options={teachers.map((teacher) => {
+                const other = ROLES.find(([role]) => role !== key && form.values[role] === teacher.value);
+                return other ? { ...teacher, detail: `Ya es ${other[1].toLowerCase()}: se moverá aquí` } : teacher;
+              })}
+              onChange={(v) => {
+                // Una persona, un solo rol: si ya estaba en otro, se mueve y ese rol queda libre.
+                const other = ROLES.find(([role]) => role !== key && form.values[role] === v);
+                if (other) form.set(other[0], "");
+                form.set(key, v);
+                setMoved(other ? `${v} pasó de ${other[1].toLowerCase()} a ${label.toLowerCase()}. Elige a quién va como ${other[1].toLowerCase()}.` : undefined);
+              }}
               placeholder="Elige un docente"
               invalid={Boolean(e(key))}
             />
           </Field>
         ))}
+        {moved ? (
+          <Banner tone="warning" title="Cambio de rol">
+            {moved}
+          </Banner>
+        ) : null}
+        {candidate?.requested_tutor && ROLES.some(([key]) => key !== "tutor" && form.values[key] === candidate.requested_tutor) ? (
+          <Banner tone="info" title="Revisa el tutor/a">
+            {`${candidate.requested_tutor} es el tutor/a que sugirió el estudiante: normalmente asiste como observador/a, no evalúa.`}
+          </Banner>
+        ) : null}
         <Field label="Lugar" required error={e("place")}>
           <Input value={form.values.place ?? ""} onChangeText={(v) => form.set("place", v)} placeholder="Ej. Auditorio FACCI, edificio B01" invalid={Boolean(e("place"))} />
         </Field>
