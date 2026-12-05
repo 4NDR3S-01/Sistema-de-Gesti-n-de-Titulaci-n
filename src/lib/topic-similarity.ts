@@ -236,6 +236,8 @@ function idfOf(lists: string[][]): Map<string, number> {
 /** Prepara todos los temas una sola vez (pesos TF-IDF de todo el conjunto). */
 export function buildTopicIndex(topics: TopicText[]): TopicIndex {
   const docs = topics.map((topic) => {
+    // Registra cómo se escribe cada palabra del título (con tildes) antes de partirlo sin ellas.
+    terms(topic.title);
     const { what, who } = splitTitle(topic.title);
     const whoTerms = new Set(terms(who));
     // De la propuesta solo las frases de objetivo, sin la institución.
@@ -284,4 +286,43 @@ function overlap(a: string[], b: string[]): number {
   const set = new Set(b);
   const common = a.filter((term) => set.has(term)).length;
   return common / Math.min(a.length, b.length);
+}
+
+/** Qué tan en serio tomar un parecido: guía el color, el ícono y el orden en la revisión. */
+export type SimilarityTier = "conflict" | "attention" | "review" | "reference";
+
+export const TIER_LABELS: Record<SimilarityTier, string> = {
+  conflict: "Conflicto",
+  attention: "Tomar en cuenta",
+  review: "Revisar",
+  reference: "Referencia",
+};
+
+/** Mismo propósito → conflicto; desde 90 % → tomar en cuenta; desde 75 % → revisar; el resto, referencia. */
+export function similarityTier(level: SimilarityLevel, score: number): SimilarityTier {
+  if (level === "same") return "conflict";
+  if (score >= 0.9) return "attention";
+  if (score >= 0.75) return "review";
+  return "reference";
+}
+
+const TIER_ORDER: SimilarityTier[] = ["conflict", "attention", "review", "reference"];
+/** El nivel más grave de una lista (o null si está vacía). */
+export function worstTier(tiers: SimilarityTier[]): SimilarityTier | null {
+  return TIER_ORDER.find((tier) => tiers.includes(tier)) ?? null;
+}
+
+/**
+ * Parte un título en trozos marcando las palabras que comparte (por su raíz o sinónimo) con otro,
+ * para resaltarlas al comparar.
+ */
+export function sharedWords(text: string, other: string): { text: string; shared: boolean }[] {
+  const otherTerms = new Set(terms(other));
+  return text
+    .split(/(\s+)/)
+    .filter(Boolean)
+    .map((piece) => {
+      const [term] = terms(piece);
+      return { text: piece, shared: Boolean(term && otherTerms.has(term)) };
+    });
 }

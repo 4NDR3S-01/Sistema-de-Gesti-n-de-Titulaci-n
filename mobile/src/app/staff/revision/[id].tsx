@@ -134,7 +134,7 @@ export default function Review() {
   const accepted = members.filter((m) => m.status === "ACCEPTED");
   const insights = data.insights;
   const sameTopics = insights?.similar.filter((item) => item.level === "same") ?? [];
-  const similarTopics = insights?.similar.filter((item) => item.level === "similar") ?? [];
+  const similarTopics = insights?.similar.filter((item) => item.level === "similar").sort((a, b) => b.similarity - a.similarity) ?? [];
   // Temas ya aprobados con el mismo propósito: aprobar este pide justificarlo.
   const conflicts = sameTopics.filter((item) => item.status === "APPROVED");
 
@@ -419,15 +419,45 @@ export default function Review() {
 }
 
 /** Un tema parecido: título (abre su revisión), quiénes, estado y en qué coinciden. */
+// Mismos niveles que la web: rojo (conflicto), naranja (≥ 90 %), ámbar (≥ 75 %), gris (referencia).
+const TIERS = {
+  conflict: { label: "Conflicto", color: colors.danger, bg: colors.danger50 },
+  attention: { label: "Tomar en cuenta", color: "#C2410C", bg: "#FDEEE4" },
+  review: { label: "Revisar", color: colors.warning, bg: colors.warning50 },
+  reference: { label: "Referencia", color: colors.muted, bg: "#F1F3F6" },
+};
+
+function tierOf(item: ReviewInsights["similar"][number]) {
+  if (item.level === "same") return TIERS.conflict;
+  if (item.similarity >= 0.9) return TIERS.attention;
+  if (item.similarity >= 0.75) return TIERS.review;
+  return TIERS.reference;
+}
+
 function SimilarRow({ item }: { item: ReviewInsights["similar"][number] }) {
+  const tier = tierOf(item);
+  const percent = Math.round(item.similarity * 100);
   return (
-    <Pressable onPress={() => router.push(`/staff/revision/${item.id}`)} accessibilityRole="link" style={{ gap: 2 }}>
-      <T variant="small" color={colors.uleam} style={{ textDecorationLine: "underline" }}>
+    <Pressable
+      onPress={() => router.push(`/staff/revision/${item.id}`)}
+      accessibilityRole="link"
+      style={{ gap: 6, padding: 12, borderRadius: 12, borderLeftWidth: 4, borderLeftColor: tier.color, backgroundColor: tier.bg }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <T style={{ fontSize: 20, fontWeight: "700", color: tier.color }}>{percent}%</T>
+        <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF", overflow: "hidden" }}>
+          <View style={{ width: `${percent}%`, height: 6, backgroundColor: tier.color }} />
+        </View>
+        <T variant="small" color={tier.color} style={{ fontWeight: "700" }}>
+          {tier.label}
+        </T>
+      </View>
+      <T variant="small" color={colors.ink} style={{ fontWeight: "600" }}>
         {item.title}
       </T>
       <T variant="small">
         {item.members ? `${item.members} · ` : ""}
-        {item.statusLabel} · {Math.round(item.similarity * 100)} % de coincidencia
+        {item.statusLabel}
       </T>
       {item.reasons.length ? <T variant="small">Coinciden en: {item.reasons.join(", ")}</T> : null}
       {item.source === "ai" ? (

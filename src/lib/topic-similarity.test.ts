@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beneficiary, findSimilarTopics, splitTitle, terms } from "@/lib/topic-similarity";
+import { beneficiary, findSimilarTopics, sharedWords, similarityTier, splitTitle, terms, worstTier } from "@/lib/topic-similarity";
 
 const filler =
   "La transformación digital es una prioridad para las organizaciones de la provincia. El trabajo seguirá un diseño de investigación aplicada con alcance descriptivo.";
@@ -98,5 +98,24 @@ describe("findSimilarTopics", () => {
     ];
     const matches = findSimilarTopics({ id: 1, title: "Efecto de la harina de cáscara de plátano en galletas" }, others);
     expect(matches.map((match) => [match.id, match.level])).toEqual([[3, "same"]]);
+  });
+});
+
+describe("similarityTier", () => {
+  it("ordena la gravedad", () => {
+    expect(similarityTier("same", 0.5)).toBe("conflict");
+    expect(similarityTier("similar", 0.95)).toBe("attention");
+    expect(similarityTier("similar", 0.8)).toBe("review");
+    expect(similarityTier("similar", 0.62)).toBe("reference");
+    expect(worstTier(["reference", "attention", "review"])).toBe("attention");
+    expect(worstTier([])).toBeNull();
+  });
+});
+
+describe("sharedWords", () => {
+  it("marca las palabras en común, con sinónimos y sin tildes", () => {
+    const pieces = sharedWords("Cámaras para las tiendas de Tarqui", "Videovigilancia en los negocios de Tarqui");
+    expect(pieces.filter((piece) => piece.shared).map((piece) => piece.text)).toEqual(["Cámaras", "tiendas", "Tarqui"]);
+    expect(pieces.map((piece) => piece.text).join("")).toBe("Cámaras para las tiendas de Tarqui");
   });
 });

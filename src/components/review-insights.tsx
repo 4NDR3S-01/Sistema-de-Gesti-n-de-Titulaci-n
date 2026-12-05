@@ -1,6 +1,20 @@
 import Link from "next/link";
-import { CircleAlert, CircleCheck, CircleX, Copy, CopyX, History, Sparkles } from "lucide-react";
-import { shortDateTime } from "@/lib/labels";
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  CopyX,
+  ExternalLink,
+  Eye,
+  History,
+  Info,
+  OctagonAlert,
+  Sparkles,
+  TriangleAlert,
+} from "lucide-react";
+import { Badge } from "@/components/ui";
+import { sharedWords, similarityTier, TIER_LABELS, worstTier, type SimilarityTier } from "@/lib/topic-similarity";
+import { patStatusTone, shortDateTime } from "@/lib/labels";
 import type { CheckItem, Resubmission } from "@/lib/review-rules";
 import type { ReviewInsights } from "@/lib/services/review";
 
@@ -46,8 +60,31 @@ export function ResubmissionNotice({ data }: { data: Resubmission }) {
 
 type Similar = ReviewInsights["similar"][number];
 
+const TIER_ICONS: Record<SimilarityTier, typeof TriangleAlert> = {
+  conflict: OctagonAlert,
+  attention: TriangleAlert,
+  review: Eye,
+  reference: Info,
+};
+
+const tierOf = (item: Similar) => similarityTier(item.level, item.similarity);
+
+function TierBadge({ tier }: { tier: SimilarityTier }) {
+  const Icon = TIER_ICONS[tier];
+  return (
+    <span className={`tier-badge is-${tier}`}>
+      <Icon aria-hidden="true" /> {TIER_LABELS[tier]}
+    </span>
+  );
+}
+
+/** Título con las palabras que comparte con el otro resaltadas. */
+function Highlighted({ text, other }: { text: string; other: string }) {
+  return <>{sharedWords(text, other).map((piece, index) => (piece.shared ? <mark key={index}>{piece.text}</mark> : piece.text))}</>;
+}
+
 /** Ya hay un tema aprobado con el mismo propósito: va arriba, antes que todo lo demás. */
-export function SamePurposeBanner({ items }: { items: Similar[] }) {
+export function SamePurposeBanner({ items, title }: { items: Similar[]; title: string }) {
   const same = items.filter((item) => item.level === "same");
   if (!same.length) return null;
   const approved = same.filter((item) => item.status === "APPROVED");
@@ -68,9 +105,9 @@ export function SamePurposeBanner({ items }: { items: Similar[] }) {
           Están redactados distinto, pero hacen lo mismo para la misma institución. Aprobar los dos crea un conflicto:
           {approved.length ? " lo normal es devolver este para que lo replanteen." : " decide cuál sigue y devuelve el otro."}
         </p>
-        <ul>
+        <ul className="similar-rows">
           {same.map((item) => (
-            <SimilarItem key={item.id} item={item} />
+            <SimilarItem key={item.id} item={item} title={title} />
           ))}
         </ul>
       </div>
@@ -78,50 +115,92 @@ export function SamePurposeBanner({ items }: { items: Similar[] }) {
   );
 }
 
-function SimilarItem({ item }: { item: Similar }) {
+/** Un tema parecido: medidor de coincidencia, nivel, estado, en qué coinciden y comparación de títulos. */
+function SimilarItem({ item, title }: { item: Similar; title: string }) {
+  const tier = tierOf(item);
+  const percent = Math.round(item.similarity * 100);
   return (
-    <li>
-      <Link href={`/aprobacion-pat-2/${item.id}`} target="_blank">
-        {item.title}
-      </Link>
-      <small>
-        {item.members ? `${item.members} · ` : ""}
-        {item.statusLabel} · {Math.round(item.similarity * 100)} % de coincidencia
-      </small>
-      {item.source === "ai" ? (
-        <span className="ai-verdict">
-          <Sparkles aria-hidden="true" /> {item.level === "same" ? "Confirmado por IA" : "La IA lo descarta"}
-          {item.aiReason ? `: ${item.aiReason}` : ""}
+    <li className={`similar-row is-${tier}`}>
+      <div className="similar-score" aria-label={`${percent} % de coincidencia`}>
+        <strong>{percent}%</strong>
+        <span className="similar-meter" aria-hidden="true">
+          <span style={{ width: `${percent}%` }} />
         </span>
-      ) : null}
-      {item.reasons.length ? (
-        <span className="similar-reasons" aria-label="Coinciden en">
-          {item.reasons.map((reason) => (
-            <span key={reason}>{reason}</span>
-          ))}
-        </span>
-      ) : null}
+        <small>coincide</small>
+      </div>
+      <div className="similar-body">
+        <div className="similar-top">
+          <TierBadge tier={tier} />
+          <Badge tone={patStatusTone(item.status)}>{item.statusLabel}</Badge>
+        </div>
+        <Link className="similar-title" href={`/aprobacion-pat-2/${item.id}`} target="_blank">
+          {item.title} <ExternalLink aria-hidden="true" />
+        </Link>
+        {item.members ? <small className="text-muted">{item.members}</small> : null}
+        {item.source === "ai" ? (
+          <span className="ai-verdict">
+            <Sparkles aria-hidden="true" /> <strong>{item.level === "same" ? "Confirmado por IA" : "La IA lo descarta"}</strong>
+            {item.aiReason ? ` ${item.aiReason}` : ""}
+          </span>
+        ) : null}
+        {item.reasons.length ? (
+          <span className="similar-reasons">
+            <small>Coinciden en</small>
+            {item.reasons.map((reason) => (
+              <span key={reason}>{reason}</span>
+            ))}
+          </span>
+        ) : null}
+        <details className="similar-compare">
+          <summary>Comparar títulos</summary>
+          <dl>
+            <div>
+              <dt>Este tema</dt>
+              <dd>
+                <Highlighted text={title} other={item.title} />
+              </dd>
+            </div>
+            <div>
+              <dt>El otro</dt>
+              <dd>
+                <Highlighted text={item.title} other={title} />
+              </dd>
+            </div>
+          </dl>
+        </details>
+      </div>
     </li>
   );
 }
 
-/** Temas parecidos (mismo trabajo en otra institución, por ejemplo): solo para tenerlos a la vista. */
-export function SimilarTopics({ items }: { items: Similar[] }) {
-  const similar = items.filter((item) => item.level === "similar");
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** Temas parecidos (mismo trabajo en otra institución, por ejemplo), ordenados de más a menos parecido. */
+export function SimilarTopics({ items, title }: { items: Similar[]; title: string }) {
+  const similar = items.filter((item) => item.level === "similar").sort((a, b) => b.similarity - a.similarity);
   if (!similar.length) return null;
+  const tiers = similar.map(tierOf);
+  const worst = worstTier(tiers) ?? "reference";
+  const Icon = TIER_ICONS[worst];
+  const count = (tier: SimilarityTier) => tiers.filter((item) => item === tier).length;
+  const summary = [
+    count("attention") ? plural(count("attention"), "para tomar en cuenta", "para tomar en cuenta") : null,
+    count("review") ? plural(count("review"), "para revisar", "para revisar") : null,
+    count("reference") ? plural(count("reference"), "de referencia", "de referencia") : null,
+  ].filter(Boolean);
   return (
-    <section className="panel-card" aria-labelledby="similar-title">
+    <section className={`panel-card similar-card is-${worst}`} aria-labelledby="similar-title">
       <header className="panel-card-head">
         <div>
           <h2 id="similar-title">
-            <Copy aria-hidden="true" /> {similar.length === 1 ? "Un tema parecido" : `${similar.length} temas parecidos`}
+            <Icon aria-hidden="true" /> {similar.length === 1 ? "Un tema parecido" : `${similar.length} temas parecidos`}
           </h2>
-          <p>Se parecen en lo que hacen, pero son para otra institución. No impiden aprobar.</p>
+          <p>{summary.join(" · ")}. Hacen algo parecido para otra institución: no impiden aprobar.</p>
         </div>
       </header>
-      <ul className="similar-list">
+      <ul className="similar-rows similar-list">
         {similar.map((item) => (
-          <SimilarItem key={item.id} item={item} />
+          <SimilarItem key={item.id} item={item} title={title} />
         ))}
       </ul>
     </section>
