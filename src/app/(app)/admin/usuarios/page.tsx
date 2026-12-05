@@ -4,14 +4,7 @@ import Link from "next/link";
 import { Search, UserPlus, Users } from "lucide-react";
 import { setUserActiveAction } from "@/app/(app)/admin/usuarios/actions";
 import { ConfirmButton } from "@/components/form-controls";
-import {
-  Badge,
-  EmptyState,
-  PageHeader,
-  Pagination,
-  pageParam,
-  searchParam,
-} from "@/components/ui";
+import { Badge, EmptyState, PageHeader, Pagination, pageParam, searchParam } from "@/components/ui";
 import { getDbRoleLabel } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
 import { listUsers, PAGE_SIZE } from "@/lib/data/users";
@@ -61,7 +54,7 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
         description="Cuentas de acceso del personal. Los estudiantes se gestionan en «Estudiantes»."
         actions={
           <Link className="btn btn-primary" href="/admin/usuarios/nuevo">
-            <UserPlus aria-hidden="true" /> Nuevo usuario
+            <UserPlus aria-hidden="true" /> Nuevo personal
           </Link>
         }
       />
@@ -138,29 +131,16 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
                         <small>{user.email}</small>
                       </td>
                       <td data-label="Rol">
-                        <Badge tone={user.role === "ADMIN" ? "info" : "neutral"}>
-                          {getDbRoleLabel(user.role)}
-                        </Badge>
+                        <Badge tone={user.role === "ADMIN" ? "info" : "neutral"}>{getDbRoleLabel(user.role)}</Badge>
                       </td>
                       <td data-label="Estado">
-                        <Badge tone={user.is_active ? "success" : "danger"}>
-                          {user.is_active ? "Activo" : "Inactivo"}
-                        </Badge>
+                        <Badge tone={user.is_active ? "success" : "danger"}>{user.is_active ? "Activo" : "Inactivo"}</Badge>
                       </td>
                       <td data-label="Creado" className="tabular">
                         {new Intl.DateTimeFormat("es-EC", { dateStyle: "medium" }).format(user.created_at)}
                       </td>
                       <td className="cell-actions">
-                        <Link
-                          className="btn btn-secondary btn-sm"
-                          href={
-                            user.student_id
-                              ? `/estudiantes/${user.student_id}/editar`
-                              : `/admin/usuarios/${user.id}/editar`
-                          }
-                        >
-                          Editar
-                        </Link>
+                        {/* «Editar» va al final: queda alineado en todas las filas, tengan o no «Desactivar». */}
                         {user.id !== admin.id && (
                           <form action={setUserActiveAction.bind(null, user.id, !user.is_active)}>
                             <ConfirmButton
@@ -175,6 +155,12 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
                             </ConfirmButton>
                           </form>
                         )}
+                        <Link
+                          className="btn btn-secondary btn-sm"
+                          href={user.student_id ? `/estudiantes/${user.student_id}/editar` : `/admin/usuarios/${user.id}/editar`}
+                        >
+                          Editar
+                        </Link>
                       </td>
                     </tr>
                   ))}
