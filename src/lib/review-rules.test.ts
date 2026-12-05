@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMPLEXIVO_OPTION } from "@/lib/pat-options";
-import { resubmission, reviewChecklist, similarTitles, titleSimilarity, waitingDays } from "@/lib/review-rules";
+import { resubmission, reviewChecklist, waitingDays } from "@/lib/review-rules";
 
 const fullData = {
   birthDate: "2001-04-02",
@@ -78,21 +78,6 @@ describe("reenvío después de una devolución", () => {
   it("nada si no lo han reenviado o nunca se devolvió", () => {
     expect(resubmission(events.slice(0, 3))).toBeNull();
     expect(resubmission(events.slice(0, 1))).toBeNull();
-  });
-});
-
-describe("temas parecidos", () => {
-  it("detecta el mismo tema con otras palabras vacías, tildes y plurales", () => {
-    expect(
-      titleSimilarity("Efecto de la harina de cáscara de plátano en galletas", "Efectos de harina de cascara de platano en las galletas"),
-    ).toBe(1);
-  });
-  it("no confunde temas distintos", () => {
-    const others = [
-      { id: 2, title: "Sistema web para la gestión de inventarios" },
-      { id: 3, title: "Efecto de la harina de cáscara de plátano en galletas artesanales" },
-    ];
-    expect(similarTitles("Efecto de la harina de cáscara de plátano en galletas", others).map((o) => o.id)).toEqual([3]);
   });
 });
 

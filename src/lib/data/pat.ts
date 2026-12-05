@@ -850,19 +850,6 @@ export async function addEvent(
   );
 }
 
-/** Títulos de los demás registros enviados (para avisar temas parecidos). */
-export async function listOtherTitles(excludeId: number) {
-  return query<{ id: number; title: string; status: PatStatus; members_label: string }>(
-    `SELECT r.id, r.title, r.status,
-            (SELECT string_agg(u.name || ' ' || u.lastname, ' y ' ORDER BY m.role, u.lastname)
-             FROM pat_members m JOIN students ms ON ms.id = m.student_id JOIN users u ON u.id = ms.user_id
-             WHERE m.registration_id = r.id AND m.status = 'ACCEPTED') AS members_label
-     FROM pat_registrations r
-     WHERE r.id <> $1 AND r.status <> 'DRAFT' AND COALESCE(r.title, '') <> ''`,
-    [excludeId],
-  );
-}
-
 /** El registro pendiente más antiguo, sin contar el actual (para «revisar el siguiente»). */
 export async function nextPendingId(excludeId: number): Promise<number | null> {
   const [row] = await query<{ id: number }>(

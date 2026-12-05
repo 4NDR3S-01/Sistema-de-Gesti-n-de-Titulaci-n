@@ -1,6 +1,6 @@
 /**
  * Ayudas para que secretaría revise un registro PAT 2 rápido y sin errores: lista de verificación,
- * aviso de reenvío, temas parecidos y observaciones frecuentes. Sin base de datos: se prueba sola.
+ * aviso de reenvío y observaciones frecuentes (los temas parecidos están en topic-similarity). Sin base de datos: se prueba sola.
  */
 import { countWords, isComplexivo, PROPOSAL_MAX_WORDS, PROPOSAL_MIN_WORDS, type PatExtraData } from "@/lib/pat-options";
 import { eventLabels, personalDataComplete } from "@/lib/pat-rules";
@@ -105,47 +105,6 @@ export function resubmission(events: EventLike[]): Resubmission | null {
   return { returnedAt: new Date(returned.created_at).toISOString(), observations: returned.detail, changes };
 }
 
-const STOPWORDS = new Set(
-  "a al ante bajo con contra de del desde durante e el en entre hacia hasta la las lo los mediante o para por que se segun sin sobre su sus tras u un una unas uno unos y caso estudio analisis".split(
-    " ",
-  ),
-);
-
-/** Palabras con significado de un título (sin tildes, sin palabras vacías, sin plurales simples). */
-export function titleWords(title: string): Set<string> {
-  return new Set(
-    title
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .split(/[^a-z0-9ñ]+/)
-      .filter((word) => word.length > 2 && !STOPWORDS.has(word))
-      .map((word) => (word.length > 4 ? word.replace(/(es|s)$/, "") : word)),
-  );
-}
-
-/** Parecido entre dos títulos (0 a 1): palabras en común sobre el título más corto. */
-export function titleSimilarity(a: string, b: string): number {
-  const wa = titleWords(a);
-  const wb = titleWords(b);
-  if (!wa.size || !wb.size) return 0;
-  let common = 0;
-  for (const word of wa) if (wb.has(word)) common++;
-  return common / Math.min(wa.size, wb.size);
-}
-
-export function similarTitles<T extends { id: number; title: string }>(
-  title: string,
-  others: T[],
-  limit = 3,
-): (T & { similarity: number })[] {
-  return others
-    .map((other) => ({ ...other, similarity: titleSimilarity(title, other.title) }))
-    .filter((other) => other.similarity >= 0.6 && titleWords(other.title).size >= 2)
-    .sort((a, b) => b.similarity - a.similarity)
-    .slice(0, limit);
-}
-
 /** Días completos que lleva esperando revisión. */
 export function waitingDays(submittedAt: Date | string | null, now: number): number | null {
   if (!submittedAt) return null;
@@ -153,6 +112,10 @@ export function waitingDays(submittedAt: Date | string | null, now: number): num
 }
 
 export const LONG_WAIT_DAYS = 5;
+
+/** Observación para devolver un tema que repite el propósito de otro ya aprobado. */
+export const SAME_PURPOSE_OBSERVATION =
+  "Ya hay un tema aprobado con el mismo propósito para la misma institución: replantea el objetivo, el alcance o la institución beneficiaria.";
 
 /** Observaciones que secretaría escribe seguido: se agregan al texto y se pueden editar. */
 export const QUICK_OBSERVATIONS = [

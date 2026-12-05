@@ -7,7 +7,7 @@ import { ConfirmButton } from "@/components/form-controls";
 import { PatPdfButton, PdfViewerButton } from "@/components/pat-document";
 import { MemberDataSummary, MembersList, ProposalSummary, Timeline } from "@/components/pat-parts";
 import { ReviewForm } from "@/components/review-form";
-import { ResubmissionNotice, ReviewChecklist, SimilarTopics } from "@/components/review-insights";
+import { ResubmissionNotice, ReviewChecklist, SamePurposeBanner, SimilarTopics } from "@/components/review-insights";
 import { RevertApprovalForm } from "@/components/revert-approval-form";
 import { FlashToast } from "@/components/toast";
 import { getReviewInsights } from "@/lib/services/review";
@@ -58,6 +58,8 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
         actions={<Badge tone={patStatusTone(r.status)}>{patStatusLabel(r.status)}</Badge>}
       />
 
+      {/* Lo más importante para decidir va primero y a todo el ancho. */}
+      {r.status === "PENDING" ? <SamePurposeBanner items={insights.similar} /> : null}
       {insights.resubmission ? <ResubmissionNotice data={insights.resubmission} /> : null}
 
       <div className="review-layout">
@@ -67,6 +69,56 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
               <h2>Propuesta</h2>
             </header>
             <ProposalSummary detail={detail} />
+          </section>
+
+          <SimilarTopics items={insights.similar} />
+
+          <section className="panel-card">
+            <header className="panel-card-head">
+              <h2>Documento</h2>
+            </header>
+            <div className="panel-card-body stack" style={{ gap: 14 }}>
+              <p className="text-muted" style={{ fontSize: 14 }}>
+                Cada integrante presenta su propio formato.
+              </p>
+              {accepted.map((member) => {
+                const scan = scanOf(member.student_id);
+                const name = `${member.lastname} ${member.name}`;
+                return (
+                  <div key={member.id} className="member-document">
+                    <div>
+                      <strong>{name}</strong>
+                      <small className="text-muted">
+                        {scan ? `Subió su formato escaneado (${scan.file_name})` : member.signature ? "Firmó en el sistema" : "Sin firma"}
+                      </small>
+                    </div>
+                    <span className="pdf-actions">
+                      <PatPdfButton
+                        registrationId={r.id}
+                        studentId={member.student_id}
+                        label="Ver formato"
+                        className="btn btn-secondary btn-sm"
+                      />
+                      {scan && (
+                        <PdfViewerButton
+                          href={`/api/pat/${r.id}/escaneado?integrante=${member.student_id}`}
+                          title={`Escaneado de ${name}`}
+                          label="Ver escaneado"
+                          className="btn btn-ghost btn-sm"
+                        />
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="panel-card">
+            <header className="panel-card-head">
+              <h2>Integrantes</h2>
+            </header>
+            <MembersList members={members} scans={scans} />
           </section>
 
           {accepted.map((member) => (
@@ -95,6 +147,46 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
               </div>
             </section>
           ))}
+
+          <section className="panel-card">
+            <header className="panel-card-head">
+              <h2>Historial</h2>
+            </header>
+            <div className="panel-card-body">
+              <Timeline events={recent} />
+              {older.length ? (
+                <details className="history-more">
+                  <summary>Ver todo ({detail.events.length} movimientos)</summary>
+                  <Timeline events={older} />
+                </details>
+              ) : null}
+            </div>
+          </section>
+
+          {user.role === "ADMIN" && (
+            <section className="panel-card is-danger-zone">
+              <header className="panel-card-head">
+                <h2>Administración</h2>
+              </header>
+              <div className="panel-card-body stack" style={{ gap: 10 }}>
+                <p className="text-muted" style={{ fontSize: 14 }}>
+                  Elimina el registro con sus firmas, escaneados, historial, tribunal y proyecto. Los estudiantes siguen en el sistema y
+                  podrán registrar un tema nuevo.
+                </p>
+                <form action={deleteRegistrationAction.bind(null, r.id)}>
+                  <ConfirmButton
+                    className="btn btn-danger-ghost btn-sm"
+                    title="¿Eliminar este registro?"
+                    message={`Se eliminará «${r.title}» de ${r.members_label}. No se puede deshacer.`}
+                    confirmLabel="Eliminar registro"
+                    requireText="ELIMINAR"
+                  >
+                    <Trash2 aria-hidden="true" /> Eliminar registro
+                  </ConfirmButton>
+                </form>
+              </div>
+            </section>
+          )}
         </div>
 
         <aside className="review-aside">
@@ -105,9 +197,13 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
               </header>
               <div className="decision-checks">
                 <ReviewChecklist items={insights.checklist} />
-                <SimilarTopics items={insights.similar} />
               </div>
-              <ReviewForm action={reviewPatAction.bind(null, r.id)} nextId={insights.nextPendingId} registrationId={r.id} />
+              <ReviewForm
+                action={reviewPatAction.bind(null, r.id)}
+                nextId={insights.nextPendingId}
+                registrationId={r.id}
+                conflicts={insights.similar.filter((item) => item.level === "same" && item.status === "APPROVED")}
+              />
             </section>
           ) : (
             <section className="panel-card is-decision" aria-labelledby="decision-title">
@@ -120,9 +216,7 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
                   {r.reviewed_at && `, ${shortDateTime(r.reviewed_at)}`}
                 </p>
                 {r.observations && <p className="observations">{r.observations}</p>}
-                {r.status === "RETURNED" && (
-                  <Alert tone="info">Volverá a la bandeja cuando los estudiantes lo reenvíen.</Alert>
-                )}
+                {r.status === "RETURNED" && <Alert tone="info">Volverá a la bandeja cuando los estudiantes lo reenvíen.</Alert>}
                 {r.status === "APPROVED" && !r.has_tribunal && (
                   <>
                     <Link className="btn btn-primary" href={`/tribunales?registro=${r.id}`}>
@@ -139,93 +233,6 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
               </div>
             </section>
           )}
-
-          <section className="panel-card">
-            <header className="panel-card-head">
-              <h2>Documento</h2>
-            </header>
-            <div className="panel-card-body stack" style={{ gap: 14 }}>
-              <p className="text-muted" style={{ fontSize: 14 }}>
-                Cada integrante presenta su propio formato.
-              </p>
-              {accepted.map((member) => {
-                const scan = scanOf(member.student_id);
-                const name = `${member.lastname} ${member.name}`;
-                return (
-                  <div key={member.id} className="member-document">
-                    <div>
-                      <strong>{name}</strong>
-                      <small className="text-muted">
-                        {scan
-                          ? `Subió su formato escaneado (${scan.file_name})`
-                          : member.signature
-                            ? "Firmó en el sistema"
-                            : "Sin firma"}
-                      </small>
-                    </div>
-                    <span className="pdf-actions">
-                      <PatPdfButton registrationId={r.id} studentId={member.student_id} label="Ver formato" className="btn btn-secondary btn-sm" />
-                      {scan && (
-                        <PdfViewerButton
-                          href={`/api/pat/${r.id}/escaneado?integrante=${member.student_id}`}
-                          title={`Escaneado de ${name}`}
-                          label="Ver escaneado"
-                          className="btn btn-ghost btn-sm"
-                        />
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="panel-card">
-            <header className="panel-card-head">
-              <h2>Integrantes</h2>
-            </header>
-            <MembersList members={members} scans={scans} />
-          </section>
-
-          {user.role === "ADMIN" && (
-            <section className="panel-card is-danger-zone">
-              <header className="panel-card-head">
-                <h2>Administración</h2>
-              </header>
-              <div className="panel-card-body stack" style={{ gap: 10 }}>
-                <p className="text-muted" style={{ fontSize: 14 }}>
-                  Elimina el registro con sus firmas, escaneados, historial, tribunal y proyecto. Los estudiantes siguen
-                  en el sistema y podrán registrar un tema nuevo.
-                </p>
-                <form action={deleteRegistrationAction.bind(null, r.id)}>
-                  <ConfirmButton
-                    className="btn btn-danger-ghost btn-sm"
-                    title="¿Eliminar este registro?"
-                    message={`Se eliminará «${r.title}» de ${r.members_label}. No se puede deshacer.`}
-                    confirmLabel="Eliminar registro"
-                    requireText="ELIMINAR"
-                  >
-                    <Trash2 aria-hidden="true" /> Eliminar registro
-                  </ConfirmButton>
-                </form>
-              </div>
-            </section>
-          )}
-
-          <section className="panel-card">
-            <header className="panel-card-head">
-              <h2>Historial</h2>
-            </header>
-            <div className="panel-card-body">
-              <Timeline events={recent} />
-              {older.length ? (
-                <details className="history-more">
-                  <summary>Ver todo ({detail.events.length} movimientos)</summary>
-                  <Timeline events={older} />
-                </details>
-              ) : null}
-            </div>
-          </section>
         </aside>
       </div>
     </>
