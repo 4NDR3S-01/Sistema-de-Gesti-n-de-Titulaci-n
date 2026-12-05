@@ -15,6 +15,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import { AdminDashboard } from "@/components/admin-dashboard";
 import { AppPromoCard } from "@/components/app-promo";
 import { MembersList, Timeline } from "@/components/pat-parts";
 import { StudentProfileCard } from "@/components/student-profile-card";
@@ -602,7 +603,16 @@ export default async function PanelPage() {
   const user = await requireUser();
   return (
     <div className="stack">
-      {user.role === "STUDENT" ? <StudentDashboard user={user} /> : <StaffDashboard user={user} />}
+      {user.role === "STUDENT" ? (
+        <StudentDashboard user={user} />
+      ) : user.role === "ADMIN" ? (
+        <>
+          <Hero user={user} text="Resumen del sistema: estudiantes, docentes, personal y el avance de los trámites." />
+          <AdminDashboard />
+        </>
+      ) : (
+        <StaffDashboard user={user} />
+      )}
     </div>
   );
 }

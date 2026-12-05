@@ -27,6 +27,7 @@ import {
   type LucideIcon,
   CalendarCheck,
   LifeBuoy,
+  LayoutDashboard,
 } from "lucide-react";
 import { Breadcrumbs, NotificationsMenu, UserMenu } from "@/components/header-menus";
 import type { AppRole } from "@/lib/auth-roles";
@@ -55,6 +56,28 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
     return sections;
   }
 
+  if (role === "ADMIN") {
+    // Administración ve una sola sección: lo suyo y lo principal de secretaría.
+    return [
+      {
+        title: "Administración",
+        links: [
+          { href: "/panel", label: "Panel", icon: LayoutDashboard },
+          { href: "/estudiantes", label: "Estudiantes", icon: UsersRound },
+          { href: "/docentes", label: "Docentes", icon: UserRound },
+          { href: "/admin/usuarios", label: "Personal", icon: Users },
+          { href: "/admin/importar", label: "Importar desde Excel", icon: FileSpreadsheet },
+          { href: "/aprobacion-pat-2", label: "Aprobación de PAT 2", icon: ClipboardCheck, count: pendingReviews },
+          { href: "/tribunales", label: "Tribunales de defensa", icon: Gavel },
+          { href: "/admin/carreras", label: "Carreras y facultades", icon: Building2 },
+          { href: "/opciones-titulacion", label: "Opciones de titulación", icon: GraduationCap },
+          { href: "/admin/correo", label: "Correo y notificaciones", icon: Mail },
+          { href: "/ayuda", label: "Ayuda", icon: LifeBuoy },
+        ],
+      },
+    ];
+  }
+
   sections.push({
     title: "Secretaría",
     links: [
@@ -64,27 +87,13 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
       { href: "/estudiantes", label: "Estudiantes", icon: UsersRound },
     ],
   });
-
-  if (role === "ADMIN") {
-    sections.push({
-      title: "Administración",
-      links: [
-        { href: "/admin/importar", label: "Importar desde Excel", icon: FileSpreadsheet },
-        { href: "/docentes", label: "Docentes", icon: UserRound },
-        { href: "/opciones-titulacion", label: "Opciones de titulación", icon: GraduationCap },
-        { href: "/admin/usuarios", label: "Usuarios", icon: Users },
-        { href: "/admin/carreras", label: "Carreras y facultades", icon: Building2 },
-        { href: "/admin/correo", label: "Correo y notificaciones", icon: Mail },
-      ],
-    });
-  }
   sections.push(HELP);
   return sections;
 }
 
-function isActive(pathname: string, href: string) {
-  // «Disponibilidad docente» tiene su propia entrada en el menú.
-  if (href === "/tribunales" && pathname.startsWith("/tribunales/disponibilidad")) return false;
+function isActive(pathname: string, href: string, separateAvailability: boolean) {
+  // Para secretaría «Disponibilidad docente» tiene su propia entrada en el menú.
+  if (separateAvailability && href === "/tribunales" && pathname.startsWith("/tribunales/disponibilidad")) return false;
   if (href === "/estudiantes") {
     return pathname === href || /^\/estudiantes\/\d+/.test(pathname);
   }
@@ -205,7 +214,7 @@ export function DashboardShell({
             <div className="app-nav-section" key={section.title}>
               <p className="app-nav-heading">{section.title}</p>
               {section.links.map((link) => {
-                const active = isActive(pathname, link.href);
+                const active = isActive(pathname, link.href, role !== "ADMIN");
                 const Icon = link.icon;
                 return (
                   <Link

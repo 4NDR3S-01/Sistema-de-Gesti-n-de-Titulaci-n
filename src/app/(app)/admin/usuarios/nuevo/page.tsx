@@ -12,7 +12,7 @@ export default async function NewUserPage() {
   await requireUser(["ADMIN"]);
   return (
     <>
-      <BackLink href="/admin/usuarios">Volver a usuarios</BackLink>
+      <BackLink href="/admin/usuarios">Volver a personal</BackLink>
       <PageHeader
         eyebrow="Administración"
         title="Nuevo usuario"

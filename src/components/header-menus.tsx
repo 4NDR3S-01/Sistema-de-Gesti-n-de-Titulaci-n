@@ -74,7 +74,7 @@ const segmentLabels: Record<string, string> = {
   docentes: "Docentes",
   "opciones-titulacion": "Opciones de titulación",
   admin: "Administración",
-  usuarios: "Usuarios",
+  usuarios: "Personal",
   carreras: "Carreras y facultades",
   correo: "Correo y notificaciones",
   importar: "Importar desde Excel",
