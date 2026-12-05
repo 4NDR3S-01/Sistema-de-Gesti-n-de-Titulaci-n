@@ -5,6 +5,7 @@ import { TribunalTabs } from "@/components/tribunals/tribunal-tabs";
 import { PageHeader, searchParam } from "@/components/ui";
 import { staffRoles } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
+import { countResultsToRecord } from "@/lib/services/defense-results";
 import { getTribunalBoard } from "@/lib/services/tribunals";
 
 export const metadata: Metadata = { title: "Tribunales: por asignar" };
@@ -27,7 +28,7 @@ export default async function PendingTribunalsPage(props: PageProps<"/tribunales
   const ok = searchParam(params.ok);
   const error = searchParam(params.error);
   const open = Number(searchParam(params.registro)) || undefined;
-  const board = await getTribunalBoard();
+  const [board, results] = await Promise.all([getTribunalBoard(), countResultsToRecord()]);
 
   return (
     <>
@@ -38,7 +39,7 @@ export default async function PendingTribunalsPage(props: PageProps<"/tribunales
       />
       <FlashToast message={ok ? flashMessages[ok] : undefined} />
       <FlashToast message={error ? errorMessages[error] : undefined} tone="error" />
-      <TribunalTabs pending={board.candidates.length} />
+      <TribunalTabs pending={board.candidates.length} results={results} />
       <PendingBoard board={board} open={open} />
     </>
   );

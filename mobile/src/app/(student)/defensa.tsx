@@ -8,6 +8,7 @@ import { Avatar, Badge, Banner, Button, Card, CardHeader, EmptyState, Loading, P
 import { showToast } from "@/components/toast";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
+import { openPdf } from "@/lib/documents";
 import { longDate } from "@/lib/format";
 import { colors, fonts, radius } from "@/lib/theme";
 import { addToPhoneCalendar, isInPhoneCalendar, syncPhoneCalendar } from "@/lib/defense-calendar";
@@ -80,6 +81,68 @@ function Countdown({ startsAt }: { startsAt: string }) {
         </View>
       ))}
     </View>
+  );
+}
+
+const comma = (value: number) => value.toFixed(2).replace(".", ",");
+
+/** Nota, resultado y actas (cada una se abre como PDF). */
+function DefenseResult({ data, scheduledAgain }: { data: StudentDefense; scheduledAgain: boolean }) {
+  const results = data.results ?? [];
+  const last = results.at(-1);
+  if (!last) return null;
+  const kind = data.standing?.kind;
+  const color = last.outcome === "APPROVED" ? colors.success : last.outcome === "WITHDRAWN" ? colors.muted : colors.danger;
+  const next =
+    kind === "RETRY"
+      ? scheduledAgain
+        ? "Tu nueva defensa ya está programada: revisa la fecha arriba."
+        : "Tienes otra oportunidad. Secretaría programará tu nueva defensa y te avisará."
+      : kind === "FAILED_FINAL"
+        ? "Ya usaste todas las defensas permitidas. Comunícate con secretaría."
+        : kind === "WITHDRAWN"
+          ? "Tu proceso con este tema quedó cerrado."
+          : "Descarga tu acta: es el respaldo oficial de tu nota.";
+  const open = (result: (typeof results)[number]) =>
+    openPdf(result.actaUrl!, `${result.actaNumber}.pdf`, `Acta ${result.actaNumber}`).catch(() =>
+      Alert.alert("No se pudo abrir el acta", "Revisa tu conexión e inténtalo de nuevo."),
+    );
+  return (
+    <Card style={{ gap: 12, borderTopWidth: 3, borderTopColor: color }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <T variant="heading">{kind === "APPROVED" ? "¡Aprobaste tu defensa!" : "Resultado de tu defensa"}</T>
+          <T variant="small">{next}</T>
+        </View>
+        {last.final !== null ? (
+          <View style={{ alignItems: "flex-end" }}>
+            <T style={{ fontSize: 30, fontWeight: "800", color }}>{comma(last.final)}</T>
+            <T variant="small">sobre 10</T>
+          </View>
+        ) : null}
+      </View>
+      {[...results].reverse().map((result) => (
+        <View key={result.id} style={{ gap: 6, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <T variant="body" style={{ fontWeight: "600", fontSize: 14 }}>
+              {result.attemptLabel}
+            </T>
+            <Badge tone={result.outcome === "APPROVED" ? "success" : result.outcome === "WITHDRAWN" ? "neutral" : "danger"}>
+              {`${result.outcomeLabel}${result.final !== null ? ` · ${comma(result.final)}` : ""}`}
+            </Badge>
+          </View>
+          <T variant="small">
+            {longDate(result.date)}
+            {result.written !== null && result.oral !== null
+              ? ` · escrito ${comma(result.written)} (${result.writtenWeight} %), oral ${comma(result.oral)} (${100 - result.writtenWeight} %)`
+              : ""}
+          </T>
+          {result.actaUrl ? (
+            <Button title={`Ver acta ${result.actaNumber}`} variant="secondary" size="sm" onPress={() => open(result)} />
+          ) : null}
+        </View>
+      ))}
+    </Card>
   );
 }
 
@@ -295,6 +358,8 @@ export default function MyDefense() {
           </T>
         </View>
       ) : null}
+
+      <DefenseResult data={data} scheduledAgain={!done} />
 
       <Card padded={false}>
         <View style={{ padding: 16, paddingBottom: 4 }}>

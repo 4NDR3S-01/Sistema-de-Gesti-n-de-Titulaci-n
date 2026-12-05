@@ -197,6 +197,42 @@ export const mailTemplates = {
       action: { label: "Ver mi defensa", href: `${base}/mi-defensa` },
     }),
 
+  /** Resultado de la defensa de un integrante (cada uno recibe el suyo). */
+  defenseResult: ({
+    base,
+    title,
+    outcome,
+    final,
+    passGrade,
+    retry,
+    corrected,
+  }: Base & { title: string; outcome: "APPROVED" | "FAILED" | "ABSENT" | "WITHDRAWN"; final: string | null; passGrade: string; retry: boolean; corrected: boolean }) => {
+    const next = retry
+      ? "Tienes otra oportunidad: secretaría programará tu siguiente defensa y te avisará la fecha."
+      : outcome === "APPROVED"
+        ? "Puedes descargar tu acta de defensa desde «Mi defensa»."
+        : outcome === "WITHDRAWN"
+          ? "Tu proceso de titulación con este tema quedó cerrado. Si fue un error, comunícate con secretaría."
+          : "Ya usaste todas las defensas permitidas. Comunícate con secretaría para conocer los siguientes pasos.";
+    const content = {
+      APPROVED: { label: "Aprobado", tone: "success" as const, heading: "¡Felicitaciones, aprobaste tu defensa!" },
+      FAILED: { label: "Reprobado", tone: "danger" as const, heading: "No alcanzaste la nota para aprobar" },
+      ABSENT: { label: "No se presentó", tone: "danger" as const, heading: "Quedó registrado que no te presentaste" },
+      WITHDRAWN: { label: "Desistió", tone: "info" as const, heading: "Quedó registrado que desististe" },
+    }[outcome];
+    return compose(corrected ? "Se corrigió el resultado de tu defensa" : "Resultado de tu defensa", {
+      tag: { label: content.label, tone: content.tone },
+      heading: content.heading,
+      // La primera línea es también el texto de la notificación del teléfono.
+      lines: [
+        `${corrected ? "Resultado corregido. " : ""}${final ? `${content.label}: nota final ${final} sobre 10 (se aprueba con ${passGrade}).` : `${content.label}.`}`,
+        `Defensa de «${title}».`,
+        next,
+      ],
+      action: { label: "Ver mi defensa", href: `${base}/mi-defensa` },
+    });
+  },
+
   tribunalRemoved: ({ base, title }: Base & { title: string }) =>
     compose("Tu convocatoria a la defensa fue anulada", {
       tag: { label: "Defensa anulada", tone: "danger" },

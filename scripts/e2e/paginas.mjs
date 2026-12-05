@@ -43,14 +43,14 @@ const student = await session("juan.perez@live.uleam.edu.ec", "student");
 for (const p of ["/panel", "/perfil", "/registro-pat-2", "/registro-pat-2?editar=propuesta", "/registro-pat-2?editar=datos", "/mi-defensa", "/ayuda", "/cuenta", "/app"]) await visit(student, p);
 
 const secretary = await session("secretaria@uleam.edu.ec", "staff");
-for (const p of ["/panel", "/estudiantes", "/estudiantes/1/editar", "/aprobacion-pat-2", "/aprobacion-pat-2?estado=APPROVED", "/tribunales", "/tribunales/calendario", "/tribunales/disponibilidad", "/ayuda", "/cuenta"]) await visit(secretary, p);
+for (const p of ["/panel", "/estudiantes", "/estudiantes/1/editar", "/aprobacion-pat-2", "/aprobacion-pat-2?estado=APPROVED", "/tribunales", "/tribunales/calendario", "/tribunales/disponibilidad", "/tribunales/resultados", "/ayuda", "/cuenta"]) await visit(secretary, p);
 // Solo administración: secretaría no ve el contenido y vuelve a Inicio.
 for (const p of ["/estudiantes/nuevo", "/opciones-titulacion", "/docentes", "/admin/importar", "/admin/deteccion"]) await blocked(secretary, p);
 const firstReg = process.argv[3];
 if (firstReg) await visit(secretary, `/aprobacion-pat-2/${firstReg}`);
 
 const admin = await session("admin@uleam.edu.ec", "staff");
-for (const p of ["/panel", "/admin/usuarios", "/admin/usuarios/nuevo", "/admin/usuarios/1/editar", "/admin/carreras", "/admin/correo", "/estudiantes", "/estudiantes/nuevo", "/aprobacion-pat-2", "/tribunales", "/opciones-titulacion", "/docentes", "/docentes?vista=dias", "/admin/importar", "/admin/deteccion", "/ayuda"]) await visit(admin, p);
+for (const p of ["/panel", "/admin/usuarios", "/admin/usuarios/nuevo", "/admin/usuarios/1/editar", "/admin/carreras", "/admin/correo", "/estudiantes", "/estudiantes/nuevo", "/aprobacion-pat-2", "/tribunales", "/tribunales/resultados", "/opciones-titulacion", "/docentes", "/docentes?vista=dias", "/admin/importar", "/admin/deteccion", "/ayuda"]) await visit(admin, p);
 
 await visit("", "/panel", 307);
 await visit("", "/ayuda", 307);

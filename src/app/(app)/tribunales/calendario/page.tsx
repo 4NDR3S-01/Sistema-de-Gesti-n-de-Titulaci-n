@@ -6,6 +6,7 @@ import { PageHeader, searchParam } from "@/components/ui";
 import { staffRoles } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
 import { listCareers } from "@/lib/data/catalogs";
+import { countResultsToRecord } from "@/lib/services/defense-results";
 import { getTribunalBoard } from "@/lib/services/tribunals";
 
 export const metadata: Metadata = { title: "Tribunales: calendario" };
@@ -26,7 +27,7 @@ export default async function TribunalCalendarPage(props: PageProps<"/tribunales
   const params = await props.searchParams;
   const ok = searchParam(params.ok);
   const error = searchParam(params.error);
-  const [board, careers] = await Promise.all([getTribunalBoard(), listCareers({ onlyActive: true })]);
+  const [board, careers, results] = await Promise.all([getTribunalBoard(), listCareers({ onlyActive: true }), countResultsToRecord()]);
   return (
     <>
       <PageHeader
@@ -36,8 +37,8 @@ export default async function TribunalCalendarPage(props: PageProps<"/tribunales
       />
       <FlashToast message={ok ? flashMessages[ok] : undefined} />
       <FlashToast message={error ? errorMessages[error] : undefined} tone="error" />
-      <TribunalTabs pending={board.candidates.length} />
-      <DefenseCalendar board={board} careers={careers.map((career) => career.name)} />
+      <TribunalTabs pending={board.candidates.length} results={results} />
+      <DefenseCalendar board={board} careers={careers.map((career) => career.name)} reschedule={Number(searchParam(params.reprogramar)) || undefined} />
     </>
   );
 }

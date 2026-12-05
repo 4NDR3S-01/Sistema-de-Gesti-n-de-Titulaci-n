@@ -271,4 +271,20 @@ export type StudentDefense = {
     links: { download: string; subscribe: string | null; google: string; outlook: string; maps: string };
   } | null;
   journey: { key: string; label: string; at: string | null; past: boolean }[];
+  /** Resultados de sus defensas, del más antiguo al más reciente. */
+  results?: {
+    id: number;
+    attempt: number;
+    attemptLabel: string;
+    date: string;
+    outcome: "APPROVED" | "FAILED" | "ABSENT" | "WITHDRAWN";
+    outcomeLabel: string;
+    written: number | null;
+    oral: number | null;
+    final: number | null;
+    writtenWeight: number;
+    actaNumber: string | null;
+    actaUrl: string | null;
+  }[];
+  standing?: { kind: "PENDING" | "RETRY" | "APPROVED" | "FAILED_FINAL" | "WITHDRAWN"; passGrade: number; maxAttempts: number } | null;
 };

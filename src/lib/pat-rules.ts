@@ -140,4 +140,6 @@ export const eventLabels: Record<string, string> = {
   TRIBUNAL_ASSIGNED: "Asignó el tribunal de defensa",
   TRIBUNAL_RESCHEDULED: "Reprogramó la defensa",
   TRIBUNAL_REMOVED: "Anuló la convocatoria",
+  DEFENSE_RESULT: "Registró el resultado de la defensa",
+  DEFENSE_RESULT_CORRECTED: "Corrigió el resultado de la defensa",
 };

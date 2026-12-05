@@ -17,6 +17,7 @@ import {
   type TribunalFields,
 } from "@/lib/data/tribunals";
 import { notify } from "@/lib/notify";
+import { closedForReschedule } from "@/lib/services/defense-results";
 import { ecuadorNow, firstFreeSlot, hourLabel, isShortNotice, SHORT_NOTICE_HOURS, slotProblems, type Busy } from "@/lib/schedule-rules";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
 import { findTeacher } from "@/lib/teacher-rules";
@@ -160,6 +161,10 @@ export async function publish(user: CurrentUser, input: Record<string, unknown>)
 /** Cambia fecha, hora, lugar o docentes de una convocatoria publicada y avisa al estudiante. */
 export async function reschedule(user: CurrentUser, registrationId: number, input: Record<string, unknown>): Promise<ServiceResult> {
   if (!isStaff(user)) return FORBIDDEN;
+  // Una defensa ya calificada en la que nadie necesita otra queda cerrada (sí se reprograma la de recuperación).
+  if (await closedForReschedule(registrationId)) {
+    return failure(409, "closed", "Esta defensa ya tiene resultado y nadie necesita otra. Si hay un error en la nota, corrígela en Resultados.");
+  }
   const parsed = tribunalRescheduleSchema.safeParse({ ...normalize(input), registrationId });
   if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
   const before = await getTribunalByRegistration(registrationId);

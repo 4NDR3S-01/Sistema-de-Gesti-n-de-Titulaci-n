@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getResultsBoard } from "@/lib/services/defense-results";
 import { ChevronRight, FileSpreadsheet, TriangleAlert, UserCog } from "lucide-react";
 import { NewStudentButton } from "@/components/new-student-button";
 import { TeacherDialogButton } from "@/components/teachers/teacher-dialog";
@@ -11,7 +12,7 @@ const plural = (value: number, one: string, many: string) => `${n(value)} ${valu
 
 /** Panel del administrador: estadísticas del sistema y accesos para agregar lo importante. */
 export async function AdminDashboard() {
-  const [data, careers] = await Promise.all([getAdminDashboard(), listCareers({ onlyActive: true })]);
+  const [data, careers, results] = await Promise.all([getAdminDashboard(), listCareers({ onlyActive: true }), getResultsBoard()]);
   const { students, teachers, staff, pat, defenses } = data;
   const sent = pat.pending + pat.returned + pat.approved;
   const maxCareer = Math.max(1, ...data.byCareer.map((row) => row.students));
@@ -50,6 +51,16 @@ export async function AdminDashboard() {
       count: defenses.waiting,
       text: (c: number) => `${plural(c, "tema aprobado", "temas aprobados")} sin tribunal publicado`,
       href: "/tribunales",
+    },
+    {
+      count: results.filter((item) => item.state === "TO_RECORD").length,
+      text: (c: number) => `${plural(c, "defensa realizada", "defensas realizadas")} sin nota registrada`,
+      href: "/tribunales/resultados",
+    },
+    {
+      count: results.filter((item) => item.state === "NEEDS_DATE").length,
+      text: (c: number) => `${plural(c, "estudiante reprobado espera", "estudiantes reprobados esperan")} su nueva defensa`,
+      href: "/tribunales/resultados",
     },
     { count: teachers.noSchedule, text: (c: number) => `${plural(c, "docente", "docentes")} sin horario de clases`, href: "/docentes" },
     { count: teachers.noTitle, text: (c: number) => `${plural(c, "docente", "docentes")} sin título académico`, href: "/docentes" },

@@ -441,12 +441,12 @@ function SimilarRow({ item }: { item: ReviewInsights["similar"][number] }) {
     <Pressable
       onPress={() => router.push(`/staff/revision/${item.id}`)}
       accessibilityRole="link"
-      style={{ gap: 6, padding: 12, borderRadius: 12, borderLeftWidth: 4, borderLeftColor: tier.color, backgroundColor: tier.bg }}
+      style={{ gap: 3, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, borderLeftWidth: 3, borderLeftColor: tier.color, backgroundColor: tier.bg }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <T style={{ fontSize: 20, fontWeight: "700", color: tier.color }}>{percent}%</T>
-        <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF", overflow: "hidden" }}>
-          <View style={{ width: `${percent}%`, height: 6, backgroundColor: tier.color }} />
+        <T style={{ fontSize: 15, fontWeight: "700", color: tier.color }}>{percent}%</T>
+        <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: "#FFFFFF", overflow: "hidden" }}>
+          <View style={{ width: `${percent}%`, height: 4, backgroundColor: tier.color }} />
         </View>
         <T variant="small" color={tier.color} style={{ fontWeight: "700" }}>
           {tier.label}
@@ -458,8 +458,8 @@ function SimilarRow({ item }: { item: ReviewInsights["similar"][number] }) {
       <T variant="small">
         {item.members ? `${item.members} · ` : ""}
         {item.statusLabel}
+        {item.reasons.length ? ` · Coinciden en: ${item.reasons.join(", ")}` : ""}
       </T>
-      {item.reasons.length ? <T variant="small">Coinciden en: {item.reasons.join(", ")}</T> : null}
       {item.source === "ai" ? (
         <T variant="small" color={colors.ink}>
           {item.level === "same" ? "Confirmado por IA" : "La IA lo descarta"}

@@ -115,7 +115,7 @@ export function SamePurposeBanner({ items, title }: { items: Similar[]; title: s
   );
 }
 
-/** Un tema parecido: medidor de coincidencia, nivel, estado, en qué coinciden y comparación de títulos. */
+/** Un tema parecido, en pocas líneas: coincidencia, nivel, estado, en qué coinciden y comparación de títulos. */
 function SimilarItem({ item, title }: { item: Similar; title: string }) {
   const tier = tierOf(item);
   const percent = Math.round(item.similarity * 100);
@@ -126,33 +126,27 @@ function SimilarItem({ item, title }: { item: Similar; title: string }) {
         <span className="similar-meter" aria-hidden="true">
           <span style={{ width: `${percent}%` }} />
         </span>
-        <small>coincide</small>
       </div>
       <div className="similar-body">
         <div className="similar-top">
           <TierBadge tier={tier} />
           <Badge tone={patStatusTone(item.status)}>{item.statusLabel}</Badge>
+          {item.members ? <small className="text-muted">{item.members}</small> : null}
         </div>
         <Link className="similar-title" href={`/aprobacion-pat-2/${item.id}`} target="_blank">
           {item.title} <ExternalLink aria-hidden="true" />
         </Link>
-        {item.members ? <small className="text-muted">{item.members}</small> : null}
         {item.source === "ai" ? (
           <span className="ai-verdict">
             <Sparkles aria-hidden="true" /> <strong>{item.level === "same" ? "Confirmado por IA" : "La IA lo descarta"}</strong>
             {item.aiReason ? ` ${item.aiReason}` : ""}
           </span>
         ) : null}
-        {item.reasons.length ? (
-          <span className="similar-reasons">
-            <small>Coinciden en</small>
-            {item.reasons.map((reason) => (
-              <span key={reason}>{reason}</span>
-            ))}
-          </span>
-        ) : null}
         <details className="similar-compare">
-          <summary>Comparar títulos</summary>
+          <summary>
+            {item.reasons.length ? <span>Coinciden en: {item.reasons.join(", ")}</span> : null}
+            <span className="similar-compare-toggle">Comparar títulos</span>
+          </summary>
           <dl>
             <div>
               <dt>Este tema</dt>
@@ -172,6 +166,9 @@ function SimilarItem({ item, title }: { item: Similar; title: string }) {
     </li>
   );
 }
+
+/** Se muestran los más parecidos; el resto queda plegado para no alargar la página. */
+const VISIBLE = 3;
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -199,10 +196,22 @@ export function SimilarTopics({ items, title }: { items: Similar[]; title: strin
         </div>
       </header>
       <ul className="similar-rows similar-list">
-        {similar.map((item) => (
+        {similar.slice(0, VISIBLE).map((item) => (
           <SimilarItem key={item.id} item={item} title={title} />
         ))}
       </ul>
+      {similar.length > VISIBLE ? (
+        <details className="similar-more">
+          <summary>
+            Ver {similar.length - VISIBLE} {similar.length - VISIBLE === 1 ? "tema más" : "temas más"}
+          </summary>
+          <ul className="similar-rows similar-list">
+            {similar.slice(VISIBLE).map((item) => (
+              <SimilarItem key={item.id} item={item} title={title} />
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </section>
   );
 }

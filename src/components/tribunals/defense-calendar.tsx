@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, ChevronLeft, ChevronRight, MapPin, PencilLine, Search, Trash2, TriangleAlert, X } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, ClipboardCheck, MapPin, PencilLine, Search, Trash2, TriangleAlert, X } from "lucide-react";
 import { deleteTribunalAction } from "@/app/(app)/tribunales/actions";
 import { ConfirmButton } from "@/components/form-controls";
 import { AssignDialog, type AssignTarget } from "@/components/tribunals/assign-dialog";
@@ -29,14 +30,28 @@ function monthWeeks(date: string): string[] {
 }
 
 /** Calendario de defensas: semana (o un día en el celular) y mes. Tocar una defensa abre su detalle. */
-export function DefenseCalendar({ board, careers }: { board: Board; careers: string[] }) {
+const targetOf = (item: BoardDefense): AssignTarget => ({
+  registrationId: item.registrationId,
+  student: item.student,
+  title: item.title,
+  career: item.career,
+  requestedTutor: null,
+  fields: fieldsOf(item),
+  mode: item.status === "PUBLISHED" ? "reschedule" : "assign",
+});
+
+export function DefenseCalendar({ board, careers, reschedule }: { board: Board; careers: string[]; reschedule?: number }) {
   const [view, setView] = useState<"week" | "month">("week");
   const [anchor, setAnchor] = useState(board.now.date);
   const [day, setDay] = useState(() => Math.min(4, Math.max(0, new Date(`${board.now.date}T12:00:00Z`).getUTCDay() - 1)));
   const [drafts, setDrafts] = useState(true);
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<BoardDefense | null>(null);
-  const [target, setTarget] = useState<AssignTarget | null>(null);
+  // Desde Resultados («Programar nueva defensa») se abre directamente la reprogramación.
+  const [target, setTarget] = useState<AssignTarget | null>(() => {
+    const item = reschedule ? board.defenses.find((defense) => defense.registrationId === reschedule && defense.status === "PUBLISHED") : null;
+    return item ? targetOf(item) : null;
+  });
   const detail = useRef<HTMLDialogElement>(null);
   const busy = useMemo(() => busyOf(board), [board]);
   // Defensas próximas que ahora chocan (cambió un horario, un permiso, un feriado o un docente se desactivó).
@@ -93,15 +108,7 @@ export function DefenseCalendar({ board, careers }: { board: Board; careers: str
   };
   const edit = (item: BoardDefense) => {
     detail.current?.close();
-    setTarget({
-      registrationId: item.registrationId,
-      student: item.student,
-      title: item.title,
-      career: item.career,
-      requestedTutor: null,
-      fields: fieldsOf(item),
-      mode: item.status === "PUBLISHED" ? "reschedule" : "assign",
-    });
+    setTarget(targetOf(item));
   };
 
   const title =
@@ -327,6 +334,11 @@ export function DefenseCalendar({ board, careers }: { board: Board; careers: str
               <button type="button" className="btn btn-primary btn-sm" onClick={() => edit(open)}>
                 <PencilLine aria-hidden="true" /> {open.status === "DRAFT" ? "Continuar borrador" : "Reprogramar"}
               </button>
+              {open.status === "PUBLISHED" ? (
+                <Link className="btn btn-secondary btn-sm" href={`/tribunales/resultados/${open.registrationId}`}>
+                  <ClipboardCheck aria-hidden="true" /> {isPast(open) ? "Resultado" : "Desistimiento"}
+                </Link>
+              ) : null}
               {open.status === "PUBLISHED" && isPast(open) ? (
                 <small className="text-muted">Ya pasó: queda en el historial. Si no se realizó, reprográmala.</small>
               ) : (
