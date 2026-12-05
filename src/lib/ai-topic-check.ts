@@ -93,7 +93,8 @@ export async function askSamePurpose(config: AiConfig, a: AiTopic, b: AiTopic): 
       model: config.model,
       messages: buildMessages(a, b),
       temperature: 0,
-      max_tokens: 120,
+      // Holgado: los modelos que «razonan» gastan parte de la respuesta antes del JSON.
+      max_tokens: 600,
       response_format: { type: "json_object" },
     }),
   })) as { choices?: { message?: { content?: string } }[] };
@@ -107,6 +108,30 @@ export async function listModels(config: Omit<AiConfig, "model">): Promise<strin
   const data = (await request({ ...config, model: "" }, "/models")) as { data?: { id?: string }[] };
   return (data.data ?? [])
     .map((item) => item.id ?? "")
-    .filter((id) => id && !/whisper|tts|guard|embed|vision|playai/i.test(id))
+    .filter((id) => id && !/whisper|tts|guard|embed|vision|playai|orpheus|compound|distil/i.test(id))
     .sort();
+}
+
+/**
+ * Groq retira y agrega modelos seguido: si el elegido ya no está, se toma el mejor disponible
+ * para comparar textos en español (primero los grandes de instrucciones, al final los pequeños).
+ */
+const PREFERRED = [
+  /llama.*70b/i,
+  /llama-4-maverick/i,
+  /kimi-k2/i,
+  /llama-4-scout/i,
+  /gpt-oss-120b/i,
+  /qwen.*32b/i,
+  /gpt-oss-20b/i,
+  /llama.*8b/i,
+];
+
+export function pickModel(available: string[], wanted?: string | null): string | null {
+  if (wanted && available.includes(wanted)) return wanted;
+  for (const pattern of PREFERRED) {
+    const match = available.find((id) => pattern.test(id));
+    if (match) return match;
+  }
+  return available[0] ?? null;
 }

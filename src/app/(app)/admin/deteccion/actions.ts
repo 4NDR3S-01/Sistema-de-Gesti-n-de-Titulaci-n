@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { AiError, askSamePurpose, DEFAULT_MODEL, listModels } from "@/lib/ai-topic-check";
+import { AiError, askSamePurpose, DEFAULT_MODEL, listModels, pickModel } from "@/lib/ai-topic-check";
 import { requireUser } from "@/lib/current-user";
 import { clearAiChecks, getAiSettings, recordAiCall, saveAiSettings } from "@/lib/data/ai-settings";
 import { formResult, type FormState } from "@/lib/form-state";
@@ -57,19 +57,20 @@ export async function saveAiSettingsAction(_prev: FormState, formData: FormData)
   });
 }
 
-export type AiTestResult = { ok: boolean; message: string; models?: string[] };
+export type AiTestResult = { ok: boolean; message: string; models?: string[]; model?: string };
 
 /** Prueba la clave (la escrita o la guardada): lista los modelos y hace una consulta de ejemplo. */
 export async function testAiAction(input: { apiKey?: string; model?: string }): Promise<AiTestResult> {
   await requireUser(["ADMIN"]);
   const settings = await getAiSettings();
   const apiKey = input.apiKey?.trim() || settings.apiKey;
-  const model = input.model?.trim() || settings.model;
+  const wanted = input.model?.trim() || settings.model;
   if (!apiKey) return { ok: false, message: "Pega una clave de Groq para probarla." };
   try {
     const models = await listModels({ apiKey });
-    if (models.length && !models.includes(model))
-      return { ok: false, message: `La clave funciona, pero el modelo «${model}» no está disponible. Elige uno de la lista.`, models };
+    // Si el modelo pedido ya no existe en Groq, se prueba con el mejor disponible y se deja elegido.
+    const model = models.length ? (pickModel(models, wanted) ?? wanted) : wanted;
+    const replaced = model !== wanted;
     const started = Date.now();
     const verdict = await askSamePurpose(
       { apiKey, model },
@@ -80,7 +81,8 @@ export async function testAiAction(input: { apiKey?: string; model?: string }): 
     return {
       ok: true,
       models,
-      message: `Conexión correcta (${((Date.now() - started) / 1000).toFixed(1)} s). Prueba: ${verdict.samePurpose ? "mismo propósito" : "distinto"}${verdict.reason ? ` — ${verdict.reason.replace(/\.$/, "")}` : ""}.`,
+      model,
+      message: `${replaced ? `«${wanted}» ya no está en Groq; elegí «${model}». Pulsa Guardar para usarlo. ` : ""}Conexión correcta (${((Date.now() - started) / 1000).toFixed(1)} s). Prueba: ${verdict.samePurpose ? "mismo propósito" : "distinto"}${verdict.reason ? ` — ${verdict.reason.replace(/\.$/, "")}` : ""}.`,
     };
   } catch (error) {
     const message = error instanceof AiError ? error.message : "No se pudo probar la conexión.";
