@@ -7,6 +7,10 @@ import { teacherKey } from "@/lib/teacher-rules";
 import { studentStaffSchema, teacherEmailSchema, teacherSchema } from "@/lib/validation";
 
 export type SheetKind = "docentes" | "horarios" | "estudiantes";
+/** Cada sección de importación tiene su propia plantilla: docentes (con sus horarios) y estudiantes. */
+export type ImportGroup = "docentes" | "estudiantes";
+export const GROUP_SHEETS: Record<ImportGroup, SheetKind[]> = { docentes: ["docentes", "horarios"], estudiantes: ["estudiantes"] };
+export const isImportGroup = (value: unknown): value is ImportGroup => value === "docentes" || value === "estudiantes";
 export type RowStatus = "new" | "skip" | "error";
 export type PreviewRow<T> = { line: number; label: string; detail: string; status: RowStatus; messages: string[]; data?: T };
 

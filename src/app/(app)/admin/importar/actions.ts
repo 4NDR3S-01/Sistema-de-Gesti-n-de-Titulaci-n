@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/current-user";
 import { previewImport, saveImport, type ImportCounts, type ImportPreview } from "@/lib/data/imports";
 import { MAX_FILE_BYTES, readWorkbook } from "@/lib/excel-import";
+import { isImportGroup } from "@/lib/import-rules";
 import { pgErrorCode } from "@/lib/db";
 
 /** Lo que ve el navegador: sin los datos internos de cada fila. */
@@ -17,7 +18,9 @@ async function load(formData: FormData) {
   if (file.size > MAX_FILE_BYTES) return { ok: false, message: "El archivo supera 5 MB. Divídelo en varios." } as const;
   if (!/\.xlsx$/i.test(file.name))
     return { ok: false, message: "Sube un archivo .xlsx (Excel). Si es .xls o .csv, guárdalo como .xlsx." } as const;
-  const read = await readWorkbook(await file.arrayBuffer());
+  const group = formData.get("group");
+  if (!isImportGroup(group)) return { ok: false, message: "Elige qué vas a importar: docentes o estudiantes." } as const;
+  const read = await readWorkbook(await file.arrayBuffer(), group);
   if (!read.ok) return read;
   return { ok: true, preview: await previewImport(read.sheets) } as const;
 }
