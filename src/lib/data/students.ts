@@ -269,3 +269,33 @@ export async function careerChangeBlocked(studentId: number, careerId: number): 
     ? "Su tema ya está aprobado con esta carrera: no se puede cambiar. Si fue un error, primero deshaz la aprobación."
     : "Tiene un registro PAT en revisión con esta carrera: devuélveselo o pídele que lo retire antes de cambiarla.";
 }
+
+/**
+ * Elimina al estudiante y su cuenta. Solo si no tiene trámite en marcha: si ya envió su PAT o
+ * integra el grupo de otro, se conserva el historial y hay que desactivarlo.
+ */
+export async function deleteStudent(studentId: number): Promise<{ ok: true; name: string } | { ok: false; message: string }> {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query<{ user_id: number; name: string }>(
+      `SELECT s.user_id, u.name || ' ' || u.lastname AS name FROM students s JOIN users u ON u.id = s.user_id WHERE s.id = $1 FOR UPDATE OF s, u`,
+      [studentId],
+    );
+    if (!rows.length) return { ok: false, message: "El estudiante ya no existe." };
+    const { rows: busy } = await client.query<{ sent: number; group: number }>(
+      `SELECT
+         (SELECT count(*)::int FROM pat_registrations WHERE student_id = $1 AND status <> 'DRAFT') AS sent,
+         (SELECT count(*)::int FROM pat_members m JOIN pat_registrations r ON r.id = m.registration_id
+          WHERE m.student_id = $1 AND r.student_id <> $1) AS "group"`,
+      [studentId],
+    );
+    if (busy[0].sent) {
+      return { ok: false, message: `${rows[0].name} ya envió su PAT: se conserva su historial. Desactiva su cuenta en lugar de eliminarla.` };
+    }
+    if (busy[0].group) {
+      return { ok: false, message: `${rows[0].name} integra el grupo del PAT de otro estudiante. Quítalo del grupo o desactiva su cuenta.` };
+    }
+    // Borra la cuenta: en cascada se van su ficha, su borrador y sus documentos.
+    await client.query("DELETE FROM users WHERE id = $1", [rows[0].user_id]);
+    return { ok: true, name: rows[0].name };
+  });
+}

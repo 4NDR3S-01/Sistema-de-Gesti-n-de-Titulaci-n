@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { resetStudentPasswordAction, updateStudentAction } from "@/app/(app)/estudiantes/actions";
+import { deleteStudentAction, resetStudentPasswordAction, setStudentActiveAction, updateStudentAction } from "@/app/(app)/estudiantes/actions";
+import { DangerZone } from "@/components/danger-zone";
+import { FlashToast } from "@/components/toast";
 import { ResetPasswordForm } from "@/components/reset-password-form";
 import { StudentForm } from "@/components/student-form";
-import { BackLink, PageHeader } from "@/components/ui";
+import { BackLink, PageHeader, searchParam } from "@/components/ui";
 import { listCareers } from "@/lib/data/catalogs";
 import { getStudentById } from "@/lib/data/students";
 import { requireUser } from "@/lib/current-user";
@@ -13,8 +15,11 @@ export const metadata: Metadata = { title: "Editar estudiante" };
 
 export default async function EditStudentPage(props: PageProps<"/estudiantes/[id]/editar">) {
   // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
-  await requireUser(staffRoles);
+  const user = await requireUser(staffRoles);
   const { id } = await props.params;
+  const query = await props.searchParams;
+  const ok = searchParam(query.ok);
+  const error = searchParam(query.error);
   const studentId = Number(id);
   if (!Number.isInteger(studentId) || studentId <= 0) notFound();
 
@@ -32,6 +37,8 @@ export default async function EditStudentPage(props: PageProps<"/estudiantes/[id
         title={`${student.name} ${student.lastname}`}
         description="Corrige los datos personales y académicos del estudiante, o restablece su contraseña si la olvidó."
       />
+      <FlashToast message={ok === "activado" ? "Cuenta activada." : ok === "desactivado" ? "Cuenta desactivada: no podrá iniciar sesión." : undefined} />
+      <FlashToast message={error} tone="error" />
       <div className="stack">
         <StudentForm
           action={updateStudentAction.bind(null, student.id)}
@@ -56,6 +63,15 @@ export default async function EditStudentPage(props: PageProps<"/estudiantes/[id
           }}
         />
         <ResetPasswordForm action={resetStudentPasswordAction.bind(null, student.id)} studentName={student.name} />
+        {user.role === "ADMIN" ? (
+          <DangerZone
+            name={`${student.name} ${student.lastname}`}
+            active={student.is_active}
+            toggleAction={setStudentActiveAction.bind(null, student.id, !student.is_active)}
+            deleteAction={deleteStudentAction.bind(null, student.id)}
+            deleteNote="Solo si aún no envió su PAT ni integra un grupo. Si ya tiene trámite, desactívalo para conservar el historial."
+          />
+        ) : null}
       </div>
     </>
   );

@@ -20,7 +20,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   UserPen,
-  UserPlus,
+  FileSpreadsheet,
   Users,
   UsersRound,
   X,
@@ -69,7 +69,7 @@ function buildNav(role: AppRole, pendingReviews: number): NavSection[] {
     sections.push({
       title: "Administración",
       links: [
-        { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus },
+        { href: "/admin/importar", label: "Importar desde Excel", icon: FileSpreadsheet },
         { href: "/docentes", label: "Docentes", icon: UserRound },
         { href: "/opciones-titulacion", label: "Opciones de titulación", icon: GraduationCap },
         { href: "/admin/usuarios", label: "Usuarios", icon: Users },

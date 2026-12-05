@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { NewPasswordInput } from "@/components/new-password-input";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
-import { initialFormState, type FormState } from "@/lib/form-state";
+import { useModalAction } from "@/components/use-modal-action";
+import { type FormState } from "@/lib/form-state";
 import { STUDENT_EMAIL_DOMAIN } from "@/lib/institution";
 import { academicPeriods, patParallels } from "@/lib/pat-options";
 
@@ -32,8 +32,11 @@ type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 type ValueOf = (name: keyof StudentFormValues) => string;
 type Errors = Record<string, string[] | undefined>;
 
-function useStudentFormState(action: Action, initial?: Partial<StudentFormValues>) {
-  const [state, formAction] = useActionState(action, initialFormState);
+const noop = () => {};
+
+/** Al guardar bien avisa y sigue a `redirectTo`; `onDone` cierra la ventana si el formulario está en una. */
+function useStudentFormState(action: Action, initial?: Partial<StudentFormValues>, onDone: () => void = noop) {
+  const [state, formAction] = useModalAction(action, onDone);
   const value: ValueOf = (name) => state.values?.[name] ?? initial?.[name] ?? "";
   return { state, formAction, value, errors: state.errors ?? {} };
 }
@@ -124,13 +127,15 @@ export function StudentForm({
   careers,
   initial,
   mode,
+  onDone,
 }: {
   action: Action;
   careers: CareerOption[];
   initial?: StudentFormValues;
   mode: "create" | "edit";
+  onDone?: () => void;
 }) {
-  const { state, formAction, value, errors } = useStudentFormState(action, initial);
+  const { state, formAction, value, errors } = useStudentFormState(action, initial, onDone);
   const faculties = [...new Set(careers.map((career) => career.faculty))];
 
   return (

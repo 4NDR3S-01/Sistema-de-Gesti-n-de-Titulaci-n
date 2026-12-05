@@ -64,7 +64,8 @@ export async function listUsers(filters: {
   status?: string;
   page?: number;
 }): Promise<{ rows: UserRow[]; total: number }> {
-  const conditions: string[] = [];
+  // Los estudiantes se gestionan en «Estudiantes»: aquí solo aparecen las cuentas del personal.
+  const conditions: string[] = ["r.name <> 'STUDENT'"];
   const params: unknown[] = [];
 
   if (filters.search) {
@@ -199,6 +200,15 @@ export async function resetUserPassword(userId: number, password: string): Promi
   const rows = await query<{ id: number }>(
     "UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2 RETURNING id",
     [await bcrypt.hash(password, 12), userId],
+  );
+  return rows.length > 0;
+}
+
+/** Elimina una cuenta del personal. Lo que registró queda en el historial sin su nombre. */
+export async function deleteStaffUser(id: number): Promise<boolean> {
+  const rows = await query<{ id: number }>(
+    "DELETE FROM users u USING roles r WHERE u.id = $1 AND r.id = u.role_id AND r.name <> 'STUDENT' RETURNING u.id",
+    [id],
   );
   return rows.length > 0;
 }

@@ -21,10 +21,12 @@ const flashMessages: Record<string, string> = {
   actualizado: "Usuario actualizado correctamente.",
   activado: "La cuenta fue activada.",
   desactivado: "La cuenta fue desactivada. Ya no podrá iniciar sesión.",
+  eliminado: "La cuenta fue eliminada.",
 };
 
 const errorMessages: Record<string, string> = {
   propio: "No puedes desactivar tu propia cuenta.",
+  "propio-eliminar": "No puedes eliminar tu propia cuenta.",
   "ultimo-admin": "No puedes desactivar al único administrador activo.",
   "no-existe": "El usuario ya no existe.",
 };
@@ -32,7 +34,6 @@ const errorMessages: Record<string, string> = {
 const roleFilters = [
   { value: "ADMIN", label: "Administración" },
   { value: "SECRETARY", label: "Secretaría" },
-  { value: "STUDENT", label: "Estudiante" },
   { value: "COORDINATOR", label: "Coordinación (sin acceso)" },
   { value: "ADVISOR", label: "Docente asesor (sin acceso)" },
 ];
@@ -57,7 +58,7 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
       <PageHeader
         eyebrow="Administración"
         title="Usuarios"
-        description="Gestiona las cuentas de acceso del personal y de los estudiantes."
+        description="Cuentas de acceso del personal. Los estudiantes se gestionan en «Estudiantes»."
         actions={
           <Link className="btn btn-primary" href="/admin/usuarios/nuevo">
             <UserPlus aria-hidden="true" /> Nuevo usuario

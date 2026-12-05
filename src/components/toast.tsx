@@ -73,6 +73,7 @@ export function FlashToast({ message, tone = "success" }: { message?: string; to
     const rest = new URLSearchParams(params.toString());
     rest.delete("ok");
     rest.delete("error");
+    rest.delete("detalle");
     const query = rest.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }, [message, tone, params, pathname, router]);

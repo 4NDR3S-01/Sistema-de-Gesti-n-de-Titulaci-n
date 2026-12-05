@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/current-user";
 import {
   countActiveAdmins,
   createStaffUser,
+  deleteStaffUser,
   getUserById,
   setUserActive,
   updateUser,
@@ -103,4 +104,17 @@ export async function setUserActiveAction(
   await setUserActive(userId, isActive);
   revalidatePath("/admin/usuarios");
   redirect(`/admin/usuarios?ok=${isActive ? "activado" : "desactivado"}`);
+}
+
+/** Elimina una cuenta del personal (no la propia ni la del último administrador activo). */
+export async function deleteUserAction(userId: number): Promise<void> {
+  const admin = await requireUser(["ADMIN"]);
+  const target = await getUserById(userId);
+  if (!target) redirect("/admin/usuarios?error=no-existe");
+  if (target.student_id) redirect(`/estudiantes/${target.student_id}/editar`);
+  if (target.id === admin.id) redirect("/admin/usuarios?error=propio-eliminar");
+  if (target.role === "ADMIN" && target.is_active && (await countActiveAdmins()) <= 1) redirect("/admin/usuarios?error=ultimo-admin");
+  await deleteStaffUser(userId);
+  revalidatePath("/admin/usuarios");
+  redirect("/admin/usuarios?ok=eliminado");
 }
