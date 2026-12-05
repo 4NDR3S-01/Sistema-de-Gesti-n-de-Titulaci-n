@@ -77,6 +77,7 @@ const segmentLabels: Record<string, string> = {
   usuarios: "Usuarios",
   carreras: "Carreras y facultades",
   correo: "Correo y notificaciones",
+  importar: "Importar desde Excel",
 };
 
 export function Breadcrumbs() {

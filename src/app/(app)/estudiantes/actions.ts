@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { staffRoles } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
-import { careerChangeBlocked, createStudent, getStudentById, updateStudentByStaff } from "@/lib/data/students";
-import { resetUserPassword } from "@/lib/data/users";
+import { careerChangeBlocked, createStudent, deleteStudent, getStudentById, updateStudentByStaff } from "@/lib/data/students";
+import { resetUserPassword, setUserActive } from "@/lib/data/users";
 import { studentDbError } from "@/lib/db-errors";
 import { formResult, type FormState } from "@/lib/form-state";
 import {
@@ -33,7 +33,11 @@ export async function createStudentAction(
   }
 
   revalidatePath("/estudiantes");
-  redirect("/estudiantes?ok=creado");
+  return formResult({
+    status: "success",
+    message: `Estudiante registrado: ${parsed.data.name} ${parsed.data.lastname} ya puede iniciar sesión.`,
+    redirectTo: "/estudiantes",
+  });
 }
 
 export async function updateStudentAction(
@@ -85,4 +89,24 @@ export async function resetStudentPasswordAction(
     status: "success",
     message: `Listo. Entrega la contraseña temporal a ${student.name} ${student.lastname} y pídele que la cambie en «Mi cuenta».`,
   });
+}
+
+/** Administración activa o desactiva la cuenta del estudiante (no puede entrar mientras esté inactiva). */
+export async function setStudentActiveAction(studentId: number, isActive: boolean): Promise<void> {
+  await requireUser(["ADMIN"]);
+  const student = await getStudentById(studentId);
+  if (!student) redirect("/estudiantes?error=no-existe");
+  await setUserActive(student.user_id, isActive);
+  revalidatePath("/estudiantes");
+  revalidatePath(`/estudiantes/${studentId}/editar`);
+  redirect(`/estudiantes/${studentId}/editar?ok=${isActive ? "activado" : "desactivado"}`);
+}
+
+/** Administración elimina al estudiante si aún no tiene trámite; si lo tiene, explica por qué no. */
+export async function deleteStudentAction(studentId: number): Promise<void> {
+  await requireUser(["ADMIN"]);
+  const result = await deleteStudent(studentId);
+  revalidatePath("/estudiantes");
+  if (!result.ok) redirect(`/estudiantes/${studentId}/editar?error=${encodeURIComponent(result.message)}`);
+  redirect("/estudiantes?ok=eliminado");
 }

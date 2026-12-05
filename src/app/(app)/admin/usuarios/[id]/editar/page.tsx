@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { updateUserAction } from "@/app/(app)/admin/usuarios/actions";
+import { deleteUserAction, setUserActiveAction, updateUserAction } from "@/app/(app)/admin/usuarios/actions";
+import { DangerZone } from "@/components/danger-zone";
 import { BackLink, PageHeader } from "@/components/ui";
 import { UserForm } from "@/components/user-form";
 import { getDbRoleLabel } from "@/lib/auth-roles";
@@ -13,7 +14,7 @@ export default async function EditUserPage(
   props: PageProps<"/admin/usuarios/[id]/editar">,
 ) {
   // Se verifica aquí y no solo en el layout: Next genera layout y página en paralelo.
-  await requireUser(["ADMIN"]);
+  const admin = await requireUser(["ADMIN"]);
   const { id } = await props.params;
   const userId = Number(id);
   if (!Number.isInteger(userId) || userId <= 0) notFound();
@@ -45,6 +46,17 @@ export default async function EditUserPage(
               : `${getDbRoleLabel(user.role)} (sin acceso al sistema)`
         }
       />
+      {user.id !== admin.id ? (
+        <div style={{ marginTop: 20 }}>
+          <DangerZone
+            name={`${user.name} ${user.lastname}`}
+            active={user.is_active}
+            toggleAction={setUserActiveAction.bind(null, user.id, !user.is_active)}
+            deleteAction={deleteUserAction.bind(null, user.id)}
+            deleteNote="Lo que registró (revisiones, tribunales) se conserva en el historial."
+          />
+        </div>
+      ) : null}
     </>
   );
 }

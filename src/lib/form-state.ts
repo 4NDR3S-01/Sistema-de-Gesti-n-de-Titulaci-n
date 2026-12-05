@@ -6,6 +6,8 @@ export type FormState = {
   values?: Record<string, string>;
   /** Marca de cada respuesta; los formularios la usan como `key` para volver a montarse. */
   submittedAt?: number;
+  /** Tras guardar desde una ventana: a dónde ir (si no, se refresca la página actual). */
+  redirectTo?: string;
 };
 
 export const initialFormState: FormState = { status: "idle" };

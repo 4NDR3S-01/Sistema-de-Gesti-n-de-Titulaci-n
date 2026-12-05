@@ -50,14 +50,17 @@ export function SubmitButton({
   children,
   pendingLabel = "Guardando…",
   className = "btn btn-primary",
+  disabled,
 }: {
   children: ReactNode;
   pendingLabel?: string;
   className?: string;
+  /** Deshabilitado mientras el formulario tenga algo por corregir. */
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <button className={className} type="submit" disabled={pending}>
+    <button className={className} type="submit" disabled={pending || disabled}>
       {pending ? (
         <>
           <LoaderCircle className="spin" aria-hidden="true" />

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { FlashToast } from "@/components/toast";
 import Link from "next/link";
-import { Search, UserPlus, UsersRound } from "lucide-react";
+import { FileSpreadsheet, Search, UsersRound } from "lucide-react";
+import { NewStudentButton } from "@/components/new-student-button";
 import { listCareers, listFaculties } from "@/lib/data/catalogs";
 import { registrationStatusByStudent } from "@/lib/data/pat";
 import { listStudents } from "@/lib/data/students";
@@ -21,6 +22,8 @@ import { staffRoles } from "@/lib/auth-roles";
 const flashMessages: Record<string, string> = {
   creado: "Estudiante registrado correctamente.",
   actualizado: "Los datos del estudiante se actualizaron correctamente.",
+  eliminado: "Estudiante eliminado junto con su cuenta.",
+  importado: "Estudiantes importados desde Excel.",
 };
 
 export const metadata: Metadata = { title: "Estudiantes" };
@@ -44,6 +47,7 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
   const visibleCareers = facultyId
     ? careers.filter((career) => career.faculty_id === facultyId)
     : careers;
+  const activeCareers = careers.filter((career) => career.is_active);
   const hasFilters = Boolean(search || facultyId || careerId);
 
   return (
@@ -58,9 +62,12 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
         }
         actions={
           user.role === "ADMIN" ? (
-            <Link className="btn btn-primary" href="/estudiantes/nuevo">
-              <UserPlus aria-hidden="true" /> Nuevo estudiante
-            </Link>
+            <div className="page-actions-row">
+              <Link className="btn btn-secondary" href="/admin/importar?tipo=estudiantes">
+                <FileSpreadsheet aria-hidden="true" /> Importar desde Excel
+              </Link>
+              <NewStudentButton careers={activeCareers} />
+            </div>
           ) : undefined
         }
       />
