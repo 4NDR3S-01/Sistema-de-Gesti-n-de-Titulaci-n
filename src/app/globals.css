@@ -8296,3 +8296,81 @@ select {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ------------------------------------------------------- Panel del administrador */
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stat-tile .stat-tile-note {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.bar-track.is-stacked > span {
+  background: var(--uleam-100);
+}
+.bar-track.is-stacked > span > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--uleam);
+}
+.month-chart {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+  height: 190px;
+  margin: 0;
+  padding: 16px 24px 20px;
+  list-style: none;
+}
+.month-chart li {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  gap: 6px;
+  height: 100%;
+}
+.month-chart li strong {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.month-bar {
+  align-self: end;
+  width: min(36px, 100%);
+  border-radius: 6px 6px 2px 2px;
+  background: var(--uleam-100);
+}
+.month-chart li.is-current .month-bar {
+  background: var(--uleam);
+}
+.month-chart small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.link-row-icon.is-warning {
+  background: var(--warning-50);
+  color: var(--warning);
+}
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 16px 24px 20px;
+}
+.mini-stats div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+}
+.mini-stats dt {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.mini-stats dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

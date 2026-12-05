@@ -28,7 +28,7 @@ export default async function EditUserPage(
 
   return (
     <>
-      <BackLink href="/admin/usuarios">Volver a usuarios</BackLink>
+      <BackLink href="/admin/usuarios">Volver a personal</BackLink>
       <PageHeader
         eyebrow="Administración"
         title={`${user.name} ${user.lastname}`}

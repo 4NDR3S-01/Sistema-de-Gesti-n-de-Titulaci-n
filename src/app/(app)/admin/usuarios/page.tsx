@@ -38,7 +38,7 @@ const roleFilters = [
   { value: "ADVISOR", label: "Docente asesor (sin acceso)" },
 ];
 
-export const metadata: Metadata = { title: "Usuarios" };
+export const metadata: Metadata = { title: "Personal" };
 
 export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
   const admin = await requireUser(["ADMIN"]);
@@ -57,7 +57,7 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
     <>
       <PageHeader
         eyebrow="Administración"
-        title="Usuarios"
+        title="Personal"
         description="Cuentas de acceso del personal. Los estudiantes se gestionan en «Estudiantes»."
         actions={
           <Link className="btn btn-primary" href="/admin/usuarios/nuevo">
