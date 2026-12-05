@@ -148,7 +148,9 @@ export default async function MyDefensePage() {
         />
         <div className="summons-main">
           <div className="summons-when">
-            <p className="summons-kicker">{done ? "Tu defensa se realizó" : "Convocatoria a tu defensa"}</p>
+            <p className="summons-kicker">
+              {done ? "Tu defensa se realizó" : data.results.length ? "Convocatoria a tu nueva defensa" : "Convocatoria a tu defensa"}
+            </p>
             <h1 id="summons-date" className="summons-date">
               <span className="summons-day">{d}</span>
               <span className="summons-month">
@@ -195,6 +197,7 @@ export default async function MyDefensePage() {
 
       <div className="defense-layout">
         <div className="stack">
+          {data.results.length ? <DefenseResult data={data} scheduledAgain={!done} /> : null}
           <section className="panel-card">
             <header className="panel-card-head">
               <h2>Tu tribunal</h2>
@@ -225,6 +228,66 @@ export default async function MyDefensePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+const comma = (value: number) => value.toFixed(2).replace(".", ",");
+
+/** Nota, resultado y actas. Si reprobó, qué sigue. */
+function DefenseResult({ data, scheduledAgain }: { data: StudentDefense; scheduledAgain: boolean }) {
+  const last = data.results.at(-1)!;
+  const kind = data.standing?.kind;
+  const next =
+    kind === "RETRY"
+      ? scheduledAgain
+        ? "Tu nueva defensa ya está programada: revisa la fecha arriba."
+        : "Tienes otra oportunidad. Secretaría programará tu nueva defensa y te avisará la fecha."
+      : kind === "FAILED_FINAL"
+        ? "Ya usaste todas las defensas permitidas. Comunícate con secretaría para conocer los siguientes pasos."
+        : kind === "WITHDRAWN"
+          ? "Tu proceso con este tema quedó cerrado. Si es un error, comunícate con secretaría."
+          : "Descarga tu acta: es el respaldo oficial de tu nota.";
+  return (
+    <section className={`panel-card my-result is-${last.outcome.toLowerCase()}`} aria-labelledby="my-result-title">
+      <div className="my-result-main">
+        <div>
+          <h2 id="my-result-title">{kind === "APPROVED" ? "¡Aprobaste tu defensa!" : "Resultado de tu defensa"}</h2>
+          <p>{next}</p>
+        </div>
+        {last.final !== null ? (
+          <div className="my-result-grade">
+            <strong className="tabular">{comma(last.final)}</strong>
+            <span>sobre 10 · aprueba con {comma(data.standing?.passGrade ?? 7)}</span>
+          </div>
+        ) : (
+          <Badge tone="danger">{last.outcomeLabel}</Badge>
+        )}
+      </div>
+      <ul className="my-result-list">
+        {[...data.results].reverse().map((result) => (
+          <li key={result.id}>
+            <div>
+              <strong>{result.attemptLabel}</strong>
+              <small>
+                {longDate(result.date)}
+                {result.written !== null && result.oral !== null
+                  ? ` · escrito ${comma(result.written)} (${result.writtenWeight} %), oral ${comma(result.oral)} (${100 - result.writtenWeight} %)`
+                  : ""}
+              </small>
+            </div>
+            <Badge tone={result.outcome === "APPROVED" ? "success" : result.outcome === "WITHDRAWN" ? "neutral" : "danger"}>
+              {result.outcomeLabel}
+              {result.final !== null ? ` · ${comma(result.final)}` : ""}
+            </Badge>
+            {result.actaUrl ? (
+              <a className="btn btn-secondary btn-sm" href={`${result.actaUrl}?descargar=1`}>
+                <FileText aria-hidden="true" /> Acta {result.actaNumber}
+              </a>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

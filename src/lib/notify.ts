@@ -5,6 +5,7 @@ import { mailTemplates, type Mail } from "@/lib/mail-templates";
 import { sendPush } from "@/lib/push";
 import { calendarTokenForUser, getTribunalByRegistration, type TribunalRow } from "@/lib/data/tribunals";
 import { buildCalendar, defenseEvent, fromTribunalRow } from "@/lib/ics";
+import type { DefenseOutcome, GradingRules } from "@/lib/defense-grading";
 
 /**
  * Avisos por correo de cada paso del trámite. Se llaman después de que el cambio quedó
@@ -120,6 +121,38 @@ export const notify = {
           ? mailTemplates.approved({ base: appUrl(), title: r.title, observations: observations ?? null })
           : mailTemplates.returned({ base: appUrl(), title: r.title, observations: observations ?? null });
       await deliver(accepted, mail);
+    }),
+
+  /** A cada integrante, su propio resultado (la nota de uno no la recibe el otro). */
+  defenseResult: (
+    registrationId: number,
+    entries: { studentId: number; outcome: DefenseOutcome; final: number | null; attempt: number }[],
+    rules: GradingRules,
+    corrected: boolean,
+  ) =>
+    safely(async () => {
+      const r = await registration(registrationId);
+      if (!r) return;
+      const comma = (value: number) => value.toFixed(2).replace(".", ",");
+      await Promise.all(
+        entries.map((entry) => {
+          const person = r.people.find((item) => item.student_id === entry.studentId);
+          if (!person) return null;
+          const retry = (entry.outcome === "FAILED" || entry.outcome === "ABSENT") && entry.attempt < rules.maxAttempts;
+          return deliver(
+            [person],
+            mailTemplates.defenseResult({
+              base: appUrl(),
+              title: r.title,
+              outcome: entry.outcome,
+              final: entry.final === null ? null : comma(entry.final),
+              passGrade: comma(rules.passGrade),
+              retry,
+              corrected,
+            }),
+          );
+        }),
+      );
     }),
 
   tribunalAssigned: (registrationId: number) => sendSummons(registrationId, "assigned"),

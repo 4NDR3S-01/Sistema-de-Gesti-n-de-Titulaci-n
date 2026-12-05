@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AdminDashboard } from "@/components/admin-dashboard";
+import { countResultsToRecord } from "@/lib/services/defense-results";
 import { AppPromoCard } from "@/components/app-promo";
 import { MembersList, Timeline } from "@/components/pat-parts";
 import { StudentProfileCard } from "@/components/student-profile-card";
@@ -419,13 +420,14 @@ function PendingList({ rows }: { rows: PatRegistration[] }) {
 
 async function StaffDashboard({ user }: { user: CurrentUser }) {
   const isAdmin = user.role === "ADMIN";
-  const [counts, pending, withoutTribunal, tribunals, metrics, activity] = await Promise.all([
+  const [counts, pending, withoutTribunal, tribunals, metrics, activity, toRecord] = await Promise.all([
     countRegistrationsByStatus(),
     listRegistrations({ status: "PENDING" }),
     listApprovedWithoutTribunal(),
     listTribunals(),
     isAdmin ? getAdminMetrics() : null,
     recentEvents(6),
+    countResultsToRecord(),
   ]);
   const upcoming = tribunals.filter((row) => row.defense_date >= todayIso()).slice(0, 4);
 
@@ -453,14 +455,18 @@ async function StaffDashboard({ user }: { user: CurrentUser }) {
             ? `Tienes ${counts.PENDING} ${counts.PENDING === 1 ? "registro de tema pendiente" : "registros de tema pendientes"} de revisión.`
             : withoutTribunal.length > 0
               ? `${withoutTribunal.length} ${withoutTribunal.length === 1 ? "tema aprobado espera" : "temas aprobados esperan"} su tribunal.`
-              : "No hay trámites pendientes. Todo está al día."
+              : toRecord > 0
+                ? `${toRecord} ${toRecord === 1 ? "defensa realizada espera" : "defensas realizadas esperan"} su nota.`
+                : "No hay trámites pendientes. Todo está al día."
         }
         action={
           counts.PENDING > 0
             ? { href: "/aprobacion-pat-2?estado=PENDING", label: "Revisar registros", icon: ClipboardCheck }
             : withoutTribunal.length > 0
               ? { href: "/tribunales", label: "Asignar tribunales", icon: Gavel }
-              : isAdmin
+              : toRecord > 0
+                ? { href: "/tribunales/resultados", label: "Registrar notas", icon: ClipboardCheck }
+                : isAdmin
                 ? { href: "/estudiantes/nuevo", label: "Nuevo estudiante", icon: UserPlus }
                 : { href: "/tribunales/calendario", label: "Ver calendario de defensas", icon: Gavel }
         }

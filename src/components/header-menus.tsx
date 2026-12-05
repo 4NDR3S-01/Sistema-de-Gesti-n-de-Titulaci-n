@@ -79,6 +79,7 @@ const segmentLabels: Record<string, string> = {
   correo: "Correo y notificaciones",
   importar: "Importar desde Excel",
   deteccion: "Detección de temas",
+  resultados: "Resultados",
 };
 
 export function Breadcrumbs() {

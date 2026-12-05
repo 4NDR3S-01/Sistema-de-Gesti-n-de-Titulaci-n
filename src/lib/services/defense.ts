@@ -8,12 +8,29 @@ import { calendarLinks, defenseChange, mapsLink, type DefenseChange } from "@/li
 import { DEFENSE_MINUTES, fromTribunalRow } from "@/lib/ics";
 import { appUrl } from "@/lib/mail";
 import { findTeacher } from "@/lib/teacher-rules";
+import { getGradingRules, resultsOfStudent } from "@/lib/data/defense-results";
+import { attemptLabel, OUTCOME_LABELS, standing, type DefenseOutcome, type StudentStanding } from "@/lib/defense-grading";
 
 /**
  * En qué punto está la defensa del estudiante:
  * sin perfil o sin registro; tema en trámite; aprobado esperando tribunal; programada; realizada.
  */
 export type DefenseStage = "NO_PROFILE" | "NO_REGISTRATION" | "IN_PROGRESS" | "WAITING_TRIBUNAL" | "SCHEDULED" | "DONE";
+
+export type DefenseResultView = {
+  id: number;
+  attempt: number;
+  attemptLabel: string;
+  date: string;
+  outcome: DefenseOutcome;
+  outcomeLabel: string;
+  written: number | null;
+  oral: number | null;
+  final: number | null;
+  writtenWeight: number;
+  actaNumber: string | null;
+  actaUrl: string | null;
+};
 
 export type DefensePerson = { role: string; duty: string; name: string; title: string | null };
 
@@ -39,6 +56,10 @@ export type StudentDefense = {
     change: DefenseChange | null;
     links: { download: string; subscribe: string | null; google: string; outlook: string; maps: string };
   } | null;
+  /** Resultados de sus defensas (la primera y las de recuperación), del más antiguo al más reciente. */
+  results: DefenseResultView[];
+  /** Cómo quedó su caso según esos resultados (null si aún no tiene nota). */
+  standing: { kind: StudentStanding["kind"]; passGrade: number; maxAttempts: number } | null;
   /** Pasos del trámite con su fecha (null si aún no ocurre). */
   journey: { key: string; label: string; at: string | null; /** Ya ocurrió. */ past: boolean }[];
 };
@@ -52,7 +73,7 @@ const plusMinutes = (time: string, minutes: number) => {
 const toIso = (value: Date | string | null | undefined) => (value ? new Date(value).toISOString() : null);
 
 export async function getStudentDefense(user: CurrentUser): Promise<StudentDefense> {
-  const empty = { registration: null, defense: null, journey: [] };
+  const empty = { registration: null, defense: null, journey: [], results: [], standing: null };
   const student = await getStudentByUserId(user.id);
   if (!student) return { stage: "NO_PROFILE", ...empty };
   const detail = await getPatDetailForStudent(student.id);
@@ -75,11 +96,31 @@ export async function getStudentDefense(user: CurrentUser): Promise<StudentDefen
     partner: partner ? `${partner.name} ${partner.lastname}` : null,
   };
 
-  const [tribunal, teachers, token] = await Promise.all([
+  const [tribunal, teachers, token, rows, rules] = await Promise.all([
     r.status === "APPROVED" ? getTribunalByStudent(student.id) : null,
     listTeachers({ onlyActive: false }),
     calendarTokenForUser(user.id),
+    resultsOfStudent(student.id),
+    getGradingRules(),
   ]);
+  const own = rows.filter((row) => row.registration_id === r.id);
+  const results: DefenseResultView[] = own.map((row) => ({
+    id: row.id,
+    attempt: row.attempt,
+    attemptLabel: attemptLabel(row.attempt),
+    date: row.defense_date,
+    outcome: row.outcome,
+    outcomeLabel: OUTCOME_LABELS[row.outcome],
+    written: row.written_grade,
+    oral: row.oral_grade,
+    final: row.final_grade,
+    writtenWeight: row.written_weight,
+    actaNumber: row.acta_number,
+    actaUrl: row.acta_number ? `/api/actas/${row.id}` : null,
+  }));
+  const standingNow = own.length
+    ? { kind: standing(rules, own).kind, passGrade: rules.passGrade, maxAttempts: rules.maxAttempts }
+    : null;
 
   const steps = [
     { key: "created", label: "Registro creado", at: toIso(r.created_at) },
@@ -87,12 +128,20 @@ export async function getStudentDefense(user: CurrentUser): Promise<StudentDefen
     { key: "approved", label: "Tema aprobado", at: lastOf("APPROVED") ?? (r.status === "APPROVED" ? toIso(r.reviewed_at) : null) },
     { key: "tribunal", label: "Tribunal asignado", at: tribunal ? lastOf("TRIBUNAL_ASSIGNED") : null },
     { key: "defense", label: "Defensa", at: tribunal ? `${tribunal.defense_date}T${tribunal.defense_time}:00-05:00` : null },
+    { key: "result", label: "Resultado y acta", at: toIso(own.at(-1)?.recorded_at) },
   ];
   const nowMs = Date.now();
   const journey = steps.map((step) => ({ ...step, past: step.at !== null && Date.parse(step.at) <= nowMs }));
 
   if (!tribunal) {
-    return { stage: r.status === "APPROVED" ? "WAITING_TRIBUNAL" : "IN_PROGRESS", registration, defense: null, journey };
+    return {
+      stage: r.status === "APPROVED" ? "WAITING_TRIBUNAL" : "IN_PROGRESS",
+      registration,
+      defense: null,
+      journey,
+      results,
+      standing: standingNow,
+    };
   }
 
   const like = fromTribunalRow(tribunal);
@@ -127,5 +176,7 @@ export async function getStudentDefense(user: CurrentUser): Promise<StudentDefen
       },
     },
     journey,
+    results,
+    standing: standingNow,
   };
 }
