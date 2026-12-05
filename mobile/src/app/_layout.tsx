@@ -15,6 +15,7 @@ import { ToastHost } from "@/components/toast";
 import { UpdateGate } from "@/components/update-gate";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { appRouteFor } from "@/lib/notification-routes";
+import { useLiveSync } from "@/lib/live-sync";
 import { usePushNavigation } from "@/lib/push";
 import { colors, fonts } from "@/lib/theme";
 
@@ -32,6 +33,7 @@ function RootStack() {
     [isStudent, status],
   );
   usePushNavigation(openFromPush);
+  useLiveSync(status === "signedIn");
   const [fontsLoaded] = useFonts({
     PublicSans_400Regular,
     PublicSans_500Medium,
