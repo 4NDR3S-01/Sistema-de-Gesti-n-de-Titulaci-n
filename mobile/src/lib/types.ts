@@ -200,6 +200,9 @@ export type ReviewInsights = {
     level: "same" | "similar";
     similarity: number;
     reasons: string[];
+    /** Si la IA (opcional, se activa en Administración) confirmó o descartó el parecido. */
+    source?: "algorithm" | "ai";
+    aiReason?: string | null;
   }[];
   nextPendingId: number | null;
 };

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CircleAlert, CircleCheck, CircleX, Copy, CopyX, History } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Copy, CopyX, History, Sparkles } from "lucide-react";
 import { shortDateTime } from "@/lib/labels";
 import type { CheckItem, Resubmission } from "@/lib/review-rules";
 import type { ReviewInsights } from "@/lib/services/review";
@@ -88,6 +88,12 @@ function SimilarItem({ item }: { item: Similar }) {
         {item.members ? `${item.members} · ` : ""}
         {item.statusLabel} · {Math.round(item.similarity * 100)} % de coincidencia
       </small>
+      {item.source === "ai" ? (
+        <span className="ai-verdict">
+          <Sparkles aria-hidden="true" /> {item.level === "same" ? "Confirmado por IA" : "La IA lo descarta"}
+          {item.aiReason ? `: ${item.aiReason}` : ""}
+        </span>
+      ) : null}
       {item.reasons.length ? (
         <span className="similar-reasons" aria-label="Coinciden en">
           {item.reasons.map((reason) => (

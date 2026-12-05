@@ -430,6 +430,12 @@ function SimilarRow({ item }: { item: ReviewInsights["similar"][number] }) {
         {item.statusLabel} · {Math.round(item.similarity * 100)} % de coincidencia
       </T>
       {item.reasons.length ? <T variant="small">Coinciden en: {item.reasons.join(", ")}</T> : null}
+      {item.source === "ai" ? (
+        <T variant="small" color={colors.ink}>
+          {item.level === "same" ? "Confirmado por IA" : "La IA lo descarta"}
+          {item.aiReason ? `: ${item.aiReason}` : ""}
+        </T>
+      ) : null}
     </Pressable>
   );
 }
