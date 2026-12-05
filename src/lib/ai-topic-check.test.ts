@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AiError, askSamePurpose, buildMessages, listModels, parseVerdict } from "@/lib/ai-topic-check";
+import { AiError, askSamePurpose, buildMessages, listModels, parseVerdict, pickModel } from "@/lib/ai-topic-check";
 
 const a = { title: "Videovigilancia IP para las tiendas de barrio de Tarqui", problem: "Contexto. El objetivo es instalar cámaras." };
 const b = { title: "Monitoreo con cámaras en los negocios de Tarqui", problem: null };
@@ -52,5 +52,16 @@ describe("listModels", () => {
   it("deja solo los modelos de texto", async () => {
     const fetch = reply(200, { data: [{ id: "whisper-large-v3" }, { id: "llama-3.3-70b-versatile" }, { id: "llama-guard-4" }] });
     await expect(listModels({ apiKey: "k", fetch })).resolves.toEqual(["llama-3.3-70b-versatile"]);
+  });
+});
+
+describe("pickModel", () => {
+  it("respeta el elegido si existe y si no toma el mejor disponible", () => {
+    const available = ["gemma2-9b-it", "llama-3.1-8b-instant", "openai/gpt-oss-120b"];
+    expect(pickModel(available, "llama-3.1-8b-instant")).toBe("llama-3.1-8b-instant");
+    expect(pickModel(available, "llama-3.3-70b-versatile")).toBe("openai/gpt-oss-120b");
+    expect(pickModel(["llama-3.3-70b-versatile", "llama-3.1-8b-instant"], null)).toBe("llama-3.3-70b-versatile");
+    expect(pickModel(["raro-1"], "otro")).toBe("raro-1");
+    expect(pickModel([], "otro")).toBeNull();
   });
 });

@@ -37,6 +37,7 @@ export function AiSettingsForm({
         const outcome = await test({ apiKey, model: currentModel });
         setResult(outcome);
         if (outcome.models?.length) setModels(outcome.models);
+        if (outcome.model) setCurrentModel(outcome.model);
       } catch {
         setResult({ ok: false, message: "No hay conexión con el servidor. Inténtalo de nuevo." });
       }
