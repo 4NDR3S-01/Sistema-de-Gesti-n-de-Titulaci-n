@@ -1,37 +1,45 @@
 import "server-only";
 import ExcelJS from "exceljs";
-import { DAY_NAMES, SHEETS, cellText, type SheetKind } from "@/lib/import-rules";
+import { DAY_NAMES, GROUP_SHEETS, SHEETS, cellText, type ImportGroup, type SheetKind } from "@/lib/import-rules";
 import { CLASS_FIRST, CLASS_LAST, HALF_HOURS } from "@/lib/class-rules";
 import { academicPeriods, patParallels } from "@/lib/pat-options";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_ROWS = 2000;
-const KINDS = Object.keys(SHEETS) as SheetKind[];
 
 const ULEAM = "FF00578A";
 const HINT = "FF5B6B7A";
 
 /** Plantilla propia: instrucciones, una hoja por tipo con encabezados, ejemplos y listas desplegables. */
-export async function buildTemplate(careers: string[]): Promise<Buffer> {
+export async function buildTemplate(careers: string[], group: ImportGroup): Promise<Buffer> {
   const book = new ExcelJS.Workbook();
   book.creator = "Sistema de Gestión de Titulación ULEAM";
   book.created = new Date();
 
   const help = book.addWorksheet("Instrucciones", { properties: { tabColor: { argb: ULEAM } } });
   help.getColumn(1).width = 110;
+  const steps =
+    group === "docentes"
+      ? [
+          "Llena la hoja Docentes y, si quieres, la hoja Horarios con sus clases. Puedes dejar una de las dos vacía.",
+          "No cambies los encabezados (fila 1). Los campos con * son obligatorios. Borra la fila de ejemplo.",
+          "Docentes: el nombre va con su grado (Ing., Lic., PhD.) y el título académico completo. El correo es opcional.",
+          `Horarios: de lunes a viernes, entre ${CLASS_FIRST} y ${CLASS_LAST}, en medias horas (07:00, 07:30…). El docente debe estar en el sistema o en la hoja Docentes, escrito igual.`,
+        ]
+      : [
+          "Llena la hoja Estudiantes, un estudiante por fila.",
+          "No cambies los encabezados (fila 1). Los campos con * son obligatorios. Borra la fila de ejemplo.",
+          "Cédula ecuatoriana válida, correo @live.uleam.edu.ec y una carrera de la lista desplegable.",
+          "Los estudiantes importados crean su contraseña con «¿Olvidaste tu contraseña?» usando su correo institucional.",
+        ];
   const lines: [string, boolean?][] = [
-    ["Plantilla de importación — Sistema de Gestión de Titulación ULEAM", true],
+    [`Plantilla de ${group === "docentes" ? "docentes y horarios" : "estudiantes"} — Sistema de Gestión de Titulación ULEAM`, true],
     [""],
-    ["1. Llena las hojas que necesites: Docentes, Horarios y/o Estudiantes. Puedes dejar vacías las demás."],
-    ["2. No cambies los encabezados (fila 1). Los campos con * son obligatorios. Borra la fila de ejemplo."],
-    ["3. Docentes: el nombre va con su grado (Ing., Lic., PhD.) y el título académico completo."],
-    [
-      `4. Horarios: de lunes a viernes, entre ${CLASS_FIRST} y ${CLASS_LAST}, en medias horas (07:00, 07:30…). El docente debe estar en el sistema o en la hoja Docentes.`,
-    ],
-    ["5. Estudiantes: cédula ecuatoriana válida, correo @live.uleam.edu.ec y una carrera de la lista."],
-    ["6. Sube el archivo en Administración → Importar desde Excel. Verás cada fila antes de guardar: nada se guarda sin tu confirmación."],
-    ["7. Las filas que ya existen se omiten; las que tienen errores se marcan para que las corrijas y vuelvas a subir el archivo."],
-    ["8. Los estudiantes importados crean su contraseña con «¿Olvidaste tu contraseña?» usando su correo institucional."],
+    ...[
+      ...steps,
+      `Sube el archivo en Administración → Importar desde Excel → ${group === "docentes" ? "Docentes" : "Estudiantes"}. Verás cada fila antes de guardar: nada se guarda sin tu confirmación.`,
+      "Las filas que ya existen se omiten; las que tienen errores se marcan para que las corrijas y vuelvas a subir el archivo.",
+    ].map((text, index): [string] => [`${index + 1}. ${text}`]),
   ];
   lines.forEach(([text, bold], index) => {
     const cell = help.getCell(index + 1, 1);
@@ -55,7 +63,7 @@ export async function buildTemplate(careers: string[]): Promise<Buffer> {
     return `Listas!$${column}$1:$${column}$${columns[name].length}`;
   };
 
-  for (const kind of KINDS) {
+  for (const kind of GROUP_SHEETS[group]) {
     const spec = SHEETS[kind];
     const sheet = book.addWorksheet(spec.title, { views: [{ state: "frozen", ySplit: 1 }] });
     sheet.columns = spec.columns.map((column) => ({ header: column.header, width: column.width }));
@@ -103,7 +111,7 @@ export async function buildTemplate(careers: string[]): Promise<Buffer> {
 export type ReadResult = { ok: true; sheets: Record<SheetKind, string[][]> } | { ok: false; message: string };
 
 /** Lee las hojas conocidas (por su nombre) y devuelve sus filas como texto, sin el encabezado. */
-export async function readWorkbook(buffer: ArrayBuffer): Promise<ReadResult> {
+export async function readWorkbook(buffer: ArrayBuffer, group: ImportGroup): Promise<ReadResult> {
   const book = new ExcelJS.Workbook();
   try {
     await book.xlsx.load(buffer);
@@ -112,7 +120,7 @@ export async function readWorkbook(buffer: ArrayBuffer): Promise<ReadResult> {
   }
   const sheets = { docentes: [], horarios: [], estudiantes: [] } as Record<SheetKind, string[][]>;
   let found = 0;
-  for (const kind of KINDS) {
+  for (const kind of GROUP_SHEETS[group]) {
     const spec = SHEETS[kind];
     const sheet = book.worksheets.find((item) => item.name.trim().toLowerCase() === spec.title.toLowerCase());
     if (!sheet) continue;
@@ -141,6 +149,15 @@ export async function readWorkbook(buffer: ArrayBuffer): Promise<ReadResult> {
       return { ok: false, message: `La hoja «${spec.title}» tiene más de ${MAX_ROWS} filas. Divídela en varios archivos.` };
     sheets[kind] = rows;
   }
-  if (!found) return { ok: false, message: "El archivo no tiene las hojas Docentes, Horarios ni Estudiantes. Usa la plantilla." };
+  if (!found) {
+    const other = group === "docentes" ? "estudiantes" : "docentes";
+    const isOther = book.worksheets.some((item) => item.name.trim().toLowerCase() === SHEETS[other].title.toLowerCase());
+    return {
+      ok: false,
+      message: isOther
+        ? `Este archivo es la plantilla de ${other}. Súbelo en la pestaña «${SHEETS[other].title}».`
+        : `El archivo no tiene ${group === "docentes" ? "las hojas Docentes ni Horarios" : "la hoja Estudiantes"}. Usa la plantilla de esta pestaña.`,
+    };
+  }
   return { ok: true, sheets };
 }

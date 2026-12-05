@@ -8,14 +8,7 @@ import { registrationStatusByStudent } from "@/lib/data/pat";
 import { listStudents } from "@/lib/data/students";
 import { patStatusLabel, patStatusTone } from "@/lib/labels";
 import { PAGE_SIZE } from "@/lib/data/users";
-import {
-  Badge,
-  EmptyState,
-  PageHeader,
-  Pagination,
-  pageParam,
-  searchParam,
-} from "@/components/ui";
+import { Badge, EmptyState, PageHeader, Pagination, pageParam, searchParam } from "@/components/ui";
 import { requireUser } from "@/lib/current-user";
 import { staffRoles } from "@/lib/auth-roles";
 
@@ -44,9 +37,7 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
     listCareers(),
   ]);
   const titulacion = await registrationStatusByStudent(rows.map((row) => row.id));
-  const visibleCareers = facultyId
-    ? careers.filter((career) => career.faculty_id === facultyId)
-    : careers;
+  const visibleCareers = facultyId ? careers.filter((career) => career.faculty_id === facultyId) : careers;
   const activeCareers = careers.filter((career) => career.is_active);
   const hasFilters = Boolean(search || facultyId || careerId);
 
@@ -79,12 +70,7 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
           <label className="toolbar-search">
             <span className="sr-only">Buscar estudiante</span>
             <Search aria-hidden="true" />
-            <input
-              type="search"
-              name="q"
-              defaultValue={search}
-              placeholder="Buscar por nombre, cédula o correo"
-            />
+            <input type="search" name="q" defaultValue={search} placeholder="Buscar por nombre, cédula o correo" />
           </label>
           <label>
             <span className="sr-only">Facultad</span>
@@ -119,13 +105,8 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
         </form>
 
         {rows.length === 0 ? (
-          <EmptyState
-            icon={UsersRound}
-            title={hasFilters ? "Sin resultados" : "Aún no hay estudiantes"}
-          >
-            {hasFilters
-              ? "Ningún estudiante coincide con los filtros aplicados."
-              : "Registra el primer estudiante para empezar."}
+          <EmptyState icon={UsersRound} title={hasFilters ? "Sin resultados" : "Aún no hay estudiantes"}>
+            {hasFilters ? "Ningún estudiante coincide con los filtros aplicados." : "Registra el primer estudiante para empezar."}
           </EmptyState>
         ) : (
           <>
@@ -141,7 +122,6 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
                     <th scope="col">Carrera</th>
                     <th scope="col">Semestre</th>
                     <th scope="col">Titulación</th>
-                    <th scope="col">Cuenta</th>
                     <th scope="col">
                       <span className="sr-only">Acciones</span>
                     </th>
@@ -153,17 +133,22 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
                       <td data-label="Estudiante">
                         <strong>
                           {student.lastname} {student.name}
+                          {student.is_active ? null : (
+                            <>
+                              {" "}
+                              <Badge tone="danger">Inactiva</Badge>
+                            </>
+                          )}
                         </strong>
                         <small>{student.email}</small>
                       </td>
-                      <td data-label="Cédula" className="tabular">{student.cedula ?? "—"}</td>
-                      <td data-label="Carrera">
+                      <td data-label="Cédula" className="tabular">
+                        {student.cedula ?? "—"}
+                      </td>
+                      <td data-label="Carrera" className="cell-career" title={student.faculty}>
                         {student.career}
-                        <small>{student.faculty}</small>
                       </td>
-                      <td data-label="Semestre">
-                        {student.semester ? `${student.semester}.º` : "—"}
-                      </td>
+                      <td data-label="Semestre">{student.semester ? `${student.semester}.º` : "—"}</td>
                       <td data-label="Titulación">
                         {titulacion.get(student.id) ? (
                           <Badge tone={patStatusTone(titulacion.get(student.id)!.status)}>
@@ -173,16 +158,8 @@ export default async function StudentsPage(props: PageProps<"/estudiantes">) {
                           <span className="text-muted">Sin registro</span>
                         )}
                       </td>
-                      <td data-label="Cuenta">
-                        <Badge tone={student.is_active ? "success" : "danger"}>
-                          {student.is_active ? "Activa" : "Inactiva"}
-                        </Badge>
-                      </td>
                       <td className="cell-actions">
-                        <Link
-                          className="btn btn-secondary btn-sm"
-                          href={`/estudiantes/${student.id}/editar`}
-                        >
+                        <Link className="btn btn-secondary btn-sm" href={`/estudiantes/${student.id}/editar`}>
                           Editar
                         </Link>
                       </td>

@@ -16,10 +16,10 @@ export function ResetPasswordForm({ action, studentName }: { action: Action; stu
       <header className="panel-card-head">
         <h2 id="reset-title">Restablecer contraseña</h2>
       </header>
-      <form action={formAction} className="panel-card-body stack" key={state.submittedAt}>
+      <form action={formAction} className="panel-card-body stack reset-form" key={state.submittedAt}>
         <p className="text-muted">
-          Si {studentName} olvidó su contraseña, verifica su cédula y escribe una temporal. Se cerrarán sus sesiones abiertas en la web
-          y en la app; pídele que la cambie en «Mi cuenta».
+          Si {studentName} olvidó su contraseña, verifica su cédula y escribe una temporal. Se cerrarán sus sesiones abiertas en la web y en
+          la app; pídele que la cambie en «Mi cuenta».
         </p>
         <FormMessage state={state} />
         <Field label="Contraseña temporal" name="password" error={state.errors?.password} required>

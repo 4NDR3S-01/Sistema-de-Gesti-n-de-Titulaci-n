@@ -21,7 +21,7 @@ export default async function TitlingOptionsPage(props: PageProps<"/opciones-tit
   return (
     <>
       <PageHeader
-        eyebrow="Secretaría"
+        eyebrow="Administración"
         title="Opciones de titulación"
         description="Lo que ve cada estudiante al registrar su PAT: la opción de aprobación de su carrera y, si la carrera lo ofrece, el examen de carácter complexivo."
       />

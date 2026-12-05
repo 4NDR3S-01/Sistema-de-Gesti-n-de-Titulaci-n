@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarOff, CalendarX2, Plus, Trash2, UserRound } from "lucide-react";
+import { CalendarOff, CalendarX2, FileSpreadsheet, Plus, Trash2, UserRound } from "lucide-react";
 import {
   addAbsenceAction,
   addClosedDayAction,
@@ -97,7 +97,14 @@ export default async function TeachersPage(props: PageProps<"/docentes">) {
         eyebrow="Administración"
         title="Docentes"
         description="Datos, horario de clases y permisos de cada docente. Secretaría los usa para armar tribunales sin choques."
-        actions={<TeacherDialogButton className="btn btn-primary" />}
+        actions={
+          <div className="page-actions-row">
+            <Link className="btn btn-secondary" href="/admin/importar?tipo=docentes">
+              <FileSpreadsheet aria-hidden="true" /> Importar desde Excel
+            </Link>
+            <TeacherDialogButton className="btn btn-primary" />
+          </div>
+        }
       />
       <FlashToast message={ok ? flashMessages[ok] : undefined} />
       <FlashToast message={error ? (detail ?? errorMessages[error] ?? errorMessages.desconocido) : undefined} tone="error" />

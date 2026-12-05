@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { CircleAlert, CircleCheck, Download, FileSpreadsheet, LoaderCircle, RotateCcw, Save, Upload } from "lucide-react";
 import { previewImportAction, saveImportAction, type PreviewResult, type SaveResult } from "@/app/(app)/admin/importar/actions";
-import type { SheetKind } from "@/lib/import-rules";
+import { GROUP_SHEETS, type ImportGroup, type SheetKind } from "@/lib/import-rules";
 
 type Preview = Extract<PreviewResult, { ok: true }>["preview"];
 type Row = Preview[SheetKind][number];
 
-const TABS: { kind: SheetKind; label: string }[] = [
+const ALL_TABS: { kind: SheetKind; label: string }[] = [
   { kind: "docentes", label: "Docentes" },
   { kind: "horarios", label: "Horarios" },
   { kind: "estudiantes", label: "Estudiantes" },
@@ -24,7 +24,18 @@ const PAGE = 60;
 const count = (rows: Row[], status: Row["status"]) => rows.filter((row) => row.status === status).length;
 
 /** Importación en dos pasos: revisar el archivo (no guarda) y confirmar (guarda solo las filas nuevas). */
-export function ImportWizard({ initialTab }: { initialTab: SheetKind }) {
+const COPY = {
+  docentes: {
+    template: "Trae las hojas Docentes y Horarios, con listas para elegir el día y la hora de cada clase.",
+  },
+  estudiantes: {
+    template: "Trae la hoja Estudiantes, con listas para elegir carrera, paralelo y periodo.",
+  },
+} as const;
+
+export function ImportWizard({ group }: { group: ImportGroup }) {
+  const TABS = ALL_TABS.filter((item) => GROUP_SHEETS[group].includes(item.kind));
+  const initialTab = TABS[0].kind;
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [saved, setSaved] = useState<Extract<SaveResult, { ok: true }>["counts"] | null>(null);
@@ -39,6 +50,7 @@ export function ImportWizard({ initialTab }: { initialTab: SheetKind }) {
     if (!file) return;
     const data = new FormData();
     data.set("file", file);
+    data.set("group", group);
     setError("");
     setStep(action);
     start(async () => {
@@ -116,10 +128,10 @@ export function ImportWizard({ initialTab }: { initialTab: SheetKind }) {
           <span className="import-step-number">1</span>
           <div>
             <h2>Descarga la plantilla</h2>
-            <p className="text-muted">Trae las hojas Docentes, Horarios y Estudiantes, con listas para elegir carrera, día y hora.</p>
+            <p className="text-muted">{COPY[group].template}</p>
           </div>
-          <a className="btn btn-secondary" href="/admin/importar/plantilla" download>
-            <Download aria-hidden="true" /> Descargar plantilla
+          <a className="btn btn-secondary" href={`/admin/importar/plantilla?tipo=${group}`} download>
+            <Download aria-hidden="true" /> {group === "docentes" ? "Plantilla de docentes" : "Plantilla de estudiantes"}
           </a>
         </div>
         <div className="import-step">
@@ -161,27 +173,29 @@ export function ImportWizard({ initialTab }: { initialTab: SheetKind }) {
               {toSave} {toSave === 1 ? "fila nueva" : "filas nuevas"} · {errors} con errores
             </span>
           </header>
-          <div className="segmented import-tabs" role="tablist" aria-label="Hojas">
-            {TABS.map((item) => {
-              const sheet = preview[item.kind];
-              return (
-                <button
-                  key={item.kind}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === item.kind}
-                  onClick={() => {
-                    setTab(item.kind);
-                    setShown(PAGE);
-                  }}
-                >
-                  {item.label}
-                  <span className="segmented-count">{sheet.length}</span>
-                  {count(sheet, "error") ? <span className="import-tab-errors">{count(sheet, "error")}</span> : null}
-                </button>
-              );
-            })}
-          </div>
+          {TABS.length > 1 ? (
+            <div className="segmented import-tabs" role="tablist" aria-label="Hojas">
+              {TABS.map((item) => {
+                const sheet = preview[item.kind];
+                return (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === item.kind}
+                    onClick={() => {
+                      setTab(item.kind);
+                      setShown(PAGE);
+                    }}
+                  >
+                    {item.label}
+                    <span className="segmented-count">{sheet.length}</span>
+                    {count(sheet, "error") ? <span className="import-tab-errors">{count(sheet, "error")}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           {rows.length ? (
             <>
               <div className="import-summary">
