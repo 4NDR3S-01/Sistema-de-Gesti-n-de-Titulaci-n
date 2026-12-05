@@ -59,7 +59,7 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
       />
 
       {/* Lo más importante para decidir va primero y a todo el ancho. */}
-      {r.status === "PENDING" ? <SamePurposeBanner items={insights.similar} /> : null}
+      {r.status === "PENDING" ? <SamePurposeBanner items={insights.similar} title={r.title} /> : null}
       {insights.resubmission ? <ResubmissionNotice data={insights.resubmission} /> : null}
 
       <div className="review-layout">
@@ -71,7 +71,7 @@ export default async function PatReviewPage(props: PageProps<"/aprobacion-pat-2/
             <ProposalSummary detail={detail} />
           </section>
 
-          <SimilarTopics items={insights.similar} />
+          <SimilarTopics items={insights.similar} title={r.title} />
 
           <section className="panel-card">
             <header className="panel-card-head">
