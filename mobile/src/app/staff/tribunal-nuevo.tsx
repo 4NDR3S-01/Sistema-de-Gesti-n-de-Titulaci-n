@@ -35,8 +35,8 @@ const ROLES = [
  */
 export default function NewTribunal() {
   const { registro, convocatoria } = useLocalSearchParams<{ registro?: string; convocatoria?: string }>();
-  const { data } = useResource(() => api.get<{ tribunals: Tribunal[]; candidates: Candidate[] }>("/api/v1/tribunals"));
-  const { data: catalog } = useResource(() => api.get<Catalog>("/api/v1/catalog"));
+  const { data } = useResource(() => api.get<{ tribunals: Tribunal[]; candidates: Candidate[] }>("/api/v1/tribunals"), { live: false });
+  const { data: catalog } = useResource(() => api.get<Catalog>("/api/v1/catalog"), { live: false });
   const editing = data?.tribunals.find((row) => String(row.id) === convocatoria);
   const form = useForm({ registrationId: registro ?? "" });
   const [finding, setFinding] = useState(false);

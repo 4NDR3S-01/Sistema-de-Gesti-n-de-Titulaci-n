@@ -14,7 +14,7 @@ import { showToast } from "@/components/toast";
 
 export default function EditProposal() {
   const catalog = useCatalog();
-  const { data } = useResource(() => api.get<StudentPat>("/api/v1/pat"));
+  const { data } = useResource(() => api.get<StudentPat>("/api/v1/pat"), { live: false });
   const form = useForm();
   const full = data && data.registration && "members" in data ? data : null;
   const { setValues } = form;

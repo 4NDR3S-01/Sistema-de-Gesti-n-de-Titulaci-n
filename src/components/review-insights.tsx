@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CircleAlert, CircleCheck, CircleX, Copy, History } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Copy, CopyX, History } from "lucide-react";
 import { shortDateTime } from "@/lib/labels";
 import type { CheckItem, Resubmission } from "@/lib/review-rules";
 import type { ReviewInsights } from "@/lib/services/review";
@@ -44,27 +44,80 @@ export function ResubmissionNotice({ data }: { data: Resubmission }) {
   );
 }
 
-/** Otros registros con un título muy parecido (posible tema repetido). */
-export function SimilarTopics({ items }: { items: ReviewInsights["similar"] }) {
-  if (!items.length) return null;
+type Similar = ReviewInsights["similar"][number];
+
+/** Ya hay un tema aprobado con el mismo propósito: va arriba, antes que todo lo demás. */
+export function SamePurposeBanner({ items }: { items: Similar[] }) {
+  const same = items.filter((item) => item.level === "same");
+  if (!same.length) return null;
+  const approved = same.filter((item) => item.status === "APPROVED");
   return (
-    <div className="similar-topics" role="status">
-      <p>
-        <Copy aria-hidden="true" /> <strong>{items.length === 1 ? "Hay un tema parecido" : `Hay ${items.length} temas parecidos`}</strong>
-      </p>
-      <ul>
-        {items.map((item) => (
-          <li key={item.id}>
-            <Link href={`/aprobacion-pat-2/${item.id}`} target="_blank">
-              {item.title}
-            </Link>
-            <small>
-              {item.members ? `${item.members}. ` : ""}
-              {item.statusLabel}
-            </small>
-          </li>
+    <section className="same-purpose" role="alert" aria-labelledby="same-purpose-title">
+      <CopyX aria-hidden="true" />
+      <div>
+        <h2 id="same-purpose-title">
+          {approved.length
+            ? same.length === 1
+              ? "Ya hay un tema aprobado con el mismo propósito"
+              : `${same.length} temas tienen el mismo propósito, ${approved.length} ya aprobado${approved.length === 1 ? "" : "s"}`
+            : same.length === 1
+              ? "Otro tema en revisión tiene el mismo propósito"
+              : `${same.length} temas en revisión tienen el mismo propósito`}
+        </h2>
+        <p>
+          Están redactados distinto, pero hacen lo mismo para la misma institución. Aprobar los dos crea un conflicto:
+          {approved.length ? " lo normal es devolver este para que lo replanteen." : " decide cuál sigue y devuelve el otro."}
+        </p>
+        <ul>
+          {same.map((item) => (
+            <SimilarItem key={item.id} item={item} />
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function SimilarItem({ item }: { item: Similar }) {
+  return (
+    <li>
+      <Link href={`/aprobacion-pat-2/${item.id}`} target="_blank">
+        {item.title}
+      </Link>
+      <small>
+        {item.members ? `${item.members} · ` : ""}
+        {item.statusLabel} · {Math.round(item.similarity * 100)} % de coincidencia
+      </small>
+      {item.reasons.length ? (
+        <span className="similar-reasons" aria-label="Coinciden en">
+          {item.reasons.map((reason) => (
+            <span key={reason}>{reason}</span>
+          ))}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+/** Temas parecidos (mismo trabajo en otra institución, por ejemplo): solo para tenerlos a la vista. */
+export function SimilarTopics({ items }: { items: Similar[] }) {
+  const similar = items.filter((item) => item.level === "similar");
+  if (!similar.length) return null;
+  return (
+    <section className="panel-card" aria-labelledby="similar-title">
+      <header className="panel-card-head">
+        <div>
+          <h2 id="similar-title">
+            <Copy aria-hidden="true" /> {similar.length === 1 ? "Un tema parecido" : `${similar.length} temas parecidos`}
+          </h2>
+          <p>Se parecen en lo que hacen, pero son para otra institución. No impiden aprobar.</p>
+        </div>
+      </header>
+      <ul className="similar-list">
+        {similar.map((item) => (
+          <SimilarItem key={item.id} item={item} />
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

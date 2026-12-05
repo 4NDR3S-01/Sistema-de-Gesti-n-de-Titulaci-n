@@ -1,4 +1,5 @@
 import { DashboardShell } from "@/components/dashboard-shell";
+import { LiveSync } from "@/components/live-sync";
 import { Toaster } from "@/components/toast";
 import { getRoleLabel } from "@/lib/auth-roles";
 import { requireUser } from "@/lib/current-user";
@@ -25,6 +26,7 @@ export default async function AppLayout({
     >
       {children}
       <Toaster />
+      <LiveSync />
     </DashboardShell>
   );
 }

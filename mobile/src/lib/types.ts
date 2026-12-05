@@ -190,7 +190,17 @@ export type PatDetail = {
 export type ReviewInsights = {
   checklist: { key: string; label: string; state: "ok" | "warning" | "error"; detail?: string }[];
   resubmission: { returnedAt: string; observations: string | null; changes: string[] } | null;
-  similar: { id: number; title: string; statusLabel: string; members: string }[];
+  /** «same»: mismo propósito para la misma institución; «similar»: parecido (otra institución). */
+  similar: {
+    id: number;
+    title: string;
+    status: PatStatus;
+    statusLabel: string;
+    members: string;
+    level: "same" | "similar";
+    similarity: number;
+    reasons: string[];
+  }[];
   nextPendingId: number | null;
 };
 

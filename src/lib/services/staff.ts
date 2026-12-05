@@ -2,11 +2,12 @@ import "server-only";
 import { staffRoles } from "@/lib/auth-roles";
 import type { CurrentUser } from "@/lib/current-user";
 import { pgErrorCode, query } from "@/lib/db";
-import { deleteRegistration, revertApproval, reviewRegistration } from "@/lib/data/pat";
+import { addEvent, deleteRegistration, revertApproval, reviewRegistration } from "@/lib/data/pat";
 import { getStudentByUserId, updateStudentSelf } from "@/lib/data/students";
 import { changeOwnPassword } from "@/lib/data/users";
 import { notify } from "@/lib/notify";
 import { failure, invalid, success, type ServiceResult } from "@/lib/services/result";
+import { approvedConflictsOf } from "@/lib/services/topic-matches";
 import { passwordChangeSchema, patReviewSchema, revertApprovalSchema, studentSelfSchema } from "@/lib/validation";
 
 const isStaff = (user: CurrentUser) => (staffRoles as readonly string[]).includes(user.role);
@@ -20,8 +21,23 @@ export async function review(
   if (!isStaff(user)) return FORBIDDEN;
   const parsed = patReviewSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.flatten().fieldErrors);
+  // Dos temas con el mismo propósito para la misma institución no se aprueban sin una razón escrita.
+  const conflicts = parsed.data.decision === "APPROVED" ? await approvedConflictsOf(registrationId) : [];
+  const reason = parsed.data.duplicateReason?.trim() ?? "";
+  if (conflicts.length && reason.length < 15) {
+    const titles = conflicts.map((topic) => `«${topic.title}»`).join(", ");
+    return invalid({
+      duplicateReason: [
+        `Ya está aprobado un tema con el mismo propósito: ${titles}. Devuélvelo para que lo replanteen, o explica por qué se aprueban los dos (mínimo 15 caracteres).`,
+      ],
+    });
+  }
   const done = await reviewRegistration(registrationId, user.id, parsed.data.decision, parsed.data.observations);
   if (!done) return failure(409, "already_reviewed", await whyNotPending(registrationId));
+  if (conflicts.length) {
+    const titles = conflicts.map((topic) => `«${topic.title}»`).join(", ");
+    await addEvent(registrationId, user.id, "DUPLICATE_ACCEPTED", `Mismo propósito que ${titles}. Motivo: ${reason}`);
+  }
   await notify.reviewed(registrationId, parsed.data.decision, parsed.data.observations);
   return success({ decision: parsed.data.decision });
 }

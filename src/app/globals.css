@@ -8812,3 +8812,143 @@ select {
     width: 100%;
   }
 }
+
+/* ------------------------------------------------ Temas con el mismo propósito */
+/* Mismo formato que el aviso de reenvío, en rojo: es lo primero que hay que ver para decidir. */
+.same-purpose {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding: 18px 24px;
+  border: 1px solid #f3c9c4;
+  border-left: 4px solid var(--danger);
+  border-radius: var(--r-md);
+  background: var(--danger-50);
+}
+.same-purpose > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--danger);
+}
+.same-purpose h2 {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--danger);
+}
+.same-purpose p {
+  margin-top: 4px;
+  font-size: 14px;
+  max-width: 72ch;
+}
+.same-purpose ul,
+.similar-list {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.similar-list {
+  margin: 0;
+  padding: 16px 24px 20px;
+}
+.same-purpose li,
+.similar-list li {
+  display: grid;
+  gap: 3px;
+}
+.same-purpose a,
+.similar-list a {
+  color: var(--uleam);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.same-purpose small,
+.similar-list small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.similar-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.similar-reasons > span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-soft, var(--muted));
+}
+#similar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#similar-title svg {
+  width: 16px;
+  height: 16px;
+  color: var(--warning);
+}
+.duplicate-guard {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--danger-50);
+  font-size: 14px;
+}
+.duplicate-guard strong {
+  display: block;
+  color: var(--danger);
+}
+@media (max-width: 720px) {
+  .same-purpose {
+    padding-inline: 16px;
+  }
+  .similar-list {
+    padding-inline: 16px;
+  }
+}
+
+/* ------------------------------------------------ Panel de administración: filas parejas */
+.dash-pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+.dash-pairs > .panel-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+/* El contenido llena la tarjeta: las cifras quedan centradas en el alto disponible. */
+.dash-pairs > .panel-card > .mini-stats {
+  flex: 1;
+  align-items: center;
+}
+.dash-pairs > .panel-card > .bar-list {
+  flex: 1;
+  align-content: center;
+}
+@media (max-width: 900px) {
+  .dash-pairs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Revisión: la decisión acompaña al bajar, así no queda un hueco al lado de la propuesta. */
+@media (min-width: 1101px) {
+  .review-aside {
+    align-self: start;
+    max-height: calc(100dvh - var(--header-h) - 48px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}

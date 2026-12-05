@@ -4,18 +4,21 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { ArrowRight, CircleCheck, Plus, Undo2 } from "lucide-react";
 import { Field, FormMessage, SubmitButton } from "@/components/form-controls";
 import { initialFormState, type FormState } from "@/lib/form-state";
-import { QUICK_OBSERVATIONS } from "@/lib/review-rules";
+import { QUICK_OBSERVATIONS, SAME_PURPOSE_OBSERVATION } from "@/lib/review-rules";
 
 export function ReviewForm({
   action,
   nextId,
   registrationId,
+  conflicts = [],
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   /** Siguiente registro pendiente: permite «Guardar y revisar el siguiente». */
   nextId: number | null;
   /** Para guardar en el equipo lo que se va escribiendo (si la sesión vence, no se pierde). */
   registrationId: number;
+  /** Temas ya aprobados con el mismo propósito: aprobar este pide justificarlo. */
+  conflicts?: { id: number; title: string }[];
 }) {
   const [state, formAction] = useActionState(action, initialFormState);
   const [decision, setDecision] = useState(state.values?.decision ?? "");
@@ -92,6 +95,27 @@ export function ReviewForm({
         {errors.decision?.length ? <span className="field-error">{errors.decision[0]}</span> : null}
       </div>
 
+      {decision === "APPROVED" && conflicts.length ? (
+        <div className="duplicate-guard">
+          <p>
+            <strong>Ya está aprobado un tema con el mismo propósito</strong>
+            {conflicts.map((topic) => `«${topic.title}»`).join(", ")}. Para aprobar los dos, explica por qué no chocan (por ejemplo, otro
+            alcance u otra área de la institución). Quedará en el historial.
+          </p>
+          <Field label="Por qué se aprueban los dos" name="duplicateReason" error={errors.duplicateReason} required>
+            <textarea
+              id="duplicateReason"
+              name="duplicateReason"
+              rows={3}
+              maxLength={500}
+              defaultValue={state.values?.duplicateReason ?? ""}
+            />
+          </Field>
+        </div>
+      ) : errors.duplicateReason?.length ? (
+        <p className="field-error">{errors.duplicateReason[0]}</p>
+      ) : null}
+
       <Field
         label="Observaciones"
         name="observations"
@@ -115,7 +139,7 @@ export function ReviewForm({
       {decision === "RETURNED" ? (
         <div className="quick-observations" aria-label="Observaciones frecuentes">
           <small className="text-muted">Toca para agregar una observación frecuente:</small>
-          {QUICK_OBSERVATIONS.map((value) => (
+          {(conflicts.length ? [SAME_PURPOSE_OBSERVATION, ...QUICK_OBSERVATIONS] : QUICK_OBSERVATIONS).map((value) => (
             <button key={value} type="button" className="chip" onClick={() => addObservation(value)}>
               <Plus aria-hidden="true" /> {value}
             </button>

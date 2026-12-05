@@ -135,6 +135,7 @@ export const eventLabels: Record<string, string> = {
   WITHDRAWN: "Retiró el registro de revisión",
   RETURNED: "Devolvió el registro con observaciones",
   APPROVED: "Aprobó el tema",
+  DUPLICATE_ACCEPTED: "Aprobó pese a un tema con el mismo propósito",
   APPROVAL_REVERTED: "Revirtió la aprobación del tema",
   TRIBUNAL_ASSIGNED: "Asignó el tribunal de defensa",
   TRIBUNAL_RESCHEDULED: "Reprogramó la defensa",

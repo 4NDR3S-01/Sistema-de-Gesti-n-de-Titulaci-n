@@ -472,6 +472,8 @@ export const patReviewSchema = z
       errorMap: () => ({ message: "Elige aprobar o devolver." }),
     }),
     observations: optionalText(2000, "Las observaciones"),
+    /** Por qué se aprueba aunque ya hay un tema aprobado con el mismo propósito. */
+    duplicateReason: optionalText(500, "La justificación"),
   })
   .superRefine((data, ctx) => {
     if (data.decision === "RETURNED" && (!data.observations || data.observations.length < 10)) {

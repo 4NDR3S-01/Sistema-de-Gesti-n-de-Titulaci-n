@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { ArrowRight, ChevronDown, ChevronUp, CircleAlert, CircleCheck, CircleX, Copy, Eye, Gavel, History, Plus, Undo2 } from "lucide-react-native";
+import { ArrowRight, ChevronDown, ChevronUp, CircleAlert, CircleCheck, CircleX, Copy, CopyX, Eye, Gavel, History, Plus, Undo2 } from "lucide-react-native";
 import { Members, Timeline } from "@/components/pat";
 import { ProposalSummary } from "@/components/proposal-summary";
 import { Badge, Banner, Button, Card, CardHeader, Choice, EmptyState, Field, Input, KeyValue, Loading, Screen, T } from "@/components/ui";
@@ -17,6 +17,9 @@ import type { Member, PatDetail, ReviewInsights } from "@/lib/types";
 const HISTORY_SHOWN = 8;
 
 /** Las mismas observaciones frecuentes de la web. */
+const SAME_PURPOSE_OBSERVATION =
+  "Ya hay un tema aprobado con el mismo propósito para la misma institución: replantea el objetivo, el alcance o la institución beneficiaria.";
+
 const QUICK_OBSERVATIONS = [
   "El título debe ser una oración enunciativa, clara y sin abreviaturas.",
   "La propuesta no alcanza las 800 palabras sugeridas: amplía el problema, los objetivos y la justificación.",
@@ -113,6 +116,8 @@ export default function Review() {
   const { data, error, refreshing, refresh, reload } = useResource(() => api.get<PatDetail>(`/api/v1/registrations/${id}`));
   const [decision, setDecision] = useState<"APPROVED" | "RETURNED" | "">("");
   const [observations, setObservations] = useState("");
+  const [duplicateReason, setDuplicateReason] = useState("");
+  const [duplicateError, setDuplicateError] = useState<string>();
   const [fieldError, setFieldError] = useState<string>();
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string }>();
   const [busy, setBusy] = useState<string | null>(null);
@@ -128,6 +133,10 @@ export default function Review() {
   const scanOf = (studentId: number) => scans.find((item) => item.student_id === studentId);
   const accepted = members.filter((m) => m.status === "ACCEPTED");
   const insights = data.insights;
+  const sameTopics = insights?.similar.filter((item) => item.level === "same") ?? [];
+  const similarTopics = insights?.similar.filter((item) => item.level === "similar") ?? [];
+  // Temas ya aprobados con el mismo propósito: aprobar este pide justificarlo.
+  const conflicts = sameTopics.filter((item) => item.status === "APPROVED");
 
   function addObservation(value: string) {
     if (observations.includes(value)) return;
@@ -162,9 +171,10 @@ export default function Review() {
     }
     setBusy(thenNext ? "next" : "decide");
     setFieldError(undefined);
+    setDuplicateError(undefined);
     setMessage(undefined);
     try {
-      await api.post(`/api/v1/registrations/${r.id}/review`, { decision, observations });
+      await api.post(`/api/v1/registrations/${r.id}/review`, { decision, observations, duplicateReason });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (thenNext && insights?.nextPendingId) {
         void refreshMe();
@@ -174,11 +184,13 @@ export default function Review() {
       setMessage({ tone: "success", text: decision === "APPROVED" ? "Tema aprobado. Ya puedes asignar el tribunal." : "Registro devuelto. Los estudiantes verán tus observaciones." });
       setDecision("");
       setObservations("");
+      setDuplicateReason("");
       await Promise.all([reload(), refreshMe()]);
     } catch (caught) {
       if (caught instanceof ApiError) {
         setFieldError(caught.fields.observations?.[0] ?? caught.fields.decision?.[0]);
-        if (!caught.fields.observations && !caught.fields.decision) setMessage({ tone: "danger", text: caught.message });
+        setDuplicateError(caught.fields.duplicateReason?.[0]);
+        if (!caught.fields.observations && !caught.fields.decision && !caught.fields.duplicateReason) setMessage({ tone: "danger", text: caught.message });
       }
     } finally {
       setBusy(null);
@@ -242,36 +254,56 @@ export default function Review() {
         <Card style={{ gap: 12 }}>
           <T variant="heading">Tu decisión</T>
           {insights ? <Checklist items={insights.checklist} /> : null}
-          {insights?.similar.length ? (
-            <View style={{ gap: 6, padding: 12, borderRadius: 10, backgroundColor: colors.ochre50 }}>
+          {sameTopics.length ? (
+            <View style={{ gap: 8, padding: 12, borderRadius: 10, backgroundColor: colors.danger50, borderLeftWidth: 4, borderLeftColor: colors.danger }}>
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                <CopyX color={colors.danger} size={16} />
+                <T variant="label" color={colors.danger} style={{ flex: 1 }}>
+                  {conflicts.length ? "Ya hay un tema aprobado con el mismo propósito" : "Otro tema en revisión tiene el mismo propósito"}
+                </T>
+              </View>
+              <T variant="small" color={colors.ink}>
+                Están redactados distinto, pero hacen lo mismo para la misma institución.
+                {conflicts.length ? " Lo normal es devolver este para que lo replanteen." : " Decide cuál sigue y devuelve el otro."}
+              </T>
+              {sameTopics.map((item) => (
+                <SimilarRow key={item.id} item={item} />
+              ))}
+            </View>
+          ) : null}
+          {similarTopics.length ? (
+            <View style={{ gap: 8, padding: 12, borderRadius: 10, backgroundColor: colors.ochre50 }}>
               <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
                 <Copy color={colors.ochre700} size={16} />
                 <T variant="label" color={colors.ink}>
-                  {insights.similar.length === 1 ? "Hay un tema parecido" : `Hay ${insights.similar.length} temas parecidos`}
+                  {similarTopics.length === 1 ? "Un tema parecido" : `${similarTopics.length} temas parecidos`}
                 </T>
               </View>
-              {insights.similar.map((item) => (
-                <Pressable key={item.id} onPress={() => router.push(`/staff/revision/${item.id}`)} accessibilityRole="link">
-                  <T variant="small" color={colors.uleam} style={{ textDecorationLine: "underline" }}>
-                    {item.title}
-                  </T>
-                  <T variant="small">
-                    {item.members ? `${item.members}. ` : ""}
-                    {item.statusLabel}
-                  </T>
-                </Pressable>
+              <T variant="small">Hacen algo parecido, pero para otra institución. No impiden aprobar.</T>
+              {similarTopics.map((item) => (
+                <SimilarRow key={item.id} item={item} />
               ))}
             </View>
           ) : null}
           <Choice type="radio" tone="success" selected={decision === "APPROVED"} onPress={() => setDecision("APPROVED")} title="Aprobar tema" subtitle="Se crea el proyecto de titulación y queda en «Por asignar» de Tribunales." />
           <Choice type="radio" tone="danger" selected={decision === "RETURNED"} onPress={() => setDecision("RETURNED")} title="Devolver para corrección" subtitle="Los estudiantes podrán editar y reenviar." />
+          {decision === "APPROVED" && conflicts.length ? (
+            <Field
+              label="Por qué se aprueban los dos"
+              required
+              hint="Por ejemplo, otro alcance u otra área de la institución. Quedará en el historial."
+              error={duplicateError}
+            >
+              <Input value={duplicateReason} onChangeText={setDuplicateReason} multiline maxLength={500} style={{ minHeight: 80 }} />
+            </Field>
+          ) : null}
           <Field label="Observaciones" required={decision === "RETURNED"} hint={decision === "RETURNED" ? "Indica qué deben corregir." : "Opcional al aprobar."} error={fieldError}>
             <Input value={observations} onChangeText={setObservations} multiline maxLength={2000} style={{ minHeight: 110 }} />
           </Field>
           {decision === "RETURNED" ? (
             <View style={{ gap: 6 }}>
               <T variant="small">Toca para agregar una observación frecuente:</T>
-              {QUICK_OBSERVATIONS.map((value) => (
+              {(conflicts.length ? [SAME_PURPOSE_OBSERVATION, ...QUICK_OBSERVATIONS] : QUICK_OBSERVATIONS).map((value) => (
                 <Pressable
                   key={value}
                   onPress={() => addObservation(value)}
@@ -383,5 +415,21 @@ export default function Review() {
         </View>
       </Card>
     </Screen>
+  );
+}
+
+/** Un tema parecido: título (abre su revisión), quiénes, estado y en qué coinciden. */
+function SimilarRow({ item }: { item: ReviewInsights["similar"][number] }) {
+  return (
+    <Pressable onPress={() => router.push(`/staff/revision/${item.id}`)} accessibilityRole="link" style={{ gap: 2 }}>
+      <T variant="small" color={colors.uleam} style={{ textDecorationLine: "underline" }}>
+        {item.title}
+      </T>
+      <T variant="small">
+        {item.members ? `${item.members} · ` : ""}
+        {item.statusLabel} · {Math.round(item.similarity * 100)} % de coincidencia
+      </T>
+      {item.reasons.length ? <T variant="small">Coinciden en: {item.reasons.join(", ")}</T> : null}
+    </Pressable>
   );
 }

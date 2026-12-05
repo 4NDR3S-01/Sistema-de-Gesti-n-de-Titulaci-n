@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { ApiError } from "@/lib/api";
+import { onDataChanged } from "@/lib/live-sync";
 
 /**
  * Carga un recurso de la API, lo vuelve a pedir cada vez que la pantalla
  * recupera el foco (p. ej. al volver de un formulario) y expone `refresh`
- * para el gesto de deslizar hacia abajo.
+ * para el gesto de deslizar hacia abajo. Con `live` (por defecto) también se recarga
+ * sola cuando otra persona cambia algo; los formularios lo apagan para no pisar lo escrito.
  */
-export function useResource<T>(load: () => Promise<T>) {
+export function useResource<T>(load: () => Promise<T>, { live = true }: { live?: boolean } = {}) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -29,10 +31,12 @@ export function useResource<T>(load: () => Promise<T>) {
     }
   }, []);
 
+  // Solo la pantalla visible se recarga al instante; las demás lo hacen al volver a ella.
   useFocusEffect(
     useCallback(() => {
       void run(false);
-    }, [run]),
+      return live ? onDataChanged(() => void run(false)) : undefined;
+    }, [run, live]),
   );
 
   const refresh = useCallback(() => run(true), [run]);
